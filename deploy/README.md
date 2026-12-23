@@ -134,8 +134,10 @@ Actual. Ele entra como um arquivo novo, ao lado dos existentes.
    `DF_IMAGE_TAG`.
 3. `docker compose up -d --build`. A pasta de dados não é tocada pela
    recompilação; as migrações do servidor rodam sozinhas na subida.
-4. Em cada aparelho o aplicativo oferece a atualização; aceite em todos. Um
-   orçamento aberto por uma versão mais nova pode não abrir em uma mais antiga.
+4. Cada aparelho pega a versão nova sozinho: ao sair do aplicativo, ou na
+   próxima vez que ele abrir. Só pergunta antes se estiver aberto em duas
+   janelas. Um orçamento aberto por uma versão mais nova pode não abrir em uma
+   mais antiga.
 
 Para voltar: restaure `DF_IMAGE_TAG` e `DF_BUILD_CONTEXT` anteriores, suba de
 novo e, se o orçamento já tiver sido migrado, restaure o backup do passo 1.

@@ -11,6 +11,7 @@ import { send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 
 import { getLatestAppVersion, sync } from '#app/appSlice';
+import { updateWhenAway } from '#app/updateWhenAway';
 import { ProtectedRoute } from '#auth/ProtectedRoute';
 import { Permissions } from '#auth/types';
 import { useGlobalPref } from '#hooks/useGlobalPref';
@@ -19,7 +20,7 @@ import { useMetaThemeColor } from '#hooks/useMetaThemeColor';
 import { useNavigate } from '#hooks/useNavigate';
 import { ScrollProvider } from '#hooks/useScrollListener';
 import { addNotification } from '#notifications/notificationsSlice';
-import { useDispatch, useSelector } from '#redux';
+import { useDispatch, useSelector, useStore } from '#redux';
 
 import { UserAccessPage } from './admin/UserAccess/UserAccessPage';
 import { UserDirectoryPage } from './admin/UserDirectory/UserDirectoryPage';
@@ -167,6 +168,7 @@ export function FinancesApp() {
 
   const location = useLocation();
   const dispatch = useDispatch();
+  const store = useStore();
   const { t } = useTranslation();
 
   const versionInfo = useSelector(state => state.app.versionInfo);
@@ -189,6 +191,13 @@ export function FinancesApp() {
 
     async function run() {
       await global.Actual.waitForUpdateReadyForDownload(); // This will only resolve when an update is ready
+      const isTaken = await updateWhenAway(
+        global.Actual.applyAppUpdate,
+        () => store.getState().modals.modalStack.length > 0,
+      );
+      if (isTaken) {
+        return;
+      }
       dispatch(
         addNotification({
           notification: {
