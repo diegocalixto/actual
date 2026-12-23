@@ -21,6 +21,56 @@ export function getDate(date, timeZone = 'UTC') {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+/**
+ * Day of a value the bank sends without a time, such as a due date. It comes
+ * as midnight UTC, and reading that in Brasília would land on the day before.
+ */
+export function getPlainDay(value, timeZone = 'UTC') {
+  const instant = value ? new Date(value) : null;
+  if (!instant || Number.isNaN(instant.getTime())) {
+    return null;
+  }
+  const iso = instant.toISOString();
+  return iso.endsWith('T00:00:00.000Z')
+    ? iso.slice(0, 10)
+    : getDate(instant, timeZone);
+}
+
+const toCents = value =>
+  typeof value === 'number' ? Math.round(value * 100) : null;
+
+/** Closed bills handed to the app: enough for the current one and the past. */
+const BILLS_KEPT = 6;
+
+/**
+ * What a card holder needs to know that no entry says: when the bill closes
+ * and falls due, how much it came to, and how much credit is left. Amounts in
+ * cents; whatever the bank does not inform is null. `null` for other accounts.
+ */
+export function getCardDetails(account, bills = [], timeZone = 'UTC') {
+  if (account?.type !== 'CREDIT') {
+    return null;
+  }
+  const credit = account.creditData ?? {};
+  return {
+    closeDate: getPlainDay(credit.balanceCloseDate, timeZone),
+    dueDate: getPlainDay(credit.balanceDueDate, timeZone),
+    limit: toCents(credit.creditLimit),
+    available: toCents(credit.availableCreditLimit),
+    minimumPayment: toCents(credit.minimumPayment),
+    bills: bills
+      .map(bill => ({
+        id: bill.id,
+        dueDate: getPlainDay(bill.dueDate, timeZone),
+        total: toCents(bill.totalAmount),
+        minimumPayment: toCents(bill.minimumPaymentAmount),
+      }))
+      .filter(bill => bill.dueDate !== null && bill.total !== null)
+      .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
+      .slice(0, BILLS_KEPT),
+  };
+}
+
 function dayToUtcDate(day) {
   return new Date(`${day}T00:00:00Z`);
 }

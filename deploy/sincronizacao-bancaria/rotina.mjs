@@ -28,8 +28,10 @@
 // conta confere o vínculo com a Pluggy e "reimportar apagados" desligado;
 // depois — também quando a importação acusa erro — que nenhum lançamento que
 // já existia mudou (regras em `conferirIntegridade`) e que nenhum id do banco
-// passou a se repetir. Uma conta só conta como importada quando o app
-// registrou a sincronização e o servidor confirmou o envio. Falha passageira
+// passou a se repetir. Importadas as contas, roda o piloto automático do app
+// (`autopilot-run`), que classifica e liga o que entrou. Uma conta só conta
+// como importada quando o app registrou a sincronização e o servidor
+// confirmou o envio. Falha passageira
 // tenta de novo (15 min, 1 h, 4 h); falha que pede ação espera a correção;
 // mudança inesperada em lançamento existente bloqueia a rotina até `liberar`.
 //
@@ -53,6 +55,7 @@ import {
   classificarErroGeral,
   decidir,
   descreverIntegridade,
+  descreverPiloto,
   emDia,
   ESPERAS_FALHA_PADRAO_S,
   ETIQUETA_DUVIDA,
@@ -89,6 +92,7 @@ const CAMPOS_RETRATO = [
   'transfer_id',
   'imported_id',
   'cleared',
+  'raw_synced_data',
 ];
 
 const out = texto => process.stdout.write(`${texto}\n`);
@@ -479,7 +483,36 @@ async function retratoConta(api, contaId) {
       .select(CAMPOS_RETRATO)
       .options({ splits: 'all' }),
   );
-  return data;
+  return data.map(({ raw_synced_data: bruto, ...lancamento }) => ({
+    ...lancamento,
+    valorDoBanco: valorDoBanco(bruto),
+  }));
+}
+
+/** O valor, em centavos, no registro do banco que o app guarda. */
+function valorDoBanco(bruto) {
+  try {
+    const valor = JSON.parse(bruto)?.amount;
+    return typeof valor === 'number' ? Math.round(valor * 100) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Depois das contas, o piloto automático do app liga transferências, tira
+ * repetidos e classifica o que entrou. É do mesmo núcleo, tem registro
+ * próprio dentro do app e nada do que faz é definitivo; por isso roda à parte
+ * da conferência de cada conta, e uma falha nele não desfaz a importação.
+ */
+async function rodarPiloto(api, lib) {
+  try {
+    const contagens = await lib.send('autopilot-run', { trigger: 'import' });
+    await api.sync();
+    return { contagens };
+  } catch (e) {
+    return { falha: limpar(e?.message ?? e, 120) };
+  }
 }
 
 /** Quando a Pluggy coletou cada conta. Só leitura: nunca atualiza o item. */
@@ -561,6 +594,7 @@ async function importarConta(api, lib, id, { contasApp, prefs }) {
     novas: res?.newTransactions?.length ?? 0,
     casadas: res?.matchedTransactions?.length ?? 0,
     aConferir: conferencia.aConferir,
+    valoresFechados: conferencia.valoresFechados,
     preservados: conferencia.preservados,
     repetidos: conferencia.repetidosDepois,
   };
@@ -665,6 +699,13 @@ async function executar() {
         };
       }
       if (r.contas[id].tipo === 'seguranca') break;
+    }
+    const resultados = Object.values(r.contas);
+    if (
+      resultados.some(c => c.resultado === 'sucesso') &&
+      !resultados.some(c => c.tipo === 'seguranca')
+    ) {
+      r.piloto = await rodarPiloto(api, lib);
     }
   } catch (e) {
     const f = comoFalha(e);
@@ -897,7 +938,7 @@ function relatar(r, estado, cfg) {
         : '';
       registrar(
         'info',
-        `${c.nome}: importada · ${plural(c.novas, 'novo', 'novos')}, ${plural(c.casadas, 'atualizado pelo banco', 'atualizados pelo banco')}, ${c.preservados} preservados${duvida}${pluggy}`,
+        `${c.nome}: importada · ${plural(c.novas, 'novo', 'novos')}, ${plural(c.casadas, 'atualizado pelo banco', 'atualizados pelo banco')}${c.valoresFechados ? ` (${plural(c.valoresFechados, 'valor fechado', 'valores fechados')})` : ''}, ${c.preservados} preservados${duvida}${pluggy}`,
       );
     } else {
       registrar(
@@ -910,6 +951,14 @@ function relatar(r, estado, cfg) {
     registrar(
       r.tipo === 'transitoria' ? 'aviso' : 'erro',
       `nada importado — ${r.mensagem} [${r.codigo}]`,
+    );
+  }
+  if (r.piloto) {
+    registrar(
+      r.piloto.falha ? 'aviso' : 'info',
+      r.piloto.falha
+        ? `piloto automático: não rodou — ${r.piloto.falha}; roda de novo na próxima importação ou ao abrir o app`
+        : `piloto automático: ${descreverPiloto(r.piloto.contagens)}`,
     );
   }
   for (const id of cfg.contas) {

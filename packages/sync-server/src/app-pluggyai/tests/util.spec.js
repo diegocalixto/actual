@@ -1,6 +1,7 @@
 import {
   addMonthsClamped,
   cleanPayeeName,
+  getCardDetails,
   getDate,
   getPayeeName,
   getTransactionDateCorrected,
@@ -27,6 +28,71 @@ describe('pluggyai util', () => {
 
     it('accepts Date instances and defaults to UTC', () => {
       expect(getDate(new Date('2026-01-31T12:00:00Z'))).toBe('2026-01-31');
+    });
+  });
+
+  describe('#getCardDetails', () => {
+    const card = {
+      type: 'CREDIT',
+      creditData: {
+        balanceCloseDate: '2026-11-25T00:00:00.000Z',
+        balanceDueDate: '2026-12-02T00:00:00.000Z',
+        creditLimit: 5000,
+        availableCreditLimit: 3210.98,
+        minimumPayment: null,
+      },
+    };
+
+    it('keeps a due date on its day, whatever the time zone', () => {
+      const details = getCardDetails(card, [], 'America/Sao_Paulo');
+      expect(details).toEqual({
+        closeDate: '2026-11-25',
+        dueDate: '2026-12-02',
+        limit: 500000,
+        available: 321098,
+        minimumPayment: null,
+        bills: [],
+      });
+    });
+
+    it('lists the bills newest first, in cents', () => {
+      const bill = (id, dueDate, totalAmount) => ({
+        id,
+        dueDate,
+        totalAmount,
+        minimumPaymentAmount: null,
+      });
+      const { bills } = getCardDetails(card, [
+        bill('nov', '2026-11-02T00:00:00.000Z', 100.1),
+        bill('dec', new Date('2026-12-02T00:00:00.000Z'), 200.2),
+        bill('broken', null, 1),
+      ]);
+      expect(bills).toEqual([
+        {
+          id: 'dec',
+          dueDate: '2026-12-02',
+          total: 20020,
+          minimumPayment: null,
+        },
+        {
+          id: 'nov',
+          dueDate: '2026-11-02',
+          total: 10010,
+          minimumPayment: null,
+        },
+      ]);
+    });
+
+    it('survives a bank that informs nothing', () => {
+      expect(getCardDetails({ type: 'CREDIT', creditData: null })).toEqual({
+        closeDate: null,
+        dueDate: null,
+        limit: null,
+        available: null,
+        minimumPayment: null,
+        bills: [],
+      });
+      expect(getCardDetails({ type: 'BANK' })).toBeNull();
     });
   });
 
@@ -298,7 +364,7 @@ describe('pluggyai util', () => {
     });
 
     it('drops the installment counter at the end', () => {
-      expect(cleanPayeeName('CENTAURO CE85     02/02')).toBe('CENTAURO CE85');
+      expect(cleanPayeeName('CENTAURO CE12     02/02')).toBe('CENTAURO CE12');
       expect(cleanPayeeName('ANUIDADE DIFERENC 07/12')).toBe(
         'ANUIDADE DIFERENC',
       );
@@ -324,10 +390,10 @@ describe('pluggyai util', () => {
       expect(
         getPayeeName({
           type: 'DEBIT',
-          description: 'CENTAURO CE85     02/02',
+          description: 'CENTAURO CE12     02/02',
           merchant: { businessName: 'SBF COMERCIO DE PRODUTOS ESPORTIVOS' },
         }),
-      ).toBe('CENTAURO CE85');
+      ).toBe('CENTAURO CE12');
       expect(
         getPayeeName({
           type: 'DEBIT',

@@ -1,3 +1,5 @@
+import type { CardDetails } from '#shared/card-details';
+
 import type {
   GoCardlessAmount,
   GoCardlessBalance,
@@ -16,6 +18,8 @@ export type BankSyncResponse = {
   };
   balances: BankSyncBalance[];
   startingBalance: number;
+  /** Sent for a credit card, by the providers that inform its bills. */
+  card?: CardDetails;
   error_type: string;
   error_code: string;
 };

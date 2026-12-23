@@ -12,10 +12,14 @@ desligado até ser ativado.
   API do Actual compilada do mesmo commit — o mesmo núcleo do app — e chama,
   conta a conta, o comando do botão **Sincronizar** (`accounts-bank-sync`).
   Quem fala com a Pluggy é o servidor do Diego Finance, como no app.
-- **Não** escreve no SQLite, **não** pede à Pluggy para atualizar o item (o Meu
+- Depois das contas, roda o **piloto automático** do app (`autopilot-run`):
+  liga as transferências entre as contas próprias, tira o que o banco entregou
+  duas vezes, arruma os nomes, classifica os gastos e arquiva lembretes de
+  cobranças que pararam. É o mesmo código que o app roda depois de um
+  **Ler os bancos**; está em `packages/loot-core/src/shared/autopilot`.
+- **Não** escreve no SQLite e **não** pede à Pluggy para atualizar o item (o Meu
   Pluggy coleta sozinho, de madrugada: Itaú por volta de 00:00, Nubank por
-  volta de 02:00) e **não** faz conciliação: não cria transferências, não
-  categoriza à mão, não apaga nada.
+  volta de 02:00).
 - Notebook desligado no horário: importa **uma vez** quando ele voltar, mesmo
   depois de vários dias. Uma importação feita até 4 h antes do horário já vale
   pelo dia (ligou às 05:00 → importa às 05:00 e não de novo às 07:00).
@@ -33,8 +37,15 @@ desligado até ser ativado.
   apagado, mudou valor, data, categoria, nota, favorecido ou id do banco
   (`imported_id`), deixou de estar compensado ou virou (ou deixou de ser)
   transferência, e que nenhum id do banco passou a se repetir. Preencher o que
-  estava vazio e compensar um pendente é permitido. Sem como conferir, é
-  tratado como mudança indevida.
+  estava vazio e compensar um pendente é permitido, e também trocar o valor
+  provisório de um pendente pelo que o banco fechou (uma compra em dólar, por
+  exemplo), quando ninguém tinha mexido nele. Sem como conferir, é tratado como
+  mudança indevida.
+- **O piloto não derruba a importação**: roda depois que as contas já foram
+  enviadas; se falhar, a importação continua valendo, o registro diz por quê e
+  ele roda na próxima importação ou quando o app for aberto. Tudo o que ele faz fica no app, em **Mais →
+  Revisar**, leitura por leitura, com **Desfazer** — e o que for desfeito ele
+  não refaz.
 - **Só conta como importada** quando o app registrou a sincronização da conta e
   o servidor confirmou o envio. Falha nunca vira sucesso.
 - **Falha passageira** (servidor fora, rede, demora ou limite da Pluggy): nova
@@ -189,7 +200,8 @@ Dentro do contêiner (`docker compose exec sincronizacao-bancaria node sincroniz
 | o Sync ID … é do orçamento "…", não de "…"                | conferir `DF_BANCO_ORCAMENTO` e `DF_BANCO_ORCAMENTO_NOME`                                                          |
 | BLOQUEADA por segurança: a importação mudou lançamentos…  | conferir no app os lançamentos citados (ids curtos); estando certo, `liberar`; se não, corrigir ou restaurar antes |
 | a Pluggy não coleta esta conta desde…                     | a Pluggy parou de atualizar a conta: abrir o Meu Pluggy. O Diego Finance importou o que havia                      |
-| N marcados `#conferir-duplicata` / ids do banco repetidos | conferir no app (Início → Precisa de atenção) e apagar o que for duplicata                                         |
+| N marcados `#conferir-duplicata` / ids do banco repetidos | nada: o piloto resolve pelo saldo do banco. Se sobrar, a conta mostra em Contas a diferença para o banco           |
+| piloto automático: não rodou…                             | nada; roda na próxima importação ou quando o app for aberto. O que veio dos bancos já está no app                  |
 
 ## Limites conhecidos
 
@@ -202,4 +214,5 @@ Dentro do contêiner (`docker compose exec sincronizacao-bancaria node sincroniz
   no ensaio, 0).
 - A Pluggy pode atualizar o saldo antes de listar o lançamento, ou deixar de
   listar um que já entregou; a rotina importa o que está listado e mostra quando
-  a Pluggy coletou cada conta.
+  a Pluggy coletou cada conta. A diferença que sobrar aparece no app, em Contas;
+  parada por 3 dias e de até R$ 100, o piloto a acerta no saldo inicial.

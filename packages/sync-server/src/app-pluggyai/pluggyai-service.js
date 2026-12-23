@@ -125,6 +125,19 @@ export const pluggyaiService = {
     }
   },
 
+  // Bills are an extra: a bank that does not list them, or a call that fails,
+  // must not cost the import its transactions.
+  getCreditCardBills: async (accountId, fileId) => {
+    try {
+      const client = getPluggyClient(fileId);
+      const { results } = await client.fetchCreditCardBills(accountId);
+      return results ?? [];
+    } catch (error) {
+      console.error(`Error fetching credit card bills: ${error.message}`);
+      return [];
+    }
+  },
+
   getTransactionsByAccountId: async (accountId, startDate, fileId) => {
     try {
       const client = getPluggyClient(fileId);

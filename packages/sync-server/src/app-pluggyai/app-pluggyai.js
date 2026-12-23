@@ -14,6 +14,7 @@ import { isValidFileId } from '#util/paths';
 import { pluggyaiService } from './pluggyai-service';
 import {
   flattenObject,
+  getCardDetails,
   getDate,
   getPayeeName,
   getTransactionDateCorrected,
@@ -185,6 +186,13 @@ app.post(
         startingBalance = -startingBalance;
       }
       const date = getDate(account.updatedAt, timeZone);
+      const card = getCardDetails(
+        account,
+        account.type === 'CREDIT'
+          ? await pluggyaiService.getCreditCardBills(accountId, fileId)
+          : [],
+        timeZone,
+      );
 
       const balances = [
         {
@@ -278,6 +286,7 @@ app.post(
         data: {
           balances,
           startingBalance,
+          ...(card ? { card } : {}),
           transactions: {
             all: allSorted,
             booked: bookedSorted,

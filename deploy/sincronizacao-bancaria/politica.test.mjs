@@ -1,4 +1,6 @@
 // node --test deploy/sincronizacao-bancaria/politica.test.mjs
+/* oxlint-disable typescript/no-floating-promises -- `describe` e `it` do
+   node:test devolvem promessas que o próprio executor aguarda. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -9,6 +11,7 @@ import {
   conferirIntegridade,
   decidir,
   descreverIntegridade,
+  descreverPiloto,
   emDia,
   formatar,
   importarConferindo,
@@ -329,6 +332,26 @@ describe('preservação dos lançamentos', () => {
     assert.deepEqual(r.problemas.idBanco, ['1']);
   });
 
+  it('valor que o banco fechou: ok, e contado', () => {
+    const pendente = t('1', { amount: -9277, valorDoBanco: -9277 });
+    const fechada = { ...pendente, amount: -9350, valorDoBanco: -9350 };
+    const r = conferirIntegridade([pendente], [fechada], {});
+    assert.equal(r.ok, true);
+    assert.equal(r.valoresFechados, 1);
+  });
+
+  it('valor acertado à mão ou de transferência não muda com o banco', () => {
+    for (const antes of [
+      t('1', { amount: -9000, valorDoBanco: -9277 }),
+      t('1', { amount: -9277, valorDoBanco: -9277, transfer_id: 'x' }),
+      t('1', { amount: -9277, valorDoBanco: null }),
+    ]) {
+      const depois = { ...antes, amount: -9350, valorDoBanco: -9350 };
+      const r = conferirIntegridade([antes], [depois], {});
+      assert.deepEqual(r.problemas.valor, ['1']);
+    }
+  });
+
   it('categoria, nota, transferência, valor, data e apagado: problema', () => {
     const antes = [
       t('1'),
@@ -491,6 +514,28 @@ describe('preservação dos lançamentos', () => {
     const r = conferirIntegridade(antes, antes, {});
     assert.equal(r.ok, true);
     assert.equal(r.repetidosDepois, 1);
+  });
+});
+
+describe('registro do piloto automático', () => {
+  it('diz o que foi feito e o que sobrou', () => {
+    assert.equal(
+      descreverPiloto({
+        linked: 2,
+        expected: 0,
+        settled: 0,
+        duplicates: 1,
+        categorized: 12,
+        named: 0,
+        openings: 0,
+        questions: 3,
+      }),
+      '2 transferências ligadas, 1 repetido retirado, 12 lançamentos classificados; 3 para conferir no app',
+    );
+  });
+
+  it('nada feito também é resposta', () => {
+    assert.equal(descreverPiloto({ questions: 0 }), 'nada a arrumar');
   });
 });
 

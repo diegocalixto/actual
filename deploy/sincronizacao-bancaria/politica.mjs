@@ -357,10 +357,28 @@ export function classificarErroGeral(erro) {
 // ------------------------------------------------------------------ preservação
 
 /**
+ * O valor mudou porque o banco fechou a compra: antes valia o que o banco
+ * tinha listado, agora vale o que ele lista. Compra em dólar entra pela
+ * cotação do dia e fecha por outra. Valor que o usuário acertou à mão, ou de
+ * transferência, não entra nesta exceção.
+ */
+function valorFechado(antes, depois) {
+  return (
+    Boolean(antes.imported_id) &&
+    antes.imported_id === depois.imported_id &&
+    antes.transfer_id == null &&
+    antes.valorDoBanco != null &&
+    antes.valorDoBanco === antes.amount &&
+    depois.valorDoBanco === depois.amount
+  );
+}
+
+/**
  * Compara os lançamentos de uma conta antes e depois da importação. O núcleo
  * só pode: criar lançamentos; preencher categoria, nota ou favorecido que
- * estavam vazios; marcar como compensado; e trocar o id do banco quando um
- * pendente compensa com outro id. Qualquer outra mudança em lançamento que já
+ * estavam vazios; marcar como compensado; trocar o id do banco quando um
+ * pendente compensa com outro id; e acompanhar o valor quando o banco fecha
+ * uma compra (`valorFechado`). Qualquer outra mudança em lançamento que já
  * existia — apagar, mudar valor, data, categoria, nota, favorecido ou id do
  * banco, deixar de estar compensado, virar ou deixar de ser transferência — é
  * problema; um id do banco que passa a aparecer mais vezes também.
@@ -378,13 +396,17 @@ export function conferirIntegridade(antes, depois, { atualizaDatas = false }) {
     compensacao: [],
     idBanco: [],
   };
+  let valoresFechados = 0;
   for (const a of antes) {
     const d = porId.get(a.id);
     if (!d) {
       problemas.apagado.push(a.id);
       continue;
     }
-    if (a.amount !== d.amount) problemas.valor.push(a.id);
+    if (a.amount !== d.amount) {
+      if (valorFechado(a, d)) valoresFechados += 1;
+      else problemas.valor.push(a.id);
+    }
     if (!atualizaDatas && a.date !== d.date) problemas.data.push(a.id);
     if (a.category && a.category !== d.category) problemas.categoria.push(a.id);
     if (a.notes && a.notes !== d.notes) problemas.nota.push(a.id);
@@ -411,6 +433,7 @@ export function conferirIntegridade(antes, depois, { atualizaDatas = false }) {
     problemas,
     preservados: antes.length - problemas.apagado.length,
     novos: novos.length,
+    valoresFechados,
     aConferir: novos.filter(t =>
       String(t.notes ?? '').includes(ETIQUETA_DUVIDA),
     ).length,
@@ -490,6 +513,35 @@ export function descreverIntegridade(conferencia) {
     );
   }
   return partes.join('; ');
+}
+
+// ------------------------------------------------------------------ piloto
+
+const FEITOS_DO_PILOTO = [
+  ['linked', 'transferência ligada', 'transferências ligadas'],
+  ['expected', 'pagamento a caminho anotado', 'pagamentos a caminho anotados'],
+  [
+    'settled',
+    'pagamento a caminho confirmado',
+    'pagamentos a caminho confirmados',
+  ],
+  ['duplicates', 'repetido retirado', 'repetidos retirados'],
+  ['categorized', 'lançamento classificado', 'lançamentos classificados'],
+  ['named', 'nome arrumado', 'nomes arrumados'],
+  ['openings', 'saldo inicial acertado', 'saldos iniciais acertados'],
+  ['reminders', 'lembrete arquivado', 'lembretes arquivados'],
+];
+
+/** O que o piloto automático fez, numa linha do registro. */
+export function descreverPiloto(contagens) {
+  const feitos = FEITOS_DO_PILOTO.filter(([chave]) => contagens[chave] > 0).map(
+    ([chave, um, varios]) =>
+      `${contagens[chave]} ${contagens[chave] === 1 ? um : varios}`,
+  );
+  const perguntas = contagens.questions
+    ? `; ${contagens.questions} para conferir no app`
+    : '';
+  return `${feitos.length ? feitos.join(', ') : 'nada a arrumar'}${perguntas}`;
 }
 
 // ------------------------------------------------------------------ texto

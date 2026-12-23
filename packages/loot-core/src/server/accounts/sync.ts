@@ -37,6 +37,7 @@ import type {
 } from '#types/models';
 
 import { getStartingBalancePayee } from './payees';
+import { rememberCard, rememberUndelivered } from './statement-notes';
 import { title } from './title';
 
 function BankSyncError(type: string, code: string, details?: object) {
@@ -311,6 +312,7 @@ async function downloadPluggyAiTransactions(
     transactions: singleRes.transactions.all,
     accountBalance: singleRes.balances,
     startingBalance: singleRes.startingBalance,
+    card: singleRes.card,
   };
 
   logger.log('Response:', retVal);
@@ -643,6 +645,8 @@ export async function reconcileTransactions(
         date: db.fromDateRepr(match.date),
       };
 
+      const revision = isBankSyncAccount ? bankRevision(existing, trans) : null;
+
       // Update the transaction
       const updates = {
         imported_id: trans.imported_id || null,
@@ -652,7 +656,11 @@ export async function reconcileTransactions(
         notes: existing.notes || trans.notes || null,
         cleared: existing.cleared || trans.cleared || false,
         raw_synced_data:
-          existing.raw_synced_data ?? trans.raw_synced_data ?? null,
+          revision?.raw_synced_data ??
+          existing.raw_synced_data ??
+          trans.raw_synced_data ??
+          null,
+        ...(revision?.amount !== undefined ? { amount: revision.amount } : {}),
       };
 
       if (updateDates && trans.date) {
@@ -1082,6 +1090,53 @@ function isSameEntrySettling(row, trans): boolean {
   );
 }
 
+/**
+ * What the bank changed about an entry it had already delivered.
+ *
+ * A pending purchase is listed at an estimate, a foreign one at the rate of
+ * the day, and settles later at its real amount and on a bill. Keeping only
+ * the first record left the account a little further from the bank with every
+ * settlement, and nothing in the file ever said the bill it landed on.
+ *
+ * The amount follows the bank only while it is still the bank's: one the user
+ * corrected, split, locked or that belongs to a transfer stays as it is.
+ */
+function bankRevision(
+  existing,
+  trans,
+): { raw_synced_data: string; amount?: number } | null {
+  const before = parseRaw(existing.raw_synced_data);
+  const after = parseRaw(trans.raw_synced_data);
+  if (!before || !after) {
+    return null;
+  }
+
+  const cents = (raw: Record<string, unknown>) =>
+    typeof raw.amount === 'number' ? Math.round(raw.amount * 100) : null;
+  const listed = cents(before);
+  const isAmountRevised =
+    cents(after) !== null && listed !== cents(after) && listed !== null;
+  const hasSettled = before.booked === false && after.booked !== false;
+  const billOf = (raw: Record<string, unknown>) =>
+    raw['creditCardMetadata.billId'] ?? null;
+  const isOnNewBill =
+    billOf(after) !== null && billOf(before) !== billOf(after);
+  if (!isAmountRevised && !hasSettled && !isOnNewBill) {
+    return null;
+  }
+
+  const isStillTheirs =
+    existing.imported_id === trans.imported_id &&
+    existing.amount === listed &&
+    !existing.is_parent &&
+    !existing.is_child &&
+    !existing.transfer_id;
+  return {
+    raw_synced_data: trans.raw_synced_data,
+    ...(isAmountRevised && isStillTheirs ? { amount: trans.amount } : {}),
+  };
+}
+
 // This is similar to `reconcileTransactions` except much simpler: it
 // does not try to match any transactions. It just adds them
 export async function addTransactions(
@@ -1285,6 +1340,12 @@ async function processBankSyncDownload(
 
     if (currentBalance != null) {
       await updateAccountBalance(id, currentBalance);
+    }
+    if (acctRow.account_sync_source === 'pluggyai') {
+      await rememberUndelivered(id, originalTransactions);
+      if (download.card) {
+        await rememberCard(id, download.card);
+      }
     }
 
     return result;

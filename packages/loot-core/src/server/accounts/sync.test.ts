@@ -11,6 +11,7 @@ import * as monthUtils from '#shared/months';
 import type { SyncedPrefs } from '#types/prefs';
 
 import { app as accountsApp } from './app';
+import { rememberUndelivered } from './statement-notes';
 import {
   addTransactions,
   reconcileTransactions,
@@ -860,6 +861,76 @@ describe('Bank sync of an anchored account', () => {
     expect(transactions.find(t => t.imported_id === 'pix-B')?.notes).toBe(
       'PIX #conferir-duplicata',
     );
+  });
+
+  test('a pending purchase takes the amount the bank settled it at', async () => {
+    const { id } = await prepareDatabase();
+    const estimate = pix('dollars', '2026-10-13', -92.77);
+    await bankSync(id, [{ ...estimate, booked: false }]);
+    expect((await getAllTransactions())[0]).toMatchObject({
+      amount: -9277,
+      cleared: 0,
+    });
+
+    const result = await bankSync(id, [
+      {
+        ...pix('dollars', '2026-10-13', -93.5),
+        'creditCardMetadata.billId': 'bill-1',
+      },
+    ]);
+
+    expect(result.added).toEqual([]);
+    const [settled] = await getAllTransactions();
+    expect(settled).toMatchObject({ amount: -9350, cleared: 1 });
+    const record = await db.first<{ raw_synced_data: string }>(
+      'SELECT raw_synced_data FROM transactions WHERE id = ?',
+      [settled.id],
+    );
+    expect(JSON.parse(record.raw_synced_data)).toMatchObject({
+      booked: true,
+      'creditCardMetadata.billId': 'bill-1',
+    });
+  });
+
+  test('an amount the user corrected is not taken back by the bank', async () => {
+    const { id } = await prepareDatabase();
+    await bankSync(id, [
+      { ...pix('dollars', '2026-10-13', -92.77), booked: false },
+    ]);
+    const [entry] = await getAllTransactions();
+    await db.updateTransaction({ id: entry.id, amount: -9000 });
+
+    await bankSync(id, [pix('dollars', '2026-10-13', -93.5)]);
+
+    expect((await getAllTransactions())[0].amount).toBe(-9000);
+  });
+
+  test('entries the bank stopped listing are written down', async () => {
+    const id = await anchoredAccount();
+    await db.updateTransaction({ id: 'anchored', raw_synced_data: '{}' });
+    const undelivered = async () => {
+      const row = await db.first<{ note: string }>(
+        'SELECT note FROM notes WHERE id = ?',
+        [`autopilot:undelivered:${id}`],
+      );
+      return row ? JSON.parse(row.note) : null;
+    };
+    const statement = [{ transactionId: 'pix-Z', date: '2026-10-01' }];
+
+    await rememberUndelivered(id, statement);
+    expect(await undelivered()).toEqual(['anchored']);
+
+    await rememberUndelivered(id, [
+      ...statement,
+      { transactionId: 'pix-A', date: '2026-10-13' },
+    ]);
+    expect(await undelivered()).toEqual([]);
+
+    // Older than the statement reaches back: nothing can be said about it.
+    await rememberUndelivered(id, [
+      { transactionId: 'pix-Y', date: '2026-10-12' },
+    ]);
+    expect(await undelivered()).toEqual([]);
   });
 
   test('a twin of another amount is never merged', async () => {
