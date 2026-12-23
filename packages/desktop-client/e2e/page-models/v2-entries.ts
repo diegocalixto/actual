@@ -140,11 +140,14 @@ export class V2Entries {
     await input.pressSequentially(text);
   }
 
-  private async addInRegister(entry: Entry) {
+  /** `onceOpen` runs with the empty row on screen, before it is filled in. */
+  async addInRegister(entry: Entry, onceOpen?: () => Promise<void>) {
     const register = await this.navigation.goToAccountPage(entry.account);
 
     await register.addNewTransactionButton.click();
     const row = register.newTransactionRow;
+    await row.waitFor();
+    await onceOpen?.();
     if (entry.date) {
       await this.typeInCell(row.getByTestId('date'), registerDate(entry.date));
       await this.page.keyboard.press('Tab');

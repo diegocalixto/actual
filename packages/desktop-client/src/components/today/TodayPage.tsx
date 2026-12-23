@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Text } from '@actual-app/components/text';
 
+import { whyUnreachable } from '#accounts/whyUnreachable';
 import { KitColumns, KitPage } from '#components/kit/KitPage';
 import { useAccounts } from '#hooks/useAccounts';
 import { useNavigate } from '#hooks/useNavigate';
@@ -207,9 +208,7 @@ function useAlerts(wallet: Wallet, notices: readonly Notice[]): Alert[] {
       // Old figures have two causes, and only one is dealt with from here.
       text:
         serverStatus === 'offline'
-          ? t(
-              'Sem contato com o servidor, que é quem lê os bancos. O computador está ligado, com o Docker aberto?',
-            )
+          ? whyUnreachable(t)
           : t('Os bancos não são lidos há mais de um dia. Atualizar agora?'),
       onPress: () => void navigate('/accounts'),
     });

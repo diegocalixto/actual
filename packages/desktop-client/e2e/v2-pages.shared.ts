@@ -796,6 +796,11 @@ export function describeV2Pages(layout: V2Layout) {
         await expect(
           page.getByRole('button', { name: /^Period: / }),
         ).toHaveAttribute('data-month', '2016-12');
+        // It opens on the month whole, not on the day the last one was at.
+        await expect(
+          shell.main.getByText('31 de dezembro de 2016', { exact: true }),
+        ).toBeVisible();
+        await shell.settledFigures();
         const plot = shell.main.locator('svg[viewBox="0 0 1000 420"]');
         await plot.scrollIntoViewIfNeeded();
         const box = await plot.boundingBox();

@@ -29,7 +29,15 @@ import * as transactionsSlice from './transactions/transactionsSlice';
 import { redo, undo } from './undo';
 import * as usersSlice from './users/usersSlice';
 
-const queryClient = new QueryClient();
+// What the app asks for is in the file on this device. By default a phone
+// without a signal would make it all wait: a new entry missing from the list,
+// a search that finds nothing, a plan not saved until the signal came back.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+});
 window.__TANSTACK_QUERY_CLIENT__ = queryClient;
 
 const store = configureAppStore({ queryClient });

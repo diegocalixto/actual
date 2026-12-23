@@ -767,6 +767,35 @@ export function describeV2Finance(layout: V2Layout) {
         }).toPass();
       });
 
+      test('a row filled in while the file is busy is saved whole', async () => {
+        const before = await ledger.read(THIS_MONTH);
+
+        // As when the page is opened and is still synchronising.
+        await entries.addInRegister(
+          {
+            account: SAVINGS,
+            payee: 'Kroger',
+            category: 'Food',
+            amount: -1234,
+            notes: 'qa com pressa',
+          },
+          () => ledger.keepBusy(),
+        );
+        await fileAfter(before, file => {
+          file.transactionCount += 1;
+          move(file, SAVINGS, -1234);
+          file.month.spent += 1234;
+          file.month.netSpending += 1234;
+          file.month.categories.Food.spent += 1234;
+          file.month.categories.Food.available -= 1234;
+        });
+
+        await entries.remove({ notes: 'qa com pressa', account: SAVINGS });
+        await expect(async () => {
+          expect(await ledger.read(THIS_MONTH)).toEqual(before);
+        }).toPass();
+      });
+
       test('a split transaction is counted once, by its parts', async () => {
         const before = await ledger.read(THIS_MONTH);
 
@@ -1067,6 +1096,67 @@ export function describeV2Finance(layout: V2Layout) {
         await entries.backToTheBar();
         expect(await ledger.read(THIS_MONTH)).toEqual(before);
         expect(await ledger.payees()).toEqual(payees);
+      });
+
+      test('what is typed last is saved, however busy the file is', async () => {
+        const before = await ledger.read(THIS_MONTH);
+
+        await entries.openNewForm();
+        await entries.enterAmount(-1234);
+        await entries.pick(entries.field('category'), 'Food');
+        await entries.pick(entries.field('account'), SAVINGS);
+        // The form is often opened while the file is still synchronising.
+        await ledger.keepBusy();
+        await entries.describe('qa com pressa');
+        await entries.submitNew();
+
+        await expect
+          .poll(async () => (await ledger.read(THIS_MONTH)).transactionCount)
+          .toBe(before.transactionCount + 1);
+        await entries.remove({ notes: 'qa com pressa' });
+        await expect(async () => {
+          expect(await ledger.read(THIS_MONTH)).toEqual(before);
+        }).toPass();
+      });
+
+      test('without a signal the file on the phone still answers', async () => {
+        const before = await ledger.read(THIS_MONTH);
+
+        await page.context().setOffline(true);
+        try {
+          await entries.add({
+            account: SAVINGS,
+            category: 'Food',
+            amount: -1234,
+            notes: 'qa sem sinal',
+          });
+          // Found in the list, by searching for it.
+          await entries.remove({ notes: 'qa sem sinal' });
+
+          await shell.goTo('budget');
+          const { budgeted } = before.month.categories.Food;
+          const plannedForFood = async () =>
+            (await ledger.read(THIS_MONTH)).month.categories.Food.budgeted;
+          await budget.plan('Food', budgeted + 1000);
+          await expect.poll(plannedForFood).toBe(budgeted + 1000);
+          await budget.plan('Food', budgeted);
+          await expect.poll(plannedForFood).toBe(budgeted);
+        } finally {
+          await page.context().setOffline(false);
+        }
+        await expect(async () => {
+          expect(await ledger.read(THIS_MONTH)).toEqual(before);
+        }).toPass();
+      });
+
+      test('an entry that is gone says so, with the way back', async () => {
+        await shell.goTo('accounts');
+        await shell.openAddress('/transactions/deleted-meanwhile');
+        await expect(
+          page.getByText('Este lançamento não existe mais.', { exact: false }),
+        ).toBeVisible();
+        await entries.backToTheBar();
+        await expect(page).toHaveURL(/\/accounts$/);
       });
 
       test('the phone says what it did to a transaction, clear of the bar', async () => {

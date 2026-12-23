@@ -64,6 +64,7 @@ import {
 import {
   amountToCurrency,
   currencyToAmount,
+  getChangedValues,
   integerToCurrency,
   titleFirst,
 } from '@actual-app/core/shared/util';
@@ -1260,10 +1261,11 @@ const Transaction = memo(function Transaction({
     ) {
       setTransaction(newTransaction);
     } else {
-      const deserialized = deserializeTransaction(
-        newTransaction,
-        originalTransaction,
-      );
+      const deserialized = deserializeTransaction(newTransaction, {
+        ...originalTransaction,
+        // The one typed a moment ago may not have come back in the original yet
+        amount: transaction.amount,
+      });
       // Run the transaction through the formatting so that we know
       // it's always showing the formatted result
       setTransaction(serializeTransaction(deserialized, showZeroInDeposit));
@@ -3218,6 +3220,8 @@ export const TransactionTable = forwardRef(
       transactions: [],
     });
     const savePending = useRef(false);
+    // How many changes to the new transaction are still going through the rules
+    const rulesRunning = useRef(0);
     const afterSaveFunc = useRef<null | (() => void)>(null);
     const [_, forceRerender] = useState({});
     const selectedItems = useSelectedItems();
@@ -3278,6 +3282,11 @@ export const TransactionTable = forwardRef(
     }
 
     useEffect(() => {
+      // Anything can render the table while the rules run. Adding before they
+      // are done would add the transaction as it was before the last changes.
+      if (rulesRunning.current > 0) {
+        return;
+      }
       if (savePending.current && afterSaveFunc.current) {
         const func = afterSaveFunc.current;
         afterSaveFunc.current = null;
@@ -3462,11 +3471,34 @@ export const TransactionTable = forwardRef(
           : transaction;
 
         if (isTemporaryId(transaction.id)) {
-          if (onApplyRulesProp) {
-            groupedTransaction = await onApplyRulesProp(
-              groupedTransaction,
-              updatedFieldName,
+          const findLatest = () =>
+            latestState.current.newTransactions.find(
+              ({ id }) => id === transaction.id,
             );
+          const original = findLatest();
+          const edited = groupedTransaction;
+
+          if (onApplyRulesProp) {
+            rulesRunning.current += 1;
+            try {
+              groupedTransaction = await onApplyRulesProp(
+                edited,
+                updatedFieldName,
+              );
+            } finally {
+              rulesRunning.current -= 1;
+            }
+          }
+
+          // Several changes can be going through the rules at once, each made
+          // on what the row had by then: it only brings what it changed.
+          const latest = findLatest();
+          if (!subtransactions && original && latest) {
+            groupedTransaction = {
+              ...latest,
+              ...getChangedValues(original, edited),
+              ...getChangedValues(edited, groupedTransaction),
+            };
           }
 
           const newTrans = latestState.current.newTransactions;

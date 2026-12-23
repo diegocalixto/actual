@@ -117,6 +117,15 @@ export class V2Shell {
     return DESTINATIONS[name].route;
   }
 
+  /** Opens an address from inside the app, as a link of its own would. */
+  async openAddress(address: string) {
+    await this.page.evaluate(to => {
+      // On `window` by the application's own doing (`util/router-tools`).
+      const app = window as unknown as { __navigate: (to: string) => void };
+      app.__navigate(to);
+    }, address);
+  }
+
   /** Goes to a page the way a person does, and waits until it is that page. */
   async goTo(name: V2PageName) {
     const destination = DESTINATIONS[name];

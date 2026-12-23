@@ -31,6 +31,7 @@ import {
   setAccountsSyncing,
 } from './accountsSlice';
 import { accountQueries } from './queries';
+import { whyUnreachable } from './whyUnreachable';
 
 const invalidateQueries = (queryClient: QueryClient, queryKey?: QueryKey) => {
   void queryClient.invalidateQueries({
@@ -827,9 +828,7 @@ export function useSyncAndDownloadMutation() {
               notification: {
                 type: 'warning',
                 id: 'server-unreachable',
-                message: t(
-                  'Sem contato com o servidor, que é quem lê os bancos. O computador está ligado, com o Docker aberto?',
-                ),
+                message: whyUnreachable(t),
               },
             }),
           );

@@ -597,6 +597,8 @@ type TransactionEditInnerProps = {
   dateFormat: string;
   transactions: TransactionEntity[];
   onSave: (transactions: TransactionEntity[]) => void;
+  /** Resolves once the changes made so far are in `transactions`. */
+  whenUpdated: () => Promise<unknown>;
   onUpdate: <Field extends keyof TransactionEntity>(
     transaction: TransactionEntity,
     field: Field,
@@ -621,6 +623,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
     dateFormat,
     transactions: unserializedTransactions,
     onSave,
+    whenUpdated,
     onUpdate,
     onDelete,
     onSplit,
@@ -664,6 +667,8 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       Record<TransactionEntity['id'], HTMLDivElement | null>
     >({});
     const hasAccountChanged = useRef(false);
+    const hasSaved = useRef(false);
+    const [isSaveAsked, setIsSaveAsked] = useState(false);
 
     const payeesById = useMemo(() => groupById(payees), [payees]);
     const accountsById = useMemo(() => groupById(accounts), [accounts]);
@@ -717,6 +722,12 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       const [unserializedTransaction] = unserializedTransactions;
 
       const onConfirmSave = () => {
+        // The form takes a moment to close, and a second tap fits in it.
+        if (hasSaved.current) {
+          return;
+        }
+        hasSaved.current = true;
+
         let transactionsToSave = unserializedTransactions;
         if (isAdding) {
           transactionsToSave = realizeTempTransactions(
@@ -851,6 +862,22 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       upcomingLength,
       t,
     ]);
+
+    // What is typed in a new transaction goes through the rules before it is
+    // in `transactions`, which takes as long as the file is busy with something
+    // else. Saving waits for it, and for the render that has it: the last
+    // field filled in was otherwise left out without a word.
+    const onAskToSave = useCallback(async () => {
+      await whenUpdated();
+      setIsSaveAsked(true);
+    }, [whenUpdated]);
+
+    useEffect(() => {
+      if (isSaveAsked) {
+        setIsSaveAsked(false);
+        void onSaveInner();
+      }
+    }, [isSaveAsked, onSaveInner]);
 
     const onUpdateInner = useCallback(
       async <Field extends keyof TransactionEntity>(
@@ -1144,8 +1171,8 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
           <Footer
             transactions={transactions}
             isAdding={isAdding}
-            onAdd={onSaveInner}
-            onSave={onSaveInner}
+            onAdd={onAskToSave}
+            onSave={onAskToSave}
             onSplit={onSplit}
             onAddSplit={onAddSplit}
             onEmptySplitFound={onEmptySplitFound}
@@ -1730,6 +1757,7 @@ function TransactionEditUnconnected({
   const [fetchedTransactions, setFetchedTransactions] = useState<
     TransactionEntity[]
   >([]);
+  const [isMissing, setIsMissing] = useState(false);
   const isAdding = useRef(false);
   const isDeleted = useRef(false);
 
@@ -1807,6 +1835,7 @@ function TransactionEditUnconnected({
         const fetchedTransactions = ungroupTransactions(data);
         setTransactions(fetchedTransactions);
         setFetchedTransactions(fetchedTransactions);
+        setIsMissing(fetchedTransactions.length === 0);
       }
     }
     if (transactionId !== 'new') {
@@ -1863,11 +1892,15 @@ function TransactionEditUnconnected({
     searchParams,
   ]);
 
-  const onUpdate = useCallback(
+  // Resolves once every change made to the form so far is in `transactions`.
+  const lastUpdate = useRef<Promise<unknown>>(Promise.resolve());
+  const whenUpdated = useCallback(() => lastUpdate.current, []);
+
+  const applyUpdate = useCallback(
     async (
       serializedTransaction: TransactionEntity,
       updatedField: keyof TransactionEntity,
-    ) => {
+    ): Promise<TransactionEntity> => {
       const transaction = deserializeTransaction(
         serializedTransaction,
         null,
@@ -1936,6 +1969,19 @@ function TransactionEditUnconnected({
         }
         return updateTransaction(prevTransactions, merged).data;
       });
+      return newTransaction;
+    },
+    [dateFormat],
+  );
+
+  const onUpdate = useCallback(
+    async (
+      serializedTransaction: TransactionEntity,
+      updatedField: keyof TransactionEntity,
+    ) => {
+      const update = applyUpdate(serializedTransaction, updatedField);
+      lastUpdate.current = Promise.allSettled([lastUpdate.current, update]);
+      const newTransaction = await update;
 
       if (updatedField === 'payee') {
         setShouldShowSaveLocation(false);
@@ -1962,7 +2008,7 @@ function TransactionEditUnconnected({
         }
       }
     },
-    [dateFormat, isLocationGranted],
+    [applyUpdate, isLocationGranted],
   );
 
   const onSave = useCallback(
@@ -2200,6 +2246,40 @@ function TransactionEditUnconnected({
     );
   }
 
+  // It was deleted, or joined to another one, after the list that led here was
+  // read. An installed app has no button of its own to leave an empty page with.
+  if (isMissing) {
+    return (
+      <Page
+        header={
+          <MobilePageHeader
+            title={t('Lançamento')}
+            leftContent={<MobileBackButton />}
+          />
+        }
+        padding={0}
+      >
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            backgroundColor: theme.mobilePageBackground,
+          }}
+        >
+          <Text
+            style={{ fontSize: 15, textAlign: 'center', lineHeight: '1.5em' }}
+          >
+            <Trans>
+              Este lançamento não existe mais. Ele foi apagado ou era repetido.
+            </Trans>
+          </Text>
+        </View>
+      </Page>
+    );
+  }
+
   // This check ensures the component only renders after the transaction state
   // has been properly initialized. When creating a new transaction (transactionId === 'new'),
   // the transaction is created in a useEffect that runs after the component mounts.
@@ -2223,6 +2303,7 @@ function TransactionEditUnconnected({
         payees={payees}
         dateFormat={dateFormat}
         onUpdate={onUpdate}
+        whenUpdated={whenUpdated}
         onSave={onSave}
         onDelete={onDelete}
         onSplit={onSplit}

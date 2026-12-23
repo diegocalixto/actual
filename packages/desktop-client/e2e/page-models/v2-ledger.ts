@@ -159,6 +159,20 @@ export class V2Ledger {
     });
   }
 
+  /**
+   * Gives the file more to answer than it can at once, and does not wait: what
+   * the page asks next has to queue, as it does while the file synchronises.
+   */
+  async keepBusy() {
+    await this.page.evaluate(() => {
+      // On `window` by the application's own doing; see `read` below.
+      const file = window as unknown as FileWindow;
+      for (let i = 0; i < 150; i++) {
+        void file.$query(file.$q('transactions').select(['*']));
+      }
+    });
+  }
+
   /** The file as it stands, with the budget of the month given as "2017-01". */
   async read(month: string): Promise<Ledger> {
     const [year, monthOfYear] = month.split('-').map(Number);

@@ -53,6 +53,7 @@ import { useUndo } from '#hooks/useUndo';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
+import { groupByDay } from './groupByDay';
 import { ROW_HEIGHT, TransactionListItem } from './TransactionListItem';
 
 const NOTIFICATION_BOTTOM_INSET = 75;
@@ -131,29 +132,7 @@ export function TransactionList({
 }: TransactionListProps) {
   const language = useLanguage();
   const { t } = useTranslation();
-  const sections = useMemo(() => {
-    // Group by date. We can assume transactions is ordered
-    const sections: {
-      id: string;
-      date: TransactionEntity['date'];
-      transactions: TransactionEntity[];
-    }[] = [];
-    transactions.forEach(transaction => {
-      if (
-        sections.length === 0 ||
-        transaction.date !== sections[sections.length - 1].date
-      ) {
-        sections.push({
-          id: `${isPreviewId(transaction.id) ? 'preview/' : ''}${transaction.date}`,
-          date: transaction.date,
-          transactions: [],
-        });
-      }
-
-      sections[sections.length - 1].transactions.push(transaction);
-    });
-    return sections;
-  }, [transactions]);
+  const sections = useMemo(() => groupByDay(transactions), [transactions]);
 
   const dispatchSelected = useSelectedDispatch();
   const selectedTransactions = useSelectedItems();
