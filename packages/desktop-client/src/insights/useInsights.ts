@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import type { AutopilotStatus } from '@actual-app/core/shared/autopilot/journal';
 import type { AccountCheck } from '@actual-app/core/shared/autopilot/types';
+import { lastKnownDay } from '@actual-app/core/shared/bank-reads';
 import type { IndicatorCategories } from '@actual-app/core/shared/month-indicators';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
@@ -36,6 +37,10 @@ export type Ledger = {
   entries: readonly Entry[];
   categories: IndicatorCategories;
   today: string;
+  /** The last day an account can speak for: see `lastKnownDay`. */
+  knownUntil: (accountId: string) => string;
+  /** The same for the file as a whole: the account read last. */
+  known: string;
   isLoading: boolean;
 };
 
@@ -52,10 +57,18 @@ export function useLedger(): Ledger {
   );
   const { categories, isLoading: isLoadingCategories } =
     useIndicatorCategories();
+  const { data: accounts = [] } = useAccounts();
+  const knownDays = new Map(
+    accounts
+      .filter(account => !account.closed && account.account_sync_source)
+      .map(({ id, last_sync }) => [id, lastKnownDay(last_sync, today)]),
+  );
   return {
     entries: data === null ? NO_ENTRIES : withoutPixOnCredit(data),
     categories,
     today,
+    knownUntil: accountId => knownDays.get(accountId) ?? today,
+    known: [...knownDays.values()].sort().at(-1) ?? today,
     isLoading: data === null || isLoading || isLoadingCategories,
   };
 }

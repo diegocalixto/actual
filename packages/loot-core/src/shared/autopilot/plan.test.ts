@@ -146,6 +146,20 @@ describe('fatura do cartão', () => {
     });
   });
 
+  it('espera o pagamento no cartão enquanto o banco dele não é lido', () => {
+    const paid = paidBill('2026-05-01', 200000);
+    const expectedWhen = (knownUntil: string) =>
+      actionsOf(
+        input([aPurchase(), paid], {
+          balances: { 'cartao-a': -5000 },
+          knownUntil: { 'cartao-a': knownUntil },
+        }),
+        'expect',
+      );
+    expect(expectedWhen('2026-05-20')).toEqual([]);
+    expect(expectedWhen('2026-05-10')).toHaveLength(1);
+  });
+
   it('anota no cartão o pagamento que o banco ainda não mostrou', () => {
     const paid = paidBill('2026-05-18', 200000);
     const plan = planAutopilot(
@@ -476,14 +490,14 @@ describe('categorias', () => {
     const lent = entry(
       'conta-a',
       '2026-05-02',
-      4690,
+      4810,
       'Crédito liberado para Pix Azul 0000',
       { categoryId: PIX, operationType: 'OUTROS' },
     );
     const spent = entry(
       'conta-a',
       '2026-05-02',
-      -4690,
+      -4810,
       'CANTINA BELA LTDA',
       moneySent('11010000', OWNER, COMPANY, 'OUTROS'),
     );
@@ -554,11 +568,67 @@ describe('o que sobra para o usuário', () => {
     ).toHaveLength(0);
   });
 
-  it('pergunta quando não há nem palpite', () => {
-    const purchase = entry('cartao-a', '2026-05-02', -8000, 'XYZ QUALQUER');
+  it('pergunta quando não há nem palpite, por menor que seja', () => {
+    const purchase = entry('cartao-a', '2025-05-02', -800, 'XYZ QUALQUER');
     expect(planAutopilot(input([purchase])).questions).toEqual([
-      expect.objectContaining({ isApplied: false, suggestion: null }),
+      expect.objectContaining({
+        account: 'cartao-a',
+        isApplied: false,
+        suggestion: null,
+      }),
     ]);
+  });
+
+  it('fica com o palpite sem perguntar quando não vale a atenção', () => {
+    const questionsFor = (...purchases: AutopilotTransaction[]) => {
+      const plan = planAutopilot(input(purchases));
+      expect(
+        plan.actions.filter(action => action.type === 'categorize'),
+      ).toHaveLength(purchases.length);
+      return plan.questions;
+    };
+    // Uma compra só e pequena, uma antiga, e uma que o banco não nomeou.
+    expect(questionsFor(unknown('a', { amount: -1800 }))).toEqual([]);
+    expect(questionsFor(unknown('a', { date: '2025-12-02' }))).toEqual([]);
+    expect(
+      questionsFor(
+        entry(
+          'cartao-a',
+          '2026-05-02',
+          -8000,
+          'NULL',
+          cardPurchase('08000000'),
+        ),
+      ),
+    ).toEqual([]);
+    // Pequena, mas de um lugar aonde se volta.
+    expect(
+      questionsFor(
+        unknown('a', { amount: -1800 }),
+        unknown('b', { amount: -1900 }),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('pergunta uma a uma as compras que o banco não nomeou', () => {
+    const nameless = (id: string, amount: number) =>
+      entry('cartao-a', '2026-05-02', amount, 'NULL', {}, { id });
+    const { questions } = planAutopilot(
+      input([nameless('a', -3500), nameless('b', -1200)]),
+    );
+    expect(questions).toEqual([
+      expect.objectContaining({ key: 'a', name: null, total: -3500 }),
+      expect.objectContaining({ key: 'b', name: null, total: -1200 }),
+    ]);
+  });
+
+  it('diz de que conta saiu, quando foi de uma só', () => {
+    const [here] = planAutopilot(input([unknown('a'), unknown('b')])).questions;
+    expect(here.account).toBe('cartao-a');
+    const [both] = planAutopilot(
+      input([unknown('a'), unknown('b', { account: 'conta-a' })]),
+    ).questions;
+    expect(both.account).toBeNull();
   });
 });
 
@@ -566,7 +636,7 @@ describe('conferência com o banco', () => {
   const opening = entry(
     'conta-a',
     '2026-05-01',
-    -1222,
+    -1510,
     '',
     {},
     { id: 'abertura', importedId: null, isStartingBalance: true, entry: null },
@@ -577,7 +647,7 @@ describe('conferência com o banco', () => {
     const file = input([opening, deposit], {
       balances: { 'conta-a': 10000 },
       memory: {
-        differences: { 'conta-a': { amount: -1222, since: '2026-05-10' } },
+        differences: { 'conta-a': { amount: -1510, since: '2026-05-10' } },
       },
     });
     const plan = planAutopilot(file);
@@ -585,7 +655,7 @@ describe('conferência com o banco', () => {
       type: 'adjustOpening',
       account: 'conta-a',
       openingId: 'abertura',
-      amount: 1222,
+      amount: 1510,
     });
     expect(plan.checks).toContainEqual(
       expect.objectContaining({ account: 'conta-a', difference: 0 }),
@@ -596,7 +666,34 @@ describe('conferência com o banco', () => {
     const file = input([opening, deposit], {
       balances: { 'conta-a': 10000 },
       memory: {
-        differences: { 'conta-a': { amount: -1222, since: '2026-05-19' } },
+        differences: { 'conta-a': { amount: -1510, since: '2026-05-19' } },
+      },
+    });
+    expect(actionsOf(file, 'adjustOpening')).toEqual([]);
+  });
+
+  it('dá a um cartão a fatura inteira para listar o que já conta', () => {
+    const cardOpening = { ...opening, account: 'cartao-a' };
+    const off = (since: string) =>
+      actionsOf(
+        input([cardOpening, aPurchase()], {
+          balances: { 'cartao-a': -10030 },
+          memory: { differences: { 'cartao-a': { amount: 3520, since } } },
+        }),
+        'adjustOpening',
+      );
+    expect(off('2026-04-20')).toEqual([]);
+    expect(off('2026-04-01')).toEqual([
+      expect.objectContaining({ account: 'cartao-a', amount: -3520 }),
+    ]);
+  });
+
+  it('não conta os dias em que o banco não foi lido', () => {
+    const file = input([opening, deposit], {
+      balances: { 'conta-a': 10000 },
+      knownUntil: { 'conta-a': '2026-05-12' },
+      memory: {
+        differences: { 'conta-a': { amount: -1510, since: '2026-05-10' } },
       },
     });
     expect(actionsOf(file, 'adjustOpening')).toEqual([]);
@@ -606,7 +703,7 @@ describe('conferência com o banco', () => {
     const file = input([opening, deposit], {
       balances: { 'conta-a': 90000 },
       memory: {
-        differences: { 'conta-a': { amount: -81222, since: '2026-05-01' } },
+        differences: { 'conta-a': { amount: -81510, since: '2026-05-01' } },
       },
     });
     expect(actionsOf(file, 'adjustOpening')).toEqual([]);
@@ -633,6 +730,12 @@ describe('lembretes de cobranças que pararam', () => {
       }),
       'retireReminder',
     );
+
+  it('não aposenta nada por falta de leitura do banco', () => {
+    expect(retired({}, { knownUntil: { 'cartao-a': '2026-05-04' } })).toEqual(
+      [],
+    );
+  });
 
   it('aposenta o que o banco já devia ter mostrado', () => {
     expect(retired({})).toEqual([

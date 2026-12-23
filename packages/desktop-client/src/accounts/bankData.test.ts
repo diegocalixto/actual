@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  cardInsights,
-  parseSyncTimestamp,
-  STALE_AFTER_MS,
-  syncFreshness,
-} from './bankData';
+import { cardInsights, STALE_AFTER_MS, syncFreshness } from './bankData';
 import type { LinkedAccountLike, SyncedTransactionLike } from './bankData';
 
 const HOUR = 60 * 60 * 1000;
@@ -23,21 +18,6 @@ function account(
     ...overrides,
   };
 }
-
-describe('parseSyncTimestamp', () => {
-  it('reads the epoch milliseconds the sync stores as a string', () => {
-    expect(parseSyncTimestamp(String(NOW))).toBe(NOW);
-    expect(parseSyncTimestamp(NOW)).toBe(NOW);
-  });
-
-  it('is null for nothing and for text that is not a number', () => {
-    expect(parseSyncTimestamp(null)).toBeNull();
-    expect(parseSyncTimestamp('')).toBeNull();
-    expect(parseSyncTimestamp('ontem')).toBeNull();
-    expect(parseSyncTimestamp(`${NOW}abc`)).toBeNull();
-    expect(parseSyncTimestamp('-5')).toBeNull();
-  });
-});
 
 describe('syncFreshness', () => {
   it('reports only open linked accounts, newest and oldest reads', () => {

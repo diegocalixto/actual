@@ -818,6 +818,22 @@ export function useSyncAndDownloadMutation() {
       // new transactions from the bank and create duplicate ones.
       const syncState = await dispatch(sync()).unwrap();
       if (syncState.error) {
+        // The rest of what can go wrong with a sync has a notice of its own
+        // (`sync-events`). This one had none, and a button that was pressed
+        // has to answer something.
+        if (syncState.error.reason === 'network-failure') {
+          dispatch(
+            addNotification({
+              notification: {
+                type: 'warning',
+                id: 'server-unreachable',
+                message: t(
+                  'Sem contato com o servidor, que é quem lê os bancos. O computador está ligado, com o Docker aberto?',
+                ),
+              },
+            }),
+          );
+        }
         return { error: syncState.error };
       }
 

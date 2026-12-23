@@ -11,6 +11,7 @@ import { SvgHelp, SvgNotesPaperText } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
+import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import { css } from '@emotion/css';
 import { Command } from 'cmdk';
 
@@ -211,7 +212,7 @@ export function CommandBar() {
       items: [
         {
           id: 'start-tour',
-          name: t('Take a tour of {{appName}}', { appName: 'Actual' }),
+          name: t('Take a tour'),
           Icon: SvgHelp,
         },
       ],
@@ -222,11 +223,12 @@ export function CommandBar() {
     },
   ];
 
-  const searchLower = search.toLowerCase();
+  // "orcamento" finds "Orçamento": nobody stops to type an accent in a search.
+  const searched = getNormalisedString(search);
   const filteredSections = sections.map(section => ({
     ...section,
     items: section.items.filter(item =>
-      item.name.toLowerCase().includes(searchLower),
+      getNormalisedString(item.name).includes(searched),
     ),
   }));
   const hasResults = filteredSections.some(section => !!section.items.length);

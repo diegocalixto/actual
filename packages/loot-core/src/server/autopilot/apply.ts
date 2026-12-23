@@ -340,6 +340,9 @@ function firstDate(input: AutopilotInput, account: string): string | null {
 
 /** Since when each account has been off by the amount it is off by now. */
 async function rememberDifferences(plan: AutopilotPlan, input: AutopilotInput) {
+  const knownUntil = new Map(
+    input.accounts.map(account => [account.id, account.knownUntil]),
+  );
   for (const { account, difference } of plan.checks) {
     const seen = input.memory.differences[account];
     if (seen?.amount === difference) {
@@ -347,7 +350,10 @@ async function rememberDifferences(plan: AutopilotPlan, input: AutopilotInput) {
     }
     await saveNote(
       noteId.difference(account),
-      JSON.stringify({ amount: difference, since: input.today }),
+      JSON.stringify({
+        amount: difference,
+        since: knownUntil.get(account) ?? input.today,
+      }),
     );
   }
 }

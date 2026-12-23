@@ -12,6 +12,7 @@ import type {
   AutopilotInput,
   AutopilotTransaction,
 } from '#shared/autopilot/types';
+import { lastKnownDay } from '#shared/bank-reads';
 import { readCardDetails } from '#shared/card-details';
 import type { CardDetails } from '#shared/card-details';
 import * as monthUtils from '#shared/months';
@@ -113,9 +114,10 @@ export async function loadFile(): Promise<AutopilotFile> {
         Pick<
           db.DbAccount,
           'id' | 'name' | 'offbudget' | 'closed' | 'balance_current'
-        > & { account_sync_source: string | null }
+        > & { account_sync_source: string | null; last_sync: string | null }
       >(
-        `SELECT id, name, offbudget, closed, balance_current, account_sync_source
+        `SELECT id, name, offbudget, closed, balance_current,
+                account_sync_source, last_sync
            FROM accounts WHERE tombstone = 0`,
       ),
       db.all<{ id: string; name: string; is_income: 0 | 1; hidden: 0 | 1 }>(
@@ -194,9 +196,10 @@ export async function loadFile(): Promise<AutopilotFile> {
   }
   runs.sort((a, b) => b.at.localeCompare(a.at));
 
+  const today = monthUtils.currentDay();
   return {
     input: {
-      today: monthUtils.currentDay(),
+      today,
       accounts: accounts.map(account => ({
         id: account.id,
         name: account.name,
@@ -205,6 +208,10 @@ export async function loadFile(): Promise<AutopilotFile> {
         bankBalance: account.account_sync_source
           ? (account.balance_current ?? null)
           : null,
+        knownUntil: lastKnownDay(
+          account.account_sync_source ? account.last_sync : null,
+          today,
+        ),
       })),
       categories: categories.map(category => ({
         id: category.id,

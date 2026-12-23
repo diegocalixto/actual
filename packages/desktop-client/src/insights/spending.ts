@@ -175,14 +175,16 @@ export function firstWholeMonth(entries: readonly Entry[]): string | null {
 export function usualSpending(
   entries: readonly Entry[],
   month: string,
-  today: string,
+  /** The last day the entries cover: today, while the banks are being read. */
+  known: string,
   categories: IndicatorCategories,
 ): Usual | null {
   const first = firstWholeMonth(entries);
-  if (first === null) {
+  // Of a month the banks have not told about yet there is nothing to compare.
+  if (first === null || month > known.slice(0, 7)) {
     return null;
   }
-  const lastDay = month === today.slice(0, 7) ? today.slice(8, 10) : '31';
+  const lastDay = month === known.slice(0, 7) ? known.slice(8, 10) : '31';
   const months: string[] = [];
   for (let back = 1; back <= USUAL_MONTHS; back++) {
     const previous = monthUtils.subMonths(month, back);

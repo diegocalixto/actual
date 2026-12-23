@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import type { ReactNode } from 'react';
 
 import type { CSSProperties } from '@actual-app/components/styles';
@@ -15,8 +15,12 @@ type CardProps = {
 
 /** A surface with a title. Rows go to the edges; anything else brings `CardBody`. */
 export function Card({ title, trailing, children, style }: CardProps) {
+  const titleId = useId();
   return (
     <View
+      // Under its title's name, so what is inside can be told from the rest
+      // without seeing the frame around it.
+      {...(title && { role: 'group', 'aria-labelledby': titleId })}
       style={{
         flexShrink: 0,
         overflow: 'hidden',
@@ -36,6 +40,7 @@ export function Card({ title, trailing, children, style }: CardProps) {
           }}
         >
           <h2
+            id={titleId}
             style={{
               flex: 1,
               minWidth: 0,

@@ -14,6 +14,7 @@ import { KitButton } from '#components/kit/KitButton';
 import { KitColumns, KitPage } from '#components/kit/KitPage';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { FreshnessLine } from '#components/today/FreshnessLine';
+import { useAccounts } from '#hooks/useAccounts';
 import { formatDay } from '#insights/format';
 import { useAutopilot, useLedger, useWallet } from '#insights/useInsights';
 
@@ -34,6 +35,7 @@ export function ReviewPage() {
   const { status, isLoading, refresh } = useAutopilot();
   const ledger = useLedger();
   const { freshness } = useWallet();
+  const { data: accounts = [] } = useAccounts();
   const pickCategory = useCategoryPicker();
 
   async function answer(question: AutopilotQuestion, category: string) {
@@ -81,6 +83,9 @@ export function ReviewPage() {
                   <QuestionRow
                     key={`${question.key}-${question.total < 0 ? 'out' : 'in'}`}
                     question={question}
+                    accountName={
+                      accounts.find(({ id }) => id === question.account)?.name
+                    }
                     categoryName={
                       question.suggestion
                         ? ledger.categories.nameOf(question.suggestion)
@@ -115,11 +120,14 @@ export function ReviewPage() {
 
 function QuestionRow({
   question,
+  accountName,
   categoryName,
   onConfirm,
   onChange,
 }: {
   question: AutopilotQuestion;
+  /** Where it was paid from, which is half of remembering what it was. */
+  accountName: string | undefined;
   categoryName: string | null;
   onConfirm: (category: string) => void;
   onChange: () => void;
@@ -154,12 +162,17 @@ function QuestionRow({
             {name ?? t('O banco não disse o nome')}
           </Text>
           <Text style={{ fontSize: 12.5, color: 'var(--dfl-text-2)' }}>
-            {count === 1
-              ? formatDay(question.lastDate)
-              : t('{{count}} vezes, a última em {{day}}', {
-                  count,
-                  day: formatDay(question.lastDate),
-                })}
+            {[
+              count === 1
+                ? formatDay(question.lastDate)
+                : t('{{count}} vezes, a última em {{day}}', {
+                    count,
+                    day: formatDay(question.lastDate),
+                  }),
+              accountName,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
         <Amount

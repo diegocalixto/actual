@@ -29,6 +29,9 @@ type KnownMerchant = {
   isBankLine?: boolean;
 };
 
+/** The one name for everything a bank charges for paying late. */
+export const LATE_FEES = 'Juros e multa';
+
 /** First match wins, so the specific comes before the general. */
 const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   // What banks write about themselves.
@@ -41,7 +44,7 @@ const KNOWN_MERCHANTS: readonly KnownMerchant[] = [
   {
     pattern:
       /^(JUROS (DE|DA)|MULTA\b|ENCARGOS?|SALDO EM ATRASO|CREDITO DE ATRASO|ENCERRAMENTO DE DIVIDA)/,
-    name: 'Juros e multa',
+    name: LATE_FEES,
     hint: 'bankFees',
     isBankLine: true,
   },

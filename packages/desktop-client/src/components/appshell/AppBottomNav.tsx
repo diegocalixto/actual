@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Text } from '@actual-app/components/text';
@@ -105,7 +105,9 @@ function TabLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
   const { Icon, label, to } = item;
 
   return (
-    <NavLink
+    // Not a `NavLink`, which only calls current the address it leads to:
+    // "Mais" stands for every page behind it.
+    <Link
       to={to}
       aria-current={isActive ? 'page' : undefined}
       className={css({
@@ -135,6 +137,6 @@ function TabLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
           {label}
         </Text>
       </View>
-    </NavLink>
+    </Link>
   );
 }

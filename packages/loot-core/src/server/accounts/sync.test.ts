@@ -865,10 +865,10 @@ describe('Bank sync of an anchored account', () => {
 
   test('a pending purchase takes the amount the bank settled it at', async () => {
     const { id } = await prepareDatabase();
-    const estimate = pix('dollars', '2026-10-13', -92.77);
+    const estimate = pix('dollars', '2026-10-13', -93.1);
     await bankSync(id, [{ ...estimate, booked: false }]);
     expect((await getAllTransactions())[0]).toMatchObject({
-      amount: -9277,
+      amount: -9310,
       cleared: 0,
     });
 
@@ -895,7 +895,7 @@ describe('Bank sync of an anchored account', () => {
   test('an amount the user corrected is not taken back by the bank', async () => {
     const { id } = await prepareDatabase();
     await bankSync(id, [
-      { ...pix('dollars', '2026-10-13', -92.77), booked: false },
+      { ...pix('dollars', '2026-10-13', -93.1), booked: false },
     ]);
     const [entry] = await getAllTransactions();
     await db.updateTransaction({ id: entry.id, amount: -9000 });

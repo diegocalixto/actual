@@ -7,13 +7,11 @@ import { theme } from '@actual-app/components/theme';
 
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useModalState } from '#hooks/useModalState';
-import { useNavigate } from '#hooks/useNavigate';
 import { useReducedMotion } from '#hooks/useReducedMotion';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 import { removeNotification } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
-import { ADD_ACCOUNT_STEP_ID, getTourSteps } from './steps';
+import { getTourSteps } from './steps';
 import { TOUR_OFFER_NOTIFICATION_ID, useTour } from './TourProvider';
 import type { TourId } from './TourProvider';
 import { TourTooltip } from './TourTooltip';
@@ -30,16 +28,9 @@ export function TourHost({ tourId }: TourHostProps) {
   const dispatch = useDispatch();
   const { stopTour } = useTour();
   const [, setIntroSeen] = useLocalPref('tour.introSeen');
-  const { activeModal, modalStack } = useModalState();
+  const { modalStack } = useModalState();
   const reducedMotion = useReducedMotion();
-  const navigate = useNavigate();
-  const [budgetTypePref] = useSyncedPref('budgetType');
   const pausedAtIndexRef = useRef<number | null>(null);
-
-  const steps = getTourSteps(tourId, {
-    navigate,
-    budgetType: budgetTypePref === 'tracking' ? 'tracking' : 'envelope',
-  });
 
   const completeTour = () => {
     setIntroSeen(true);
@@ -62,7 +53,7 @@ export function TourHost({ tourId }: TourHostProps) {
   const { controls, Tour } = useJoyride({
     continuous: true,
     run: true,
-    steps,
+    steps: getTourSteps(tourId),
     onEvent: handleEvent,
     tooltipComponent: TourTooltip,
     locale: {
@@ -97,13 +88,6 @@ export function TourHost({ tourId }: TourHostProps) {
     if (modalCount > 0) {
       const state = controls.info();
       if (state.status !== 'running') {
-        return;
-      }
-      if (
-        activeModal === 'add-account' &&
-        steps[state.index]?.id === ADD_ACCOUNT_STEP_ID
-      ) {
-        completeTour();
         return;
       }
       pausedAtIndexRef.current = state.index;

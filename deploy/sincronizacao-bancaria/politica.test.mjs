@@ -333,7 +333,7 @@ describe('preservação dos lançamentos', () => {
   });
 
   it('valor que o banco fechou: ok, e contado', () => {
-    const pendente = t('1', { amount: -9277, valorDoBanco: -9277 });
+    const pendente = t('1', { amount: -9310, valorDoBanco: -9310 });
     const fechada = { ...pendente, amount: -9350, valorDoBanco: -9350 };
     const r = conferirIntegridade([pendente], [fechada], {});
     assert.equal(r.ok, true);
@@ -342,9 +342,9 @@ describe('preservação dos lançamentos', () => {
 
   it('valor acertado à mão ou de transferência não muda com o banco', () => {
     for (const antes of [
-      t('1', { amount: -9000, valorDoBanco: -9277 }),
-      t('1', { amount: -9277, valorDoBanco: -9277, transfer_id: 'x' }),
-      t('1', { amount: -9277, valorDoBanco: null }),
+      t('1', { amount: -9000, valorDoBanco: -9310 }),
+      t('1', { amount: -9310, valorDoBanco: -9310, transfer_id: 'x' }),
+      t('1', { amount: -9310, valorDoBanco: null }),
     ]) {
       const depois = { ...antes, amount: -9350, valorDoBanco: -9350 };
       const r = conferirIntegridade([antes], [depois], {});

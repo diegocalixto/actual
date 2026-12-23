@@ -6,6 +6,9 @@ import { Text } from '@actual-app/components/text';
 import { KitColumns, KitPage } from '#components/kit/KitPage';
 import { useAccounts } from '#hooks/useAccounts';
 import { useNavigate } from '#hooks/useNavigate';
+import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { recentNotices } from '#insights/notices';
+import type { Notice } from '#insights/notices';
 import { nextPayday } from '#insights/payday';
 import { findCommitments, upcomingCharges } from '#insights/recurring';
 import { spendingOfMonth, usualSpending } from '#insights/spending';
@@ -63,17 +66,21 @@ export function TodayPage() {
   const wallet = useWallet();
   const { data: accounts = [] } = useAccounts();
   const { status } = useAutopilot();
-  const alerts = useAlerts(wallet);
 
-  const { entries, categories, today } = ledger;
+  const { entries, categories, today, known, knownUntil } = ledger;
   const month = today.slice(0, 7);
   const commitments = findCommitments(
     entries,
     categories.nameOf,
     today,
     status?.names,
+    knownUntil,
   );
-  const payday = nextPayday(entries, salaryCategories(ledger), today);
+  const alerts = useAlerts(
+    wallet,
+    recentNotices(commitments.charges, entries, today),
+  );
+  const payday = nextPayday(entries, salaryCategories(ledger), today, known);
   const expected =
     payday === null
       ? 0
@@ -91,7 +98,8 @@ export function TodayPage() {
             {!ledger.isLoading && (
               <TodayMonth
                 spending={spendingOfMonth(entries, month, categories)}
-                usual={usualSpending(entries, month, today, categories)}
+                usual={usualSpending(entries, month, known, categories)}
+                until={known < today ? known : null}
               />
             )}
           </>
@@ -147,13 +155,15 @@ function withoutFuture({ entries, today }: Ledger) {
 }
 
 /**
- * What needs the user, worst first. When nothing does, one line says so: the
- * silence of an app that works by itself looks the same as one that stopped.
+ * What needs the user, worst first, and what is news. When there is neither,
+ * one line says so: the silence of an app that works by itself looks the same
+ * as one that stopped.
  */
-function useAlerts(wallet: Wallet): Alert[] {
+function useAlerts(wallet: Wallet, notices: readonly Notice[]): Alert[] {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { status } = useAutopilot();
+  const serverStatus = useSyncServerStatus();
   const { freshness } = wallet;
   if (!status || wallet.isLoading) {
     return [];
@@ -194,40 +204,76 @@ function useAlerts(wallet: Wallet): Alert[] {
     alerts.push({
       id: 'stale',
       tone: 'warn',
-      text: t('Os bancos não são lidos há mais de um dia. Atualizar agora?'),
+      // Old figures have two causes, and only one is dealt with from here.
+      text:
+        serverStatus === 'offline'
+          ? t(
+              'Sem contato com o servidor, que é quem lê os bancos. O computador está ligado, com o Docker aberto?',
+            )
+          : t('Os bancos não são lidos há mais de um dia. Atualizar agora?'),
       onPress: () => void navigate('/accounts'),
+    });
+  }
+
+  for (const { id, kind, name, amount, category } of notices) {
+    const service = name ?? t('Uma assinatura');
+    alerts.push({
+      id,
+      tone: kind === 'started' ? 'accent' : 'warn',
+      text: {
+        doubled: t('{{service}}: cobrança em dois cartões', { service }),
+        lateFees: t('Você pagou juros e multa'),
+        raised: t('{{service}} subiu de preço', { service }),
+        started: t('Assinatura nova: {{service}}', { service }),
+      }[kind],
+      amount,
+      onPress: () =>
+        void navigate(
+          kind === 'lateFees'
+            ? `/spending${category ? `?category=${encodeURIComponent(category)}` : ''}`
+            : '/subscriptions',
+        ),
     });
   }
 
   const { questions } = status;
   const missing = questions.filter(question => !question.isApplied).length;
-  if (questions.length > 0) {
+  if (missing > 0) {
     alerts.push({
       id: 'review',
       tone: 'accent',
       text:
-        missing > 0
-          ? missing === 1
-            ? t('1 gasto que eu não reconheci. O que é?')
-            : t('{{missing}} gastos que eu não reconheci. O que são?', {
-                missing,
-              })
-          : questions.length === 1
-            ? t('1 palpite de categoria para você confirmar')
-            : t('{{guesses}} palpites de categoria para você confirmar', {
-                guesses: questions.length,
-              }),
+        missing === 1
+          ? t('1 gasto que eu não reconheci. O que é?')
+          : t('{{missing}} gastos que eu não reconheci. O que são?', {
+              missing,
+            }),
       onPress: () => void navigate('/review'),
     });
   }
-  return alerts.length > 0
-    ? alerts
-    : [
-        {
-          id: 'good',
-          tone: 'good',
-          text: t('Tudo classificado e conferido'),
-          onPress: () => void navigate('/review'),
-        },
-      ];
+  if (alerts.length > 0) {
+    return alerts;
+  }
+
+  // Guesses are filed already and hold nothing up: they can be looked at, and
+  // are never asked for.
+  const guesses = questions.length;
+  return [
+    {
+      id: 'good',
+      tone: 'good',
+      text:
+        guesses === 0
+          ? t('Tudo classificado e conferido')
+          : guesses === 1
+            ? t('Tudo classificado. 1 palpite para conferir, se quiser')
+            : t(
+                'Tudo classificado. {{guesses}} palpites para conferir, se quiser',
+                {
+                  guesses,
+                },
+              ),
+      onPress: () => void navigate('/review'),
+    },
+  ];
 }

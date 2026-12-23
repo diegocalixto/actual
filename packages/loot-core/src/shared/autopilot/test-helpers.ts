@@ -1,5 +1,9 @@
 import { readBankEntry } from './bank-entry';
-import type { AutopilotInput, AutopilotTransaction } from './types';
+import type {
+  AutopilotAccount,
+  AutopilotInput,
+  AutopilotTransaction,
+} from './types';
 
 /**
  * A made-up household: two banks, a card and the usual entries, printed the
@@ -10,7 +14,7 @@ export const OWNER = '11111111111';
 export const FRIEND = '22222222222';
 export const COMPANY = '33333333000133';
 
-export const accounts: AutopilotInput['accounts'] = [
+export const accounts: Array<Omit<AutopilotAccount, 'knownUntil'>> = [
   {
     id: 'conta-a',
     name: 'Azul Conta',
@@ -140,12 +144,15 @@ export function input(
   transactions: AutopilotTransaction[],
   {
     balances = {},
+    knownUntil = {},
     payees = [],
     reminders = [],
     memory = {},
     today = '2026-05-20',
   }: {
     balances?: Record<string, number>;
+    /** Accounts not read for some days, by the last day they were. */
+    knownUntil?: Record<string, string>;
     payees?: AutopilotInput['payees'];
     reminders?: AutopilotInput['reminders'];
     memory?: Partial<AutopilotInput['memory']>;
@@ -157,6 +164,7 @@ export function input(
     accounts: accounts.map(account => ({
       ...account,
       bankBalance: balances[account.id] ?? null,
+      knownUntil: knownUntil[account.id] ?? today,
     })),
     categories,
     payees: [...transferPayees, ...payees],

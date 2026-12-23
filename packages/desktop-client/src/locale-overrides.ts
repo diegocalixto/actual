@@ -15,40 +15,23 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // income — on the Budget's band and tiles and in the classic table alike.
     // It replaced "Para distribuir" (and the catalog's "Para Orçar") because
     // the figure, set beside the balances, was being read as one; the new
-    // word says it is a plan, and the Home no longer prints it at all.
+    // word says it is a plan.
     'To Budget': 'A planejar',
     'To Budget:': 'A planejar:',
     'On budget': 'No orçamento',
     'Closed accounts': 'Contas fechadas',
-    'Closed accounts...': 'Contas fechadas...',
     Tags: 'Etiquetas',
     // The catalog spells this "Sincronizacão Bancária" (missing cedilla).
     'Bank Sync': 'Sincronização bancária',
 
-    // Home dashboard — these strings exist only in this fork.
-    'Good morning': 'Bom dia',
-    'Good afternoon': 'Boa tarde',
-    'Good evening': 'Boa noite',
-    Overview: 'Visão geral',
+    // The words of a month's money. These strings exist only in this fork.
     Available: 'Disponível',
-    'Sum of on-budget accounts':
-      'Contas no orçamento somadas, cartões já descontados',
-    'Total balance': 'Saldo total',
-    'Loading accounts…': 'Carregando contas…',
-    'No accounts yet': 'Nenhuma conta ainda',
-    'Add an account to start tracking your money.':
-      'Adicione uma conta para começar a acompanhar seu dinheiro.',
-    'View transactions for {{name}}': 'Ver transações de {{name}}',
-    'Money in': 'Receitas',
-    'Money out': 'Despesas',
-    'Monthly net': 'Saldo do mês',
     // The month under the shared counting rules (`@actual-app/core/shared/month-indicators`):
     // the income the month is judged by, the spending with and without a
     // category, and what the first left after the second — a result for the
     // month, not the growth of a net worth.
     'Classified receipts': 'Receitas',
     Spending: 'Gastos',
-    'Result of classified receipts': 'Resultado',
     // The tile's own title is short because the tile gives it one line; the
     // strip under the four tiles is where the figure is defined.
     Result: 'Resultado',
@@ -65,10 +48,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // The composition of the month's spending, when a category gave back more
     // than it took: the list has to show the subtraction or its rows would add
     // up to more than the figure above them.
-    'Refunds that lower the total': 'Devoluções que abatem o total',
-    'Month outflows': 'Saídas do mês',
-    Refunds: 'Devoluções',
-    'Net spending': 'Gastos do mês',
     'Outflows listed by category': 'Saídas listadas por categoria',
     'Provisional result while inflows await a category':
       'Resultado provisório: há entradas a revisar',
@@ -82,32 +61,8 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       'Revisar os gastos sem categoria do mês',
     'See the transactions of {{name}} this month':
       'Ver as transações de {{name}} no mês',
-    'Result for the period': 'Resultado do período',
     // The reckoning behind a summary, folded on a phone.
     'How we count': 'Como calculamos',
-    'Review the transactions without a category':
-      'Revisar as transações sem categoria',
-    'Spending by category': 'Gastos por categoria',
-    'Loading spending…': 'Carregando gastos…',
-    'No spending recorded this month.': 'Nenhum gasto registrado neste mês.',
-    'Recent transactions': 'Transações recentes',
-    'Loading transactions…': 'Carregando transações…',
-    'No transactions recorded yet.': 'Nenhuma transação registrada ainda.',
-    'Open transaction {{title}}': 'Abrir transação {{title}}',
-
-    // Home dashboard V2 — strings introduced by the new Overview composition.
-    // The hero's figure is the sum of the budget's accounts, credit cards'
-    // debt included: what is in the accounts, not what is free to spend.
-    'Available balance': 'Saldo nas contas',
-    'New transaction': 'Nova transação',
-    'Spending this month': 'Gastos do mês',
-    'See in budget': 'Ver no orçamento',
-    'See spending in the budget': 'Ver os gastos no orçamento',
-    'Recent activity': 'Transações recentes',
-    'See all': 'Ver todas',
-    'See all transactions': 'Ver todas as movimentações',
-    'Balance trend': 'Evolução do saldo',
-    'Loading trend…': 'Carregando evolução…',
 
     // Budget on a phone — the switch that decides which of a category's two
     // plan figures its row prints. These strings exist only in this fork.
@@ -388,8 +343,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Login expired, please log in again.':
       'Sessão expirada, faça login novamente.',
 
-    // Command bar — the tour entry has no catalog translation.
-    'Take a tour of {{appName}}': 'Fazer um tour pelo {{appName}}',
     // Sibling of `On Budget` ("No orçamento"); the two are rendered as
     // adjacent rows here and as the paired group labels in the report
     // account selector, so the capitalization has to match. The catalog's own
@@ -440,33 +393,8 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // Guided tour. The whole feature reached the app after the last catalog
     // sync, so none of its strings had a pt-BR translation.
     'Welcome to {{appName}}!': 'Bem-vindo(a) ao {{appName}}!',
-    '{{appName}} is a budgeting app that helps you understand exactly where your money goes. This short tour walks you through the basics. It only takes a couple of minutes, and you can leave at any time and replay it later from the Help menu.':
-      'O {{appName}} é um app de orçamento que ajuda você a entender exatamente para onde vai o seu dinheiro. Este tour rápido apresenta o básico. Leva poucos minutos, e você pode sair quando quiser e repeti-lo depois pelo menu Ajuda.',
-    'Your Budget': 'Seu orçamento',
-    'Categories in {{appName}} work like virtual envelopes: you assign the money you already have to them, then spend from each envelope. This approach is called <4>envelope budgeting</4>. If you prefer, you can switch to <7>tracking budgeting</7> in the settings.':
-      'No {{appName}}, as categorias funcionam como envelopes virtuais: você distribui entre elas o dinheiro que já tem e gasta de cada envelope. Essa abordagem se chama <4>orçamento por envelopes</4>. Se preferir, você pode mudar para o <7>orçamento de acompanhamento</7> nas configurações.',
-    'In a tracking budget, the amounts you budget are targets for your income and spending rather than envelopes of money. This approach is called <2>tracking budgeting</2>. If you prefer, you can switch to <5>envelope budgeting</5> in the settings.':
-      'No orçamento de acompanhamento, os valores que você orça são metas de receita e de gasto, e não envelopes de dinheiro. Essa abordagem se chama <2>orçamento de acompanhamento</2>. Se preferir, você pode mudar para o <5>orçamento por envelopes</5> nas configurações.',
-    'Saved This Month': 'Economizado neste mês',
-    'This summary compares your income and expenses to show how much you saved this month. Rather than rolling funds over, a tracking budget plans each month on its own.':
-      'Este resumo compara suas receitas e despesas para mostrar quanto você economizou neste mês. Em vez de transportar saldos, o orçamento de acompanhamento planeja cada mês separadamente.',
-    'The <1>To Budget</1> amount shows the money you have not assigned to a category yet. Aim to bring it to zero, so that all of your money has a job.':
-      'O valor <1>A planejar</1> mostra a receita que você ainda não destinou a nenhuma categoria; não é o saldo das contas. Procure zerá-lo, para que todo o seu dinheiro tenha uma função.',
     Categories: 'Categorias',
-    'Each row in the budget is a category. Click the <2>Budgeted</2> amount to assign money to a category, and keep an eye on the <4>Balance</4> column to see how much is left to spend.':
-      'Cada linha do orçamento é uma categoria. Clique no valor <2>Orçado</2> para destinar dinheiro a uma categoria e acompanhe a coluna <4>Saldo</4> para ver quanto ainda há para gastar.',
-    'Month by Month': 'Mês a mês',
-    'Every month gets its own budget. Use the month picker to move between months, and the calendar icons on the left to choose how many months are shown side by side.':
-      'Cada mês tem o seu próprio orçamento. Use o seletor de mês para navegar entre os meses e os ícones de calendário à esquerda para escolher quantos meses aparecem lado a lado.',
-    'Getting Around': 'Navegando pelo app',
-    'The sidebar takes you to your budget, reports, and scheduled transactions. You can find payees, rules, and the settings under <2>More</2>.':
-      'A barra lateral leva você ao seu orçamento, aos relatórios e às transações agendadas. Favorecidos, regras e configurações ficam em <2>Mais</2>.',
-    'Add Your Accounts': 'Adicione suas contas',
-    'Transactions live in accounts, so adding your first account is the best way to get started with {{appName}}. Click here to add one. You can enter transactions yourself, or <4>link the account to your bank</4> to import them automatically.':
-      'As transações ficam nas contas, então adicionar sua primeira conta é a melhor forma de começar no {{appName}}. Clique aqui para adicionar uma. Você pode lançar as transações manualmente ou <4>conectar a conta ao seu banco</4> para importá-las automaticamente.',
     'Getting Help': 'Onde buscar ajuda',
-    'The Help menu is always here when you need it. Use it to replay this tour, browse the documentation, or ask the community on Discord.':
-      'O menu Ajuda está sempre aqui quando você precisar. Use-o para repetir este tour, consultar a documentação ou perguntar à comunidade no Discord.',
     'New to {{appName}}? Take a short tour to learn how budgeting works and find your way around.':
       'Novo no {{appName}}? Faça um tour rápido para aprender como funciona o orçamento e se localizar no app.',
     'Take the tour': 'Fazer o tour',
@@ -548,9 +476,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       '<0>Vamos adicionar sua primeira conta.</0> As contas guardam suas transações, como gastos do dia a dia, poupança, cartões de crédito ou dinheiro. Você pode conectar seu banco para importar transações automaticamente, ou lançá-las você mesmo.',
     'You can add more accounts at any time from the sidebar.':
       'Você pode adicionar mais contas a qualquer momento pela barra lateral.',
-    'Accounts hold your transactions, like everyday spending, savings, credit cards, or cash. Add one to start tracking your money.':
-      'As contas guardam suas transações, como gastos do dia a dia, poupança, cartões de crédito ou dinheiro. Adicione uma para começar a acompanhar seu dinheiro.',
-    'Add your first account': 'Adicionar sua primeira conta',
 
     // Local account modal, category sidebar, date select and misc.
     'e.g. Bank, Savings, Credit Card, Cash':
@@ -647,9 +572,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // `./i18n`).
 
     // Shell — rail, header and their menus.
-    // The rail names the first destination as the phone's bar does, in one word
-    // that fits its tile; the page under it keeps the title "Visão geral".
-    Overview_nav: 'Início',
     Budget: 'Orçamento',
     Accounts: 'Contas',
     Reports: 'Relatórios',
@@ -659,19 +581,8 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Rules: 'Regras',
     Settings: 'Configurações',
     Help: 'Ajuda',
-    'Budget file options': 'Opções do arquivo de orçamento',
-    'Rename budget': 'Renomear orçamento',
     'Switch file': 'Trocar arquivo',
-    Unnamed: 'Sem nome',
     'No server': 'Sem servidor',
-    // The header's shortcut to them. The catalog says "não categorizadas" here
-    // and "sem categoria" everywhere else, which is what the V2 pages say.
-    '{{count}} uncategorized transactions_one':
-      '{{count}} transação sem categoria',
-    '{{count}} uncategorized transactions_many':
-      '{{count}} transações sem categoria',
-    '{{count}} uncategorized transactions_other':
-      '{{count}} transações sem categoria',
     'Switch theme': 'Trocar tema',
     'Enable privacy mode': 'Habilitar modo de privacidade',
     'Disable privacy mode': 'Desabilitar modo de privacidade',
@@ -697,129 +608,9 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // month spent and everything still without a category.
     'A planejar is the income not yet given an envelope, added up month after month. It is not a bank balance and not money to spare: the spending of this month is only taken out of it next month, and entries without a category do not count until they are classified.':
       'A planejar é a receita que ainda não foi destinada a nenhum envelope, acumulada mês a mês. Não é saldo bancário nem dinheiro livre: o gasto deste mês só é descontado no mês seguinte, e os lançamentos sem categoria não entram enquanto não forem classificados.',
-    // Subscriptions: a charge in another currency is scheduled by an
-    // approximate amount, and the total that includes it says so.
-    'Includes estimated amounts': 'Inclui valores estimados',
 
-    // Home.
+    // The period a report opens on.
     'This month': 'Este mês',
-    'Loading this month…': 'Carregando o mês…',
-    'Nothing recorded this month.': 'Nada registrado neste mês.',
-    'No accounts yet.': 'Nenhuma conta ainda.',
-    // Home — the "needs attention" card and what the bank's data says about the
-    // figures (how fresh they are, what a card's balance is made of).
-    'Needs attention': 'Precisa de atenção',
-    'Uncategorized spending this month': 'Gastos sem categoria neste mês',
-    '{{count}} categories over budget_one':
-      '{{count}} categoria acima do orçado',
-    '{{count}} categories over budget_many':
-      '{{count}} categorias acima do orçado',
-    '{{count}} categories over budget_other':
-      '{{count}} categorias acima do orçado',
-    'Bank sync failed: {{names}}': 'Sincronização com falha: {{names}}',
-    'Bank data last read {{when}}':
-      'Dados do banco lidos pela última vez {{when}}',
-    '{{count}} manual entries not cleared yet · {{name}}_one':
-      '{{count}} lançamento manual ainda não confirmado · {{name}}',
-    '{{count}} manual entries not cleared yet · {{name}}_many':
-      '{{count}} lançamentos manuais ainda não confirmados · {{name}}',
-    '{{count}} manual entries not cleared yet · {{name}}_other':
-      '{{count}} lançamentos manuais ainda não confirmados · {{name}}',
-    'Nothing to review': 'Nada a revisar',
-    'Bank data updated {{when}}': 'Dados do banco atualizados {{when}}',
-    'In accounts': 'Nas contas',
-    Cards: 'Cartões',
-    'Card debt': 'Dívida dos cartões',
-    'Bill of {{month}}': 'Fatura de {{month}}',
-    'still open': 'em aberto',
-    'closed, to pay': 'fechada · a pagar',
-    'paid on {{date}}': 'paga em {{date}}',
-    'partly paid:': 'paga em parte:',
-    'a payment of': 'pagamento de',
-    'does not match it': 'não confere',
-    'check at the bank': 'conferir no banco',
-    'cannot tell if it was paid': 'não dá para saber se foi paga',
-    'Bill of {{month}}: cannot tell if it was paid · check at the bank · {{name}}':
-      'Fatura de {{month}}: não dá para saber se foi paga · conferir no banco · {{name}}',
-    estimated: 'estimado',
-    'Bill of {{month}} closed (estimated), to pay · {{name}}':
-      'Fatura de {{month}} fechada (estimado), a pagar · {{name}}',
-    'Bill of {{month}} partly paid · check at the bank · {{name}}':
-      'Fatura de {{month}} paga em parte · conferir no banco · {{name}}',
-    'Bill of {{month}}: a payment does not match it · check at the bank · {{name}}':
-      'Fatura de {{month}}: pagamento não confere · conferir no banco · {{name}}',
-    '{{count}} bank entries to check for a duplicate · {{name}}_one':
-      '{{count}} lançamento do banco a conferir (possível duplicata) · {{name}}',
-    '{{count}} bank entries to check for a duplicate · {{name}}_many':
-      '{{count}} lançamentos do banco a conferir (possível duplicata) · {{name}}',
-    '{{count}} bank entries to check for a duplicate · {{name}}_other':
-      '{{count}} lançamentos do banco a conferir (possível duplicata) · {{name}}',
-    'updated {{when}}': 'atualizado {{when}}',
-    'Not read from the bank yet': 'Ainda não lido do banco',
-    // Subscriptions — recurring charges read from schedules and from the
-    // patterns "Find schedules" detects; nothing is created there.
-    Subscriptions: 'Assinaturas',
-    'Scheduled charges per month': 'Cobranças agendadas por mês',
-    // The total is the schedules' sum alone, and the line under it says so.
-    'Sum of the {{count}} scheduled charges only_one':
-      'Soma só da cobrança agendada',
-    'Sum of the {{count}} scheduled charges only_many':
-      'Soma só das {{count}} cobranças agendadas',
-    'Sum of the {{count}} scheduled charges only_other':
-      'Soma só das {{count}} cobranças agendadas',
-    'Suggestions are not in it': 'As sugestões não entram',
-    'Scheduled subscriptions': 'Assinaturas agendadas',
-    '{{count}} confirmed; suggestions not included_one':
-      '{{count}} confirmada · sugestões fora',
-    '{{count}} confirmed; suggestions not included_many':
-      '{{count}} confirmadas · sugestões fora',
-    '{{count}} confirmed; suggestions not included_other':
-      '{{count}} confirmadas · sugestões fora',
-    // The window is the one Actual's link rule uses: an approximate date
-    // accepts up to two days either side.
-    'Schedules are reminders and post nothing: the expense that counts is the one the bank brings. Arriving with the expected amount on the expected day, or up to two days before or after, it is linked to its schedule; outside that window the schedule shows as missed until it is linked or skipped. Nothing is counted twice.':
-      'Os agendamentos são lembretes e não lançam nada: a despesa que conta é a que o banco traz. Chegando com o valor previsto no dia previsto, ou até dois dias antes ou depois, ela fica ligada ao agendamento; fora dessa janela, o agendamento fica em atraso até ser ligado ou pulado. Nada é contado duas vezes.',
-    'No scheduled charges yet.': 'Nenhuma cobrança agendada ainda.',
-    'Suggestions, not confirmed': 'Sugestões, não confirmadas',
-    'No new recurring charges detected.': 'Nenhuma recorrência nova detectada.',
-    'Left out, from the bank record: {{list}}':
-      'Fora da lista, pelo registro do banco: {{list}}',
-    '{{count}} installment plans_one': '{{count}} parcelamento',
-    '{{count}} installment plans_many': '{{count}} parcelamentos',
-    '{{count}} installment plans_other': '{{count}} parcelamentos',
-    '{{count}} bank charges (IOF, interest, fees)_one':
-      '{{count}} encargo do banco (IOF, juros, multas)',
-    '{{count}} bank charges (IOF, interest, fees)_many':
-      '{{count}} encargos do banco (IOF, juros, multas)',
-    '{{count}} bank charges (IOF, interest, fees)_other':
-      '{{count}} encargos do banco (IOF, juros, multas)',
-    '{{count}} transfers between your own accounts_one':
-      '{{count}} transferência entre contas suas',
-    '{{count}} transfers between your own accounts_many':
-      '{{count}} transferências entre contas suas',
-    '{{count}} transfers between your own accounts_other':
-      '{{count}} transferências entre contas suas',
-    'Looking for recurring charges…': 'Procurando recorrências…',
-    'A charge is detected after it repeats at least three times with the same payee and amount.':
-      'Uma cobrança é detectada depois de se repetir ao menos três vezes com o mesmo favorecido e valor.',
-    'Manage schedules': 'Gerenciar agendamentos',
-    'Suggestions are read from your transactions, are not posted anywhere and are not in the total above; turn one into a schedule to confirm it and be reminded before it is due.':
-      'As sugestões são lidas dos seus lançamentos, não são lançadas em lugar nenhum e não entram no total acima; transforme uma em agendamento para confirmá-la e ser lembrado antes do vencimento.',
-    'per month': 'por mês',
-    // A schedule's next date is a forecast: said as such, never as a fact.
-    'expected {{date}}': 'prevista {{date}}',
-    suggestion: 'sugestão',
-    'Edit the schedule {{name}}': 'Editar o agendamento {{name}}',
-    'Open subscriptions and recurring charges':
-      'Abrir assinaturas e recorrências',
-    '{{count}} scheduled charges_one': '{{count}} cobrança agendada',
-    '{{count}} scheduled charges_many': '{{count}} cobranças agendadas',
-    '{{count}} scheduled charges_other': '{{count}} cobranças agendadas',
-    // Daily/Weekly/Monthly/Yearly already have entries further down.
-    'Every {{count}} days': 'A cada {{count}} dias',
-    'Every {{count}} weeks': 'A cada {{count}} semanas',
-    'Every {{count}} months': 'A cada {{count}} meses',
-    'Every {{count}} years': 'A cada {{count}} anos',
     'Off budget': 'Fora do orçamento',
     // A split transaction, named in the list where a payee would be: one word,
     // because the Budget's column for it is a narrow one. The bare `Split` key
@@ -828,39 +619,16 @@ export const localeOverrides: Record<string, Record<string, string>> = {
 
     // Accounts.
     'Add account': 'Adicionar conta',
-    'All transactions': 'Todas as transações',
-    'vs last month': 'vs. mês anterior',
-    'Last update': 'Última atualização',
-    'Balance over time': 'Evolução do saldo',
-    'Not enough history yet': 'Ainda não há histórico suficiente',
-    'The curve appears once this period has more than one day of movement.':
-      'A curva aparece quando o período tiver mais de um dia com transações.',
-    'Account distribution': 'Distribuição das contas',
-    'The ring, its total and its shares cover positive balances only.':
-      'O anel, o total e as participações consideram apenas os saldos positivos.',
 
     // Reports.
-    'Analyze your financial performance and discover insights to make better decisions.':
-      'Acompanhe seu desempenho financeiro e encontre informações para decidir melhor.',
     Income: 'Receitas',
     Expenses: 'Despesas',
-    // What is left of the income once the expenses are out: "Saldo do mês" on
-    // the Home and on the Budget, and the same word here for the period.
-    'Net Result': 'Resultado líquido',
     'Savings Rate': 'Taxa de poupança',
     'vs {{previousPeriodLabel}}': 'vs. {{previousPeriodLabel}}',
-    'Income, Expenses & Net Result': 'Receitas, despesas e resultado líquido',
-    'Total income': 'Total de receitas',
-    'Total expenses': 'Total de despesas',
-    // Not "Saldo total", which on the Accounts page is the sum of the balances.
-    'Total net result': 'Resultado líquido do período',
     // The Reports under the shared counting rules. "Taxa de poupança" keeps
     // its name; the strip under the tiles says it is taken on the regular
     // income.
     'Classified receipts, spending and result': 'Receitas, gastos e resultado',
-    'Total classified receipts': 'Total das receitas',
-    'Total spending': 'Total de gastos',
-    'Result of classified receipts for the period': 'Resultado do período',
     'How this page counts: transfers between your own accounts and starting balances are neither income nor spending; a refund lowers the spending it undoes, and a category refunded more than it was spent lowers the total; spending without a category is counted and shown as such; an inflow without a category is listed for review and counted nowhere; income in a category or group whose note carries the #extraordinária tag stays outside the classified receipts. "Resultado" is the classified receipts less the spending: neither the extraordinary inflows nor the inflows awaiting a category are in it, and it is not the growth of your net worth.':
       'Como esta página conta: transferências entre as suas contas e saldos iniciais não são receita nem gasto; um estorno abate o gasto que desfaz, e categoria que devolveu mais do que gastou abate o total; gasto sem categoria é contado e mostrado como tal; entrada sem categoria fica listada para revisão e não entra em nenhum total; receita em categoria ou grupo cuja nota traz a tag #extraordinária fica fora das receitas. O "Resultado" é as receitas menos os gastos: nem as entradas extraordinárias nem as entradas a revisar entram nele, e ele não é o crescimento do seu patrimônio.',
     '{{month}} may be incomplete': '{{month}} pode estar incompleto',
@@ -868,25 +636,16 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       '{{month}} pode estar incompleto e ainda está em andamento',
     '{{month}} still in progress': '{{month}} ainda em andamento',
     'Partial months: {{parts}}.': 'Meses parciais: {{parts}}.',
-    'Top categories': 'Principais categorias',
-    'Where your money went': 'Para onde foi o seu dinheiro',
     Category: 'Categoria',
     Amount: 'Valor',
-    '% of total': '% do total',
-    'View all spending': 'Ver todos os gastos',
     'Expenses by category': 'Gastos por categoria',
     'View all categories': 'Ver todas as categorias',
     'Monthly comparison': 'Comparativo mensal',
-    'Income (avg)': 'Receitas (média)',
-    'Expenses (avg)': 'Despesas (média)',
-    'Net Result (avg)': 'Resultado líquido (média)',
     'Classified receipts (avg)': 'Receitas (média)',
     'Spending (avg)': 'Gastos (média)',
     'Result (avg)': 'Resultado (média)',
     'View full comparison': 'Ver comparativo completo',
-    'Loading the period…': 'Carregando o período…',
     'No transactions in this period.': 'Nenhuma transação neste período.',
-    'Loading categories…': 'Carregando categorias…',
     'No spending recorded in this period.':
       'Nenhuma despesa registrada neste período.',
     'No spending to break down.': 'Nenhuma despesa para detalhar.',
@@ -938,12 +697,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Overspent banner': 'Aviso de categorias que passaram do orçado',
     'Uncategorized transactions banner': 'Aviso de transações sem categoria',
     'Overbudgeted banner': 'Aviso de orçamento acima do disponível',
-
-    // Accounts on a phone — the names of its lists. The catalog's "Contas
-    // dentro do orçamento" was a second wording for the fork's "No orçamento".
-    'Account list': 'Lista de contas',
-    'On budget accounts': 'Contas no orçamento',
-    'Off budget accounts': 'Contas fora do orçamento',
 
     // The form the Accounts pages open to add an account.
     Name: 'Nome',

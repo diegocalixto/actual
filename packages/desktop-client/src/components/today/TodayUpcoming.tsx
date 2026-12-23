@@ -89,7 +89,10 @@ export function TodayUpcoming({
             ? t('Esperada {{day}}, ainda não apareceu', {
                 day: formatDay(charge.date),
               })
-            : t('Por volta de {{day}}', { day: near(charge.date) }),
+            : charge.date < today
+              ? // The banks were not read since: it may have come.
+                t('Esperada {{day}}', { day: near(charge.date) })
+              : t('Por volta de {{day}}', { day: near(charge.date) }),
         amount: charge.amount,
         isLate: charge.isLate,
         category: charge.category,

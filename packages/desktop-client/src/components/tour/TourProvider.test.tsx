@@ -16,7 +16,7 @@ describe('TourProvider', () => {
     expect(result.current.activeTourId).toBeNull();
 
     act(() => result.current.startTour());
-    expect(result.current.activeTourId).toBe('budget-tour');
+    expect(result.current.activeTourId).toBe('app-tour');
 
     act(() => result.current.stopTour());
     expect(result.current.activeTourId).toBeNull();

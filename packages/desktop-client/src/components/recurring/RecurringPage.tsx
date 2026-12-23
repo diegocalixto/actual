@@ -36,7 +36,7 @@ import { ChargeNameField } from './ChargeNameField';
  */
 export function RecurringPage() {
   const { t } = useTranslation();
-  const { entries, categories, today, isLoading } = useLedger();
+  const { entries, categories, today, knownUntil, isLoading } = useLedger();
   const { data: accounts = [] } = useAccounts();
   const { status } = useAutopilot();
   const { charges, installments, monthlyTotal } = findCommitments(
@@ -44,6 +44,7 @@ export function RecurringPage() {
     categories.nameOf,
     today,
     status?.names,
+    knownUntil,
   );
   const current = charges.filter(({ status }) => status !== 'stopped');
   const stopped = charges.filter(({ status }) => status === 'stopped');
@@ -174,9 +175,14 @@ function ChargeRow({
     yesterday: t('ontem'),
     tomorrow: t('amanhã'),
   });
+  // Behind today and not late: the banks were not read since.
+  const ahead =
+    charge.nextDate < today
+      ? t('Esperada {{day}}', { day: next })
+      : t('Próxima {{day}}', { day: next });
   const line = {
-    active: t('Próxima {{day}}', { day: next }),
-    new: t('Próxima {{day}}', { day: next }),
+    active: ahead,
+    new: ahead,
     due: t('Esperada {{day}}, ainda não apareceu', { day: next }),
     stopped: t('Última em {{day}}', { day: formatDay(charge.lastDate) }),
   }[charge.status];

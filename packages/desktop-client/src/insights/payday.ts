@@ -8,20 +8,28 @@ export type Payday = {
   /** What it usually comes to. */
   amount: number;
   daysLeft: number;
+  /** Its day went by and no bank has listed it yet. */
+  isLate: boolean;
 };
 
 /** A salary seen once is an income; twice, it is a salary. */
 const MIN_MONTHS = 2;
+/** Paid on one day and listed days later, it is still this month's. */
+const DAYS_TO_LIST = 4;
 
 /**
  * When the next salary should land and what it should be, read off the ones
  * before. Paid on the first business day, the date follows the calendar;
  * otherwise it is the same day as last time.
+ *
+ * `known` is the last day the banks were read. A payday that came after it is
+ * neither late nor ahead: it may well have landed, so there is no count.
  */
 export function nextPayday(
   entries: readonly Entry[],
   salaryCategories: ReadonlySet<string>,
   today: string,
+  known = today,
 ): Payday | null {
   // A month's salary can arrive in parts; the day it lands is the biggest's.
   const months = new Map<
@@ -65,14 +73,18 @@ export function nextPayday(
   const followsCalendar = paid
     .slice(0, 4)
     .every(({ date }) => date === firstBusinessDay(date.slice(0, 7)));
-  let date: string;
+  let date = sameDayNextMonth(last.date);
   if (followsCalendar) {
-    date = firstBusinessDay(today.slice(0, 7));
-    if (date <= last.date || date < today) {
-      date = firstBusinessDay(monthUtils.addMonths(today.slice(0, 7), 1));
-    }
-  } else {
-    date = sameDayNextMonth(last.date);
+    const due = firstBusinessDay(today.slice(0, 7));
+    const isAwaited =
+      due > last.date && monthUtils.addDays(due, DAYS_TO_LIST) >= known;
+    date = isAwaited
+      ? due
+      : firstBusinessDay(monthUtils.addMonths(today.slice(0, 7), 1));
+  }
+
+  if (known < date && date <= today) {
+    return null;
   }
 
   // The middle one: a month with a bonus says nothing about the next.
@@ -84,6 +96,7 @@ export function nextPayday(
     date,
     amount: amounts[Math.floor((amounts.length - 1) / 2)],
     daysLeft: Math.max(0, monthUtils.differenceInCalendarDays(date, today)),
+    isLate: date < known,
   };
 }
 

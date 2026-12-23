@@ -77,6 +77,7 @@ export type ReportsViewData = {
   monthCount: number;
   /** The months the comparison cannot vouch for whole, in one sentence. */
   monthlyNote?: string;
+  /** No period has arrived yet: every figure here is a zero that means nothing. */
   isLoading: boolean;
   /** Bottom-right note: the byline. */
   footnote?: ReactNode;
@@ -93,8 +94,6 @@ export type ReportsViewData = {
 };
 
 export function ReportsView({ data }: { data: ReportsViewData }) {
-  const hasSeries = data.series.length > 1;
-  const hasCategories = data.categories.length > 0;
   const { period } = data;
 
   return (
@@ -153,98 +152,101 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
           </View>
         </View>
 
-        <ReportsKpis
-          kpis={data.kpis}
-          previousPeriodLabel={data.previousPeriodLabel}
-        />
-
-        {data.breakdown && (
-          <ReportsBreakdown
-            compact
-            breakdown={data.breakdown}
-            onOpenPendingInflows={data.onOpenPendingInflows}
-          />
-        )}
-
-        <View
-          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}
-        >
-          {/* Left, and dominant: how the period unfolded. */}
-          <View style={{ flex: '1.62 1 0', minWidth: 0, gap: 16 }}>
-            {hasSeries ? (
-              <ReportsHeroChart
-                // A new period is a new plot: the day last pointed at may not
-                // exist in a shorter month.
-                key={period.month}
-                period={period}
-                detailReports={data.detailReports}
-                series={data.series}
-                axisMin={data.axisMin}
-                axisMax={data.axisMax}
-                axisTicks={data.axisTicks}
-                xTicks={data.xTicks}
-                defaultHoverIndex={data.defaultHoverIndex}
-                formatXTick={data.formatXTick}
-              />
-            ) : (
-              <EmptyPanel minHeight={420}>
-                {data.isLoading ? (
-                  <Trans>Loading the period…</Trans>
-                ) : (
-                  <Trans>No transactions in this period.</Trans>
-                )}
-              </EmptyPanel>
-            )}
-          </View>
-
-          {/* Right: the same period, read other ways. */}
-          <View style={{ flex: '1 1 0', minWidth: 0, gap: 16 }}>
-            {hasCategories ? (
-              <ReportsCategoryDonut
-                categories={data.categories}
-                onOpenCategory={data.onOpenCategory}
-                total={data.totals.expenses}
-                // "This month" is true of the current month alone.
-                periodLabel={
-                  !period.isCurrentMonth
-                    ? capitaliseMonth(period.monthLabel)
-                    : undefined
-                }
-              />
-            ) : (
-              <EmptyPanel>
-                {data.isLoading ? (
-                  <Trans>Loading categories…</Trans>
-                ) : (
-                  <Trans>No spending to break down.</Trans>
-                )}
-              </EmptyPanel>
-            )}
-
-            <ReportsMonthlyComparison
-              monthly={data.monthly}
-              monthCount={data.monthCount}
-              note={data.monthlyNote}
-              onOpenFullComparison={data.onOpenFullComparison}
-            />
-          </View>
-        </View>
-
-        {data.footnote && (
-          <Text
-            style={{
-              fontSize: 11,
-              letterSpacing: 0.6,
-              textAlign: 'right',
-              // The quietest tier, at full strength: dimmed further it fell
-              // under the contrast small type needs.
-              color: 'var(--dfl-text-3)',
-            }}
-          >
-            {data.footnote}
-          </Text>
-        )}
+        {!data.isLoading && <ReportsFigures data={data} />}
       </View>
     </View>
+  );
+}
+
+function ReportsFigures({ data }: { data: ReportsViewData }) {
+  // One day is a plot too: the card also holds the way to the other months.
+  const hasSeries = data.series.length > 0;
+  const hasCategories = data.categories.length > 0;
+  const { period } = data;
+
+  return (
+    <>
+      <ReportsKpis
+        kpis={data.kpis}
+        previousPeriodLabel={data.previousPeriodLabel}
+      />
+
+      {data.breakdown && (
+        <ReportsBreakdown
+          compact
+          breakdown={data.breakdown}
+          onOpenPendingInflows={data.onOpenPendingInflows}
+        />
+      )}
+
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+        {/* Left, and dominant: how the period unfolded. */}
+        <View style={{ flex: '1.62 1 0', minWidth: 0, gap: 16 }}>
+          {hasSeries ? (
+            <ReportsHeroChart
+              // A new period is a new plot: the day last pointed at may not
+              // exist in a shorter month.
+              key={period.month}
+              period={period}
+              detailReports={data.detailReports}
+              series={data.series}
+              axisMin={data.axisMin}
+              axisMax={data.axisMax}
+              axisTicks={data.axisTicks}
+              xTicks={data.xTicks}
+              defaultHoverIndex={data.defaultHoverIndex}
+              formatXTick={data.formatXTick}
+            />
+          ) : (
+            <EmptyPanel minHeight={420}>
+              <Trans>No transactions in this period.</Trans>
+            </EmptyPanel>
+          )}
+        </View>
+
+        {/* Right: the same period, read other ways. */}
+        <View style={{ flex: '1 1 0', minWidth: 0, gap: 16 }}>
+          {hasCategories ? (
+            <ReportsCategoryDonut
+              categories={data.categories}
+              onOpenCategory={data.onOpenCategory}
+              total={data.totals.expenses}
+              // "This month" is true of the current month alone.
+              periodLabel={
+                !period.isCurrentMonth
+                  ? capitaliseMonth(period.monthLabel)
+                  : undefined
+              }
+            />
+          ) : (
+            <EmptyPanel>
+              <Trans>No spending to break down.</Trans>
+            </EmptyPanel>
+          )}
+
+          <ReportsMonthlyComparison
+            monthly={data.monthly}
+            monthCount={data.monthCount}
+            note={data.monthlyNote}
+            onOpenFullComparison={data.onOpenFullComparison}
+          />
+        </View>
+      </View>
+
+      {data.footnote && (
+        <Text
+          style={{
+            fontSize: 11,
+            letterSpacing: 0.6,
+            textAlign: 'right',
+            // The quietest tier, at full strength: dimmed further it fell
+            // under the contrast small type needs.
+            color: 'var(--dfl-text-3)',
+          }}
+        >
+          {data.footnote}
+        </Text>
+      )}
+    </>
   );
 }

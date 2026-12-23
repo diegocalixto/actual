@@ -8,6 +8,8 @@ export type AutopilotAccount = {
   isClosed: boolean;
   /** What the bank said the balance was on the last import, in minor units. */
   bankBalance: number | null;
+  /** `YYYY-MM-DD`: the last day it can speak for. See `lastKnownDay`. */
+  knownUntil: string;
 };
 
 export type AutopilotPayee = {
@@ -142,7 +144,7 @@ export type AutopilotAction =
 
 /** One merchant the user may want to look at. */
 export type AutopilotQuestion = {
-  /** The merchant's key: what an answer is filed under. */
+  /** The merchant's key, or the entry's id when the bank named no one. */
   key: string;
   /** `null` when the bank named no one, so an answer teaches nothing. */
   name: string | null;
@@ -152,6 +154,8 @@ export type AutopilotQuestion = {
   /** Sum in minor units, signed. */
   total: number;
   lastDate: string;
+  /** Where it was paid from; `null` when from more than one account. */
+  account: string | null;
   /** What the entries carry now, or what is offered when they carry nothing. */
   suggestion: string | null;
   /** The suggestion was already applied and only awaits a look. */

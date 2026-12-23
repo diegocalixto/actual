@@ -21,6 +21,13 @@ export type CardBill = {
   limitUsed: number | null;
 };
 
+/** Whether there is something to pay and a day to pay it by. */
+export function hasBillDue(
+  card: CardBill | null,
+): card is CardBill & { dueDate: string } {
+  return card !== null && card.dueDate !== null && card.owed > 0;
+}
+
 /** Payments this many days before a due date are for that bill. */
 const CYCLE_DAYS = 27;
 /** A bill is chased this long past its day. */

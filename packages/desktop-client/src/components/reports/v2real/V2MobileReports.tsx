@@ -117,89 +117,90 @@ export function V2MobileReports() {
           scopeLabel={data.scopeLabel}
         />
 
-        <ReportsKpis
-          compact
-          kpis={data.kpis}
-          previousPeriodLabel={data.previousPeriodLabel}
-        />
+        {/* Before the first period arrives, every figure would be a zero. */}
+        {!data.isLoading && (
+          <>
+            <ReportsKpis
+              compact
+              kpis={data.kpis}
+              previousPeriodLabel={data.previousPeriodLabel}
+            />
 
-        {data.breakdown && (
-          <ReportsBreakdown
-            compact
-            breakdown={data.breakdown}
-            onOpenPendingInflows={() =>
-              openTransactions(
-                period.month,
-                { kind: 'pendingInflows' },
-                t('Inflows to review'),
-              )
-            }
-          />
-        )}
-
-        {hasActivity ? (
-          <ReportsHeroChart
-            // A new period is a new plot: the day last pointed at may not
-            // exist in a shorter month.
-            key={period.month}
-            compact
-            series={data.series}
-            axisMin={data.axisMin}
-            axisMax={data.axisMax}
-            axisTicks={data.axisTicks}
-            xTicks={data.xTicks}
-            defaultHoverIndex={data.defaultHoverIndex}
-            formatXTick={data.formatXTick}
-          />
-        ) : (
-          // A month with nothing in it is said in words. The desktop draws
-          // its empty plot; a phone's screen of gridlines over a row of zeros
-          // would read as a chart that failed to load.
-          <EmptyPanel minHeight={150}>
-            {data.isLoading ? (
-              <Trans>Loading the period…</Trans>
-            ) : (
-              <Trans>No transactions in this period.</Trans>
+            {data.breakdown && (
+              <ReportsBreakdown
+                compact
+                breakdown={data.breakdown}
+                onOpenPendingInflows={() =>
+                  openTransactions(
+                    period.month,
+                    { kind: 'pendingInflows' },
+                    t('Inflows to review'),
+                  )
+                }
+              />
             )}
-          </EmptyPanel>
-        )}
 
-        {hasCategories ? (
-          <ReportsCategoryDonut
-            compact
-            categories={data.categories}
-            total={data.totals.expenses}
-            // Each row opens its transactions in the month on screen.
-            onOpenCategory={category =>
-              openTransactions(
-                period.month,
-                sliceForSpendingEntry(category.id),
-                category.id === UNCATEGORIZED_ID
-                  ? t('Uncategorized spending')
-                  : category.name,
+            {hasActivity ? (
+              <ReportsHeroChart
+                // A new period is a new plot: the day last pointed at may not
+                // exist in a shorter month.
+                key={period.month}
+                compact
+                series={data.series}
+                axisMin={data.axisMin}
+                axisMax={data.axisMax}
+                axisTicks={data.axisTicks}
+                xTicks={data.xTicks}
+                defaultHoverIndex={data.defaultHoverIndex}
+                formatXTick={data.formatXTick}
+              />
+            ) : (
+              // A month with nothing in it is said in words. The desktop draws
+              // its empty plot; a phone's screen of gridlines over a row of zeros
+              // would read as a chart that failed to load.
+              <EmptyPanel minHeight={150}>
+                <Trans>No transactions in this period.</Trans>
+              </EmptyPanel>
+            )}
+
+            {hasCategories ? (
+              <ReportsCategoryDonut
+                compact
+                categories={data.categories}
+                total={data.totals.expenses}
+                // Each row opens its transactions in the month on screen.
+                onOpenCategory={category =>
+                  openTransactions(
+                    period.month,
+                    sliceForSpendingEntry(category.id),
+                    category.id === UNCATEGORIZED_ID
+                      ? t('Uncategorized spending')
+                      : category.name,
+                  )
+                }
+                // The legend is this screen's ranking, so it opens on the five
+                // the desktop's ranked list opens on.
+                limit={5}
+                // The period is stated once, at the top of the screen.
+                periodLabel={null}
+              />
+            ) : (
+              // With no transaction at all, the panel above has already said so.
+              hasActivity && (
+                <EmptyPanel>
+                  <Trans>No spending recorded in this period.</Trans>
+                </EmptyPanel>
               )
-            }
-            // The legend is this screen's ranking, so it opens on the five
-            // the desktop's ranked list opens on.
-            limit={5}
-            // The period is stated once, at the top of the screen.
-            periodLabel={null}
-          />
-        ) : (
-          // With no transaction at all, the panel above has already said so.
-          hasActivity && (
-            <EmptyPanel>
-              <Trans>No spending recorded in this period.</Trans>
-            </EmptyPanel>
-          )
-        )}
+            )}
 
-        <ReportsMonthlyComparison
-          compact
-          monthly={data.monthly}
-          monthCount={data.monthCount}
-          note={data.monthlyNote}
-        />
+            <ReportsMonthlyComparison
+              compact
+              monthly={data.monthly}
+              monthCount={data.monthCount}
+              note={data.monthlyNote}
+            />
+          </>
+        )}
 
         <ReportsMobileMore reports={detailReports} />
 

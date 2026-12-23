@@ -1,3 +1,5 @@
+import * as monthUtils from '#shared/months';
+
 import {
   isCardPayment,
   isPixOnCreditDeposit,
@@ -237,14 +239,17 @@ export function planTransfers(
       outflow.importedId === null ||
       ledger.isCard(outflow.account) ||
       sideOf(outflow, own) !== 'payment' ||
-      daysBetween(outflow.date, input.today) > MAX_DAYS_IN_TRANSIT ||
       apart.has(outflow.id) ||
       undone.has(undoKey.expect(outflow.id))
     ) {
       continue;
     }
     const card = cardPaidFrom(outflow.account, input, ledger);
-    if (card === null) {
+    if (
+      card === null ||
+      outflow.date <
+        monthUtils.subDays(ledger.knownUntil(card), MAX_DAYS_IN_TRANSIT)
+    ) {
       continue;
     }
     const inflowId = input.expectedIdFor(outflow.id);

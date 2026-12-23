@@ -7,10 +7,11 @@ import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
 import { Amount } from '#components/kit/Amount';
-import { Card, CardBody, CardNote } from '#components/kit/Card';
+import { Card, CardBody } from '#components/kit/Card';
 import { KitColumns, KitPage } from '#components/kit/KitPage';
 import { MonthBars } from '#components/kit/MonthBars';
 import { Segmented } from '#components/kit/Segmented';
+import { EmptyMonthNote } from '#components/today/EmptyMonthNote';
 import { VersusUsual } from '#components/today/VersusUsual';
 import { formatMonth, sentence } from '#insights/format';
 import {
@@ -42,14 +43,15 @@ export function SpendingPage() {
   const { isNarrowWidth } = useResponsive();
   const [params, setParams] = useSearchParams();
   const [grouping, setGrouping] = useState<Grouping>('categories');
-  const { entries, categories, today, isLoading } = useLedger();
+  const { entries, categories, today, known, isLoading } = useLedger();
 
   const current = today.slice(0, 7);
   const months = monthsAvailable(entries, today, MONTHS_SHOWN);
   const asked = params.get('month');
   const month = asked && months.includes(asked) ? asked : current;
   const spending = spendingOfMonth(entries, month, categories);
-  const usual = usualSpending(entries, month, today, categories);
+  const usual = usualSpending(entries, month, known, categories);
+  const until = known < today ? known : null;
   const { totals } = spending;
   const income = totals.classifiedIncome + totals.extraordinaryIncome;
   const left = income - totals.spending;
@@ -105,7 +107,8 @@ export function SpendingPage() {
                     <VersusUsual
                       spent={totals.spending}
                       usual={usual?.total ?? null}
-                      isWholeMonth={month !== current}
+                      until={until}
+                      isWholeMonth={month < known.slice(0, 7)}
                     />
                     {isPartial && (
                       <Text
@@ -167,9 +170,7 @@ export function SpendingPage() {
                 }
               >
                 {spending.isEmpty || spending.categories.length === 0 ? (
-                  <CardNote>
-                    <Trans>Nenhum gasto neste mês.</Trans>
-                  </CardNote>
+                  <EmptyMonthNote month={month} until={until} />
                 ) : (
                   <SpendingList
                     key={`${month}-${grouping}`}

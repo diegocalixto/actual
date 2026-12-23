@@ -33,8 +33,10 @@ type TodayHeroProps = {
  * or that they come to more than there is.
  */
 export function TodayHero({ wallet, payday, expected }: TodayHeroProps) {
-  const { total, inAccounts, owed } = wallet;
+  const { total, inAccounts, owed, freshness } = wallet;
   const isShort = total !== null && total < 0;
+  // Below zero there is nothing to spread over the days that are left.
+  const hasForecast = payday !== null && total !== null && total > 0;
   const digits = total === null ? '—' : formatDigits(Math.abs(total));
   const color = isShort ? 'var(--dfl-negative)' : '#ffffff';
 
@@ -112,19 +114,21 @@ export function TodayHero({ wallet, payday, expected }: TodayHeroProps) {
         </View>
       </View>
 
-      <View
-        style={{
-          gap: 5,
-          padding: '12px 20px 14px',
-          borderTop: '1px solid rgba(122, 168, 224, 0.14)',
-          backgroundColor: 'rgba(5, 9, 17, 0.38)',
-        }}
-      >
-        {payday && total !== null && (
-          <UntilPayday total={total} expected={expected} payday={payday} />
-        )}
-        <FreshnessLine freshness={wallet.freshness} />
-      </View>
+      {(hasForecast || freshness.linked.length > 0) && (
+        <View
+          style={{
+            gap: 5,
+            padding: '12px 20px 14px',
+            borderTop: '1px solid rgba(122, 168, 224, 0.14)',
+            backgroundColor: 'rgba(5, 9, 17, 0.38)',
+          }}
+        >
+          {hasForecast && (
+            <UntilPayday total={total} expected={expected} payday={payday} />
+          )}
+          <FreshnessLine freshness={freshness} />
+        </View>
+      )}
     </View>
   );
 }
@@ -146,9 +150,11 @@ function UntilPayday({
   const free = total - expected;
 
   if (free <= 0) {
-    return expected > 0 && total > 0 ? (
+    return (
       <Text style={{ fontSize: 14, lineHeight: 1.45 }}>
-        {t('Até o salário, {{weekday}}, {{day}}, ainda devem vir', day)}{' '}
+        {payday.isLate
+          ? t('O salário ainda não apareceu, e devem vir')
+          : t('Até o salário, {{weekday}}, {{day}}, ainda devem vir', day)}{' '}
         <Amount
           value={expected}
           isShort
@@ -157,7 +163,7 @@ function UntilPayday({
         />{' '}
         <Trans>em cobranças, mais do que você tem</Trans>
       </Text>
-    ) : null;
+    );
   }
   return (
     <>
@@ -167,11 +173,13 @@ function UntilPayday({
           isShort
           style={{ fontWeight: 700 }}
         />{' '}
-        {payday.daysLeft === 0
-          ? t('livres; o salário cai hoje')
-          : payday.daysLeft === 1
-            ? t('livres para hoje; o salário cai amanhã')
-            : t('livres por dia até o salário, {{weekday}}, {{day}}', day)}
+        {payday.isLate
+          ? t('livres; o salário ainda não apareceu')
+          : payday.daysLeft === 0
+            ? t('livres; o salário cai hoje')
+            : payday.daysLeft === 1
+              ? t('livres para hoje; o salário cai amanhã')
+              : t('livres por dia até o salário, {{weekday}}, {{day}}', day)}
       </Text>
       {expected > 0 && (
         <Text style={{ fontSize: 12.5, color: '#93a1b6' }}>

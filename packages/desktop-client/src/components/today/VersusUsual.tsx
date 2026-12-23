@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '@actual-app/components/text';
 
 import { usePrivacyMode } from '#hooks/usePrivacyMode';
-import { formatMoneyShort } from '#insights/format';
+import { formatDay, formatMoneyShort } from '#insights/format';
 
 /** Closer than this, the month is simply like the others. */
 const SAME = 0.05;
@@ -16,10 +16,13 @@ const SAME = 0.05;
 export function VersusUsual({
   spent,
   usual,
+  until,
   isWholeMonth = false,
 }: {
   spent: number;
   usual: number | null;
+  /** The last day compared, when it is not today: the banks were not read since. */
+  until: string | null;
   /** The month is over, so it is compared with whole months. */
   isWholeMonth?: boolean;
 }) {
@@ -31,6 +34,7 @@ export function VersusUsual({
 
   const difference = spent - usual;
   const isSame = Math.abs(difference) < usual * SAME;
+  const day = until === null ? t('hoje') : formatDay(until);
   const amount = isPrivate ? '•••' : formatMoneyShort(Math.abs(difference));
   const text = isSame
     ? isWholeMonth
@@ -41,8 +45,8 @@ export function VersusUsual({
         ? t('{{amount}} abaixo do normal', { amount })
         : t('{{amount}} acima do normal', { amount })
       : difference < 0
-        ? t('{{amount}} abaixo do normal até hoje', { amount })
-        : t('{{amount}} acima do normal até hoje', { amount });
+        ? t('{{amount}} abaixo do normal até {{day}}', { amount, day })
+        : t('{{amount}} acima do normal até {{day}}', { amount, day });
 
   return (
     <Text

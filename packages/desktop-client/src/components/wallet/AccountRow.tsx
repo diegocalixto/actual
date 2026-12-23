@@ -10,12 +10,12 @@ import { BankCheck } from './BankCheck';
 
 export function AccountRow({ entry }: { entry: WalletAccount }) {
   const navigate = useNavigate();
-  const { account, balance, check } = entry;
+  const { account, balance, check, isCard } = entry;
   return (
     <ListRow
       leading={<AccountMark name={account.name} />}
       title={account.name}
-      subtitle={<BankCheck check={check} />}
+      subtitle={<BankCheck check={check} isCard={isCard} />}
       value={
         <Amount
           value={balance}

@@ -5,7 +5,7 @@ import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
 import { Amount } from '#components/kit/Amount';
-import { Card, CardBody, CardNote } from '#components/kit/Card';
+import { Card, CardBody } from '#components/kit/Card';
 import { CategoryTile } from '#components/kit/IconTile';
 import { KitButton } from '#components/kit/KitButton';
 import { ListRow } from '#components/kit/ListRow';
@@ -15,6 +15,7 @@ import { useNavigate } from '#hooks/useNavigate';
 import { formatMonth, sentence } from '#insights/format';
 import type { MonthSpending, Usual } from '#insights/spending';
 
+import { EmptyMonthNote } from './EmptyMonthNote';
 import { VersusUsual } from './VersusUsual';
 
 /** Enough to say where the month is going; the rest is a tap away. */
@@ -24,9 +25,12 @@ const CATEGORIES_SHOWN = 4;
 export function TodayMonth({
   spending,
   usual,
+  until,
 }: {
   spending: MonthSpending;
   usual: Usual | null;
+  /** See `VersusUsual`. */
+  until: string | null;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -56,7 +60,11 @@ export function TodayMonth({
             value={totals.spending}
             style={{ fontSize: 27, fontWeight: 700, letterSpacing: -0.7 }}
           />
-          <VersusUsual spent={totals.spending} usual={usual?.total ?? null} />
+          <VersusUsual
+            spent={totals.spending}
+            usual={usual?.total ?? null}
+            until={until}
+          />
         </View>
         {income > 0 && (
           <View style={{ gap: 7 }}>
@@ -95,9 +103,7 @@ export function TodayMonth({
         )}
       </CardBody>
       {categories.length === 0 && (
-        <CardNote>
-          <Trans>Nenhum gasto neste mês ainda.</Trans>
-        </CardNote>
+        <EmptyMonthNote month={month} until={until} />
       )}
       {categories.slice(0, CATEGORIES_SHOWN).map(category => (
         <ListRow

@@ -11,14 +11,14 @@ import { useNavigate } from '#hooks/useNavigate';
 import type { WalletAccount } from '#insights/useInsights';
 
 import { AccountMark } from './AccountMark';
+import { CardNotes, hasCardNotes } from './CardNotes';
 import { WalletStatus } from './WalletStatus';
 
 /** A card: what it owes, by when, and how much of the limit that takes. */
 export function CardRow({ entry }: { entry: WalletAccount }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { account, balance, card, check } = entry;
-  const inTransit = check?.inTransit ?? 0;
+  const { account, balance, card } = entry;
 
   return (
     <ListRow
@@ -39,15 +39,9 @@ export function CardRow({ entry }: { entry: WalletAccount }) {
         ) : undefined
       }
       footer={
-        (inTransit > 0 || (card?.limitUsed ?? null) !== null) && (
+        (hasCardNotes(entry) || (card?.limitUsed ?? null) !== null) && (
           <View style={{ gap: 7, paddingLeft: 50 }}>
-            {inTransit > 0 && (
-              <Text style={{ fontSize: 12.5, color: 'var(--dfl-text-2)' }}>
-                <Trans>Já conta o pagamento de</Trans>{' '}
-                <Amount value={inTransit} tone="soft" />
-                {t(', que o banco ainda vai mostrar')}
-              </Text>
-            )}
+            <CardNotes entry={entry} />
             {card?.limit && card.limitUsed !== null ? (
               <>
                 <Meter

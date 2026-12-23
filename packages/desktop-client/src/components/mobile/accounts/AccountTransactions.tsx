@@ -25,6 +25,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { ReconcilingBanner } from '#components/mobile/accounts/ReconcilingBanner';
 import { TransactionListWithBalances } from '#components/mobile/transactions/TransactionListWithBalances';
+import { CardNotes } from '#components/wallet/CardNotes';
 import { WalletStatus } from '#components/wallet/WalletStatus';
 import { useAccountPreviewTransactions } from '#hooks/useAccountPreviewTransactions';
 import { SchedulesProvider } from '#hooks/useCachedSchedules';
@@ -334,7 +335,12 @@ function TransactionListWithPreviews({
         balanceUncleared={showsCleared ? balanceBindings.uncleared : undefined}
         isCard={walletAccount?.isCard}
         balanceCaption={
-          walletAccount?.check && <WalletStatus entry={walletAccount} />
+          walletAccount?.check && (
+            <>
+              <WalletStatus entry={walletAccount} />
+              <CardNotes entry={walletAccount} />
+            </>
+          )
         }
         runningBalances={allBalances}
         showRunningBalances={shouldCalculateRunningBalances}

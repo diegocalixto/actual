@@ -142,7 +142,7 @@ describe('piloto automático num arquivo de verdade', () => {
       'folhas',
       cartao,
       '2016-12-21',
-      -3000,
+      -8000,
       'QUATRO FOLHAS',
       cardPurchase('08000000'),
     );
@@ -177,7 +177,7 @@ describe('piloto automático num arquivo de verdade', () => {
       },
     );
     await linkBank(conta, 950000);
-    await linkBank(cartao, 27000);
+    await linkBank(cartao, 22000);
   });
   afterEach(global.emptyDatabase());
 
@@ -196,7 +196,7 @@ describe('piloto automático num arquivo de verdade', () => {
     expect(await payeeName('recebeu')).toBe('Azul Conta');
 
     expect(await stored('de-novo')).toBeNull();
-    expect(await balanceOf(cartao)).toBe(27000);
+    expect(await balanceOf(cartao)).toBe(22000);
 
     expect((await stored('gasolina'))?.category).toBe('combustivel');
     expect(await payeeName('gasolina')).toBe('Shell Box');
@@ -307,7 +307,7 @@ describe('piloto automático num arquivo de verdade', () => {
     expect(await run()).toMatchObject({ expected: 1 });
     const expected = (await stored('pagou-2'))?.transfer_id;
     expect(expected).toBeTruthy();
-    expect(await balanceOf(cartao)).toBe(34000);
+    expect(await balanceOf(cartao)).toBe(29000);
 
     await deliver(
       'recebeu-2',
@@ -320,11 +320,11 @@ describe('piloto automático num arquivo de verdade', () => {
         operationType: 'PAGAMENTO_FATURA',
       },
     );
-    await linkBank(cartao, 34000);
+    await linkBank(cartao, 29000);
     expect(await run()).toMatchObject({ settled: 1, linked: 0, duplicates: 0 });
     expect((await stored('pagou-2'))?.transfer_id).toBe('recebeu-2');
     expect(await stored(String(expected))).toBeNull();
-    expect(await balanceOf(cartao)).toBe(34000);
+    expect(await balanceOf(cartao)).toBe(29000);
   });
 
   it('aposenta o lembrete que ninguém atende, e o traz de volta', async () => {

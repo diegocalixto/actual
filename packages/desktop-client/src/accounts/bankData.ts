@@ -1,3 +1,4 @@
+import { parseSyncTimestamp } from '@actual-app/core/shared/bank-reads';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 /**
@@ -39,22 +40,6 @@ export type SyncFreshness = {
   /** The last attempt ended in an error the provider reported. */
   failed: LinkedAccountLike[];
 };
-
-/**
- * `last_sync` is stored as epoch milliseconds in a string. `new Date(string)`
- * cannot read that and yields an invalid date — the bug that kept "Última
- * atualização" off the desktop Accounts page.
- */
-export function parseSyncTimestamp(
-  ts: string | number | null | undefined,
-): number | null {
-  if (ts == null || ts === '') return null;
-  // The whole string has to be the number: `parseInt` would read
-  // "1761480000000abc" as a real instant.
-  if (typeof ts === 'string' && !/^\d+$/.test(ts)) return null;
-  const value = typeof ts === 'number' ? ts : Number(ts);
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
 
 export function isSyncFailed(
   account: Pick<AccountEntity, 'bank_sync_status'>,

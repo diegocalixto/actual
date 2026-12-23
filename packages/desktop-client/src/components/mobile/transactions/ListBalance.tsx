@@ -72,7 +72,14 @@ export function ListBalance({
         {({ value }) => <BalanceFigure amount={value} isCard={isCard} />}
       </BalanceCell>
       {caption && (
-        <Text style={{ fontSize: 12.5, color: theme.pageTextLight }}>
+        <Text
+          style={{
+            maxWidth: 330,
+            fontSize: 12.5,
+            textAlign: 'center',
+            color: theme.pageTextLight,
+          }}
+        >
           {caption}
         </Text>
       )}

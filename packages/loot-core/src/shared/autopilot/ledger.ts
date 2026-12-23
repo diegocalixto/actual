@@ -15,6 +15,8 @@ export type Ledger = {
   remove: (id: string) => void;
   /** Accounts whose entries are purchases on credit. */
   isCard: (accountId: string) => boolean;
+  /** The last day an account can speak for. */
+  knownUntil: (accountId: string) => string;
 };
 
 export function createLedger(input: AutopilotInput): Ledger {
@@ -22,6 +24,9 @@ export function createLedger(input: AutopilotInput): Ledger {
     input.accounts
       .filter(account => !account.isOffBudget && !account.isClosed)
       .map(account => account.id),
+  );
+  const knownUntil = new Map(
+    input.accounts.map(account => [account.id, account.knownUntil]),
   );
   const byId = new Map<string, AutopilotTransaction>();
   const cards = new Set<string>();
@@ -51,6 +56,7 @@ export function createLedger(input: AutopilotInput): Ledger {
       byId.delete(id);
     },
     isCard: accountId => cards.has(accountId),
+    knownUntil: accountId => knownUntil.get(accountId) ?? input.today,
   };
 }
 

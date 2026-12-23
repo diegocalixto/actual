@@ -42,6 +42,8 @@ export type RecurringCharge = {
   lastDate: string;
   nextDate: string;
   status: ChargeStatus;
+  /** Its day went by, and the bank was read since. */
+  isLate: boolean;
   /** Another one just like it is charged on another account. */
   isDoubled: boolean;
   /** Newest first. */
@@ -59,6 +61,8 @@ export type InstallmentPlan = {
   /** Still to come, positive. */
   remaining: number;
   nextDate: string;
+  /** See `RecurringCharge`. */
+  isLate: boolean;
 };
 
 export type Commitments = {
@@ -157,12 +161,7 @@ function chainCharges(charges: readonly Entry[]): Entry[][] {
   return chains;
 }
 
-function statusOf(
-  chain: readonly Entry[],
-  nextDate: string,
-  today: string,
-): ChargeStatus {
-  const late = monthUtils.differenceInCalendarDays(today, nextDate);
+function statusOf(chain: readonly Entry[], late: number): ChargeStatus {
   if (late > DAYS_LATE) {
     return 'stopped';
   }
@@ -178,6 +177,11 @@ export function findCommitments(
   today: string,
   /** What the user calls a charge, by `chargeKey`. */
   givenNames: Readonly<Record<string, string>> = {},
+  /**
+   * The last day each account can speak for. A charge is late when the bank
+   * was read and did not list it, not when the bank was not read.
+   */
+  knownUntil: (accountId: string) => string = () => today,
 ): Commitments {
   const byPlace = new Map<string, Entry[]>();
   const plans: Array<{ payee: string; total: number; entries: Entry[] }> = [];
@@ -222,11 +226,14 @@ export function findCommitments(
         continue;
       }
       const nextDate = sameDayNextMonth(last.date);
-      const status = statusOf(chain, nextDate, today);
+      const daysLate = monthUtils.differenceInCalendarDays(
+        knownUntil(last.account),
+        nextDate,
+      );
+      const status = statusOf(chain, daysLate);
       if (
         status === 'stopped' &&
-        (chain.length === 1 ||
-          monthUtils.differenceInCalendarDays(today, nextDate) > DAYS_STOPPED)
+        (chain.length === 1 || daysLate > DAYS_STOPPED)
       ) {
         continue;
       }
@@ -249,6 +256,7 @@ export function findCommitments(
         lastDate: last.date,
         nextDate,
         status,
+        isLate: daysLate > 0,
         isDoubled: false,
         charges: newest,
       });
@@ -275,11 +283,12 @@ export function findCommitments(
     const [last] = [...parts].sort((a, b) => partOf(b) - partOf(a));
     const number = partOf(last);
     const nextDate = sameDayNextMonth(last.date);
+    const daysLate = monthUtils.differenceInCalendarDays(
+      knownUntil(last.account),
+      nextDate,
+    );
     // A plan that stopped being listed halfway was paid off or refunded.
-    if (
-      number >= total ||
-      monthUtils.differenceInCalendarDays(today, nextDate) > MAX_GAP
-    ) {
+    if (number >= total || daysLate > MAX_GAP) {
       continue;
     }
     installments.push({
@@ -291,6 +300,7 @@ export function findCommitments(
       total,
       remaining: -last.amount * (total - number),
       nextDate,
+      isLate: daysLate > 0,
     });
   }
 
@@ -343,7 +353,7 @@ export function upcomingCharges(
         category: charge.category,
         date: charge.nextDate,
         amount: charge.amount,
-        isLate: charge.nextDate < today,
+        isLate: charge.isLate,
         installment: null,
       })),
     ...installments
@@ -354,7 +364,7 @@ export function upcomingCharges(
         category: null,
         date: plan.nextDate,
         amount: plan.amount,
-        isLate: plan.nextDate < today,
+        isLate: plan.isLate,
         installment: { number: plan.paid + 1, total: plan.total },
       })),
   ].sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);

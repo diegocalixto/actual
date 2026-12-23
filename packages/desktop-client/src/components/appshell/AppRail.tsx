@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
@@ -88,7 +88,9 @@ function RailItem({ item, isActive }: { item: NavItem; isActive: boolean }) {
   const { Icon, label, to } = item;
 
   return (
-    <NavLink
+    // Not a `NavLink`, which only calls current the address it leads to:
+    // "Mais" stands for every page behind it.
+    <Link
       to={to}
       aria-current={isActive ? 'page' : undefined}
       className={railTargetClass(isActive)}
@@ -97,7 +99,7 @@ function RailItem({ item, isActive }: { item: NavItem; isActive: boolean }) {
         <Icon width={19} height={19} />
         <Text style={RAIL_LABEL}>{label}</Text>
       </View>
-    </NavLink>
+    </Link>
   );
 }
 

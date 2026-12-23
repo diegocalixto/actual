@@ -6,6 +6,7 @@ import { firstBusinessDay, isBusinessDay } from './businessDays';
 import { readCardBill } from './cardBill';
 import { readInstallment, withoutPixOnCredit } from './entries';
 import type { Entry } from './entries';
+import { recentNotices } from './notices';
 import { nextPayday, sameDayNextMonth } from './payday';
 import { findCommitments, upcomingCharges } from './recurring';
 import {
@@ -101,30 +102,30 @@ describe('Pix no crédito', () => {
       notes: 'Crédito liberado para Pix Cartão 1234',
       ...changes,
     });
-  const onCard = entry('2026-05-16', -4945, 'mercado', 'Lanchonete', {
+  const onCard = entry('2026-05-16', -5060, 'mercado', 'Lanchonete', {
     account: 'cartao',
   });
 
   it('conta a compra uma vez, no cartão', () => {
     const lines = [
       onCard,
-      entry('2026-05-16', -4690, 'mercado', 'Lanchonete'),
-      lent('2026-05-16', 4690),
+      entry('2026-05-16', -4810, 'mercado', 'Lanchonete'),
+      lent('2026-05-16', 4810),
     ];
     expect(withoutPixOnCredit(lines)).toEqual([onCard]);
   });
 
   it('não some com o que não veio do cartão, nem com o Pix que sobra', () => {
     const lines = [
-      entry('2026-05-16', -4690, 'mercado', 'Lanchonete'),
-      entry('2026-05-16', -4690, 'mercado', 'Lanchonete'),
-      lent('2026-05-16', 4690),
+      entry('2026-05-16', -4810, 'mercado', 'Lanchonete'),
+      entry('2026-05-16', -4810, 'mercado', 'Lanchonete'),
+      lent('2026-05-16', 4810),
       lent('2026-05-16', 9900),
       entry('2026-05-16', 3000, 'mercado', 'Mercado', { notes: 'Estorno' }),
       entry('2026-05-16', -3000, 'mercado', 'Mercado'),
     ];
     expect(withoutPixOnCredit(lines).map(({ amount }) => amount)).toEqual([
-      -4690, 9900, 3000, -3000,
+      -4810, 9900, 3000, -3000,
     ]);
   });
 });
@@ -148,6 +149,12 @@ describe('o normal', () => {
     expect(
       usualSpending(history, '2026-04', '2026-05-10', categories)?.total,
     ).toBe(30000);
+  });
+
+  it('não compara um mês de que os bancos ainda não falaram', () => {
+    expect(
+      usualSpending(history, '2026-05', '2026-04-28', categories),
+    ).toBeNull();
   });
 
   it('não tem com o que comparar no primeiro mês', () => {
@@ -224,24 +231,24 @@ describe('o que se repete', () => {
   it('separa duas assinaturas da mesma loja', () => {
     const { charges } = find([
       ...monthly('Loja de apps', [
-        ['2026-04-07', 1990],
-        ['2026-05-07', 1990],
+        ['2026-04-07', 2010],
+        ['2026-05-07', 2010],
       ]),
       ...monthly('Loja de apps', [
-        ['2026-04-13', 9990],
-        ['2026-05-13', 9990],
+        ['2026-04-13', 10010],
+        ['2026-05-13', 10010],
       ]),
     ]);
     expect(charges.map(({ amount }) => amount).sort((a, b) => a - b)).toEqual([
-      1990, 9990,
+      2010, 10010,
     ]);
   });
 
   it('chama a cobrança pelo nome que a pessoa deu, mesmo com preço novo', () => {
     const entries = [
       ...monthly('Loja de apps', [
-        ['2026-04-07', 1990],
-        ['2026-05-07', 1990],
+        ['2026-04-07', 2010],
+        ['2026-05-07', 2010],
       ]),
       ...monthly('Loja de apps', [
         ['2026-03-13', 9900],
@@ -256,7 +263,7 @@ describe('o que se repete', () => {
     expect(
       charges.map(({ name, billedBy, amount }) => [name, billedBy, amount]),
     ).toEqual([
-      ['Loja de apps', null, 1990],
+      ['Loja de apps', null, 2010],
       ['Vídeos', 'Loja de apps', 10900],
     ]);
   });
@@ -264,9 +271,9 @@ describe('o que se repete', () => {
   it('percebe a que parou de vir e a tira do total', () => {
     const { charges, monthlyTotal } = find(
       monthly('Clube', [
-        ['2026-02-02', 1290],
-        ['2026-03-02', 1290],
-        ['2026-04-02', 1290],
+        ['2026-02-02', 1310],
+        ['2026-03-02', 1310],
+        ['2026-04-02', 1310],
       ]),
     );
     expect(charges[0].status).toBe('stopped');
@@ -291,13 +298,31 @@ describe('o que se repete', () => {
     });
   });
 
+  it('não chama de atrasado o que o banco ainda não foi ler', () => {
+    const entries = [
+      entry('2026-04-10', -5000, 'assinaturas', 'Música'),
+      entry('2026-05-10', -5000, 'assinaturas', 'Música'),
+    ];
+    // A cobrança era do dia 10; o banco foi lido pela última vez no dia 8.
+    const [unread] = findCommitments(
+      entries,
+      nameOf,
+      '2026-06-28',
+      {},
+      () => '2026-06-08',
+    ).charges;
+    expect(unread).toMatchObject({ status: 'active', isLate: false });
+    const [read] = findCommitments(entries, nameOf, '2026-06-28').charges;
+    expect(read).toMatchObject({ status: 'stopped', isLate: true });
+  });
+
   it('nota a mesma assinatura em dois cartões', () => {
     const { charges } = find([
       ...monthly('Milhas', [
-        ['2026-04-15', 4600],
-        ['2026-05-15', 4600],
+        ['2026-04-15', 4310],
+        ['2026-05-15', 4310],
       ]),
-      ...monthly('Milhas', [['2026-05-15', 4600]], { account: 'outro' }),
+      ...monthly('Milhas', [['2026-05-15', 4310]], { account: 'outro' }),
     ]);
     expect(charges).toHaveLength(2);
     expect(charges.every(({ isDoubled }) => isDoubled)).toBe(true);
@@ -322,19 +347,19 @@ describe('o que se repete', () => {
   it('acompanha um parcelamento até a última parcela', () => {
     const part = (date: string, amount: number, notes: string) =>
       entry(date, -amount, 'viagens', 'Companhia aérea', { notes });
-    const open = find([part('2026-05-10', 51979, 'Voo 1/2')]);
+    const open = find([part('2026-05-10', 52011, 'Voo 1/2')]);
     expect(open.installments).toEqual([
       expect.objectContaining({
         paid: 1,
         total: 2,
-        remaining: 51979,
+        remaining: 52011,
         nextDate: '2026-06-10',
       }),
     ]);
     expect(
       find([
-        part('2026-04-10', 51979, 'Voo 1/2'),
-        part('2026-05-10', 51978, 'Voo 2/2'),
+        part('2026-04-10', 52011, 'Voo 1/2'),
+        part('2026-05-10', 52010, 'Voo 2/2'),
       ]).installments,
     ).toEqual([]);
   });
@@ -366,6 +391,54 @@ describe('o que se repete', () => {
   });
 });
 
+describe('novidades', () => {
+  const told = (entries: Entry[], today: string) =>
+    recentNotices(
+      findCommitments(entries, nameOf, today).charges,
+      entries,
+      today,
+    ).map(({ kind, name, amount }) => [kind, name, amount]);
+
+  it('avisa uma vez só da assinatura cobrada em dois cartões', () => {
+    const club = [
+      entry('2026-05-15', -4310, 'assinaturas', 'Clube'),
+      entry('2026-06-15', -4310, 'assinaturas', 'Clube'),
+      entry('2026-06-14', -4310, 'assinaturas', 'Clube', { account: 'cartao' }),
+    ];
+    expect(told(club, '2026-06-20')).toEqual([['doubled', 'Clube', 4310]]);
+    expect(told(club, '2026-06-26')).toEqual([]);
+  });
+
+  it('avisa da que subiu de preço, e não da que baixou', () => {
+    const music = (last: number) => [
+      entry('2026-04-08', -2000, 'assinaturas', 'Música'),
+      entry('2026-05-08', -2000, 'assinaturas', 'Música'),
+      entry('2026-06-08', last, 'assinaturas', 'Música'),
+    ];
+    expect(told(music(-2900), '2026-06-10')).toEqual([
+      ['raised', 'Música', 2900],
+    ]);
+    expect(told(music(-1700), '2026-06-10')).toEqual([]);
+  });
+
+  it('avisa da que começou e dos juros por atraso, já com o estorno', () => {
+    const entries = [
+      entry('2026-06-09', -3000, 'assinaturas', 'Filmes'),
+      entry('2026-06-05', -5700, null, 'Juros e multa'),
+      entry('2026-06-05', -4700, null, 'Juros e multa'),
+      entry('2026-06-06', 700, null, 'Juros e multa'),
+      entry('2026-05-05', -9900, null, 'Juros e multa'),
+    ];
+    expect(told(entries, '2026-06-10')).toEqual([
+      ['lateFees', null, 9700],
+      ['started', 'Filmes', 3000],
+    ]);
+    expect(
+      told([entry('2026-06-05', -90, null, 'Juros e multa')], '2026-06-10'),
+    ).toEqual([]);
+  });
+});
+
 describe('dia do salário', () => {
   const salary = (date: string, amount = 500000) =>
     entry(date, amount, 'salario', 'Empresa');
@@ -388,7 +461,42 @@ describe('dia do salário', () => {
       date: '2027-01-04',
       amount: 500000,
       daysLeft: 12,
+      isLate: false,
     });
+  });
+
+  it('espera uns dias pelo que já caiu e o banco não listou', () => {
+    const before = [salary('2026-10-01'), salary('2026-11-03')];
+    const on = (today: string, entries = before) => {
+      const payday = nextPayday(entries, isSalary, today);
+      return [payday?.date, payday?.isLate];
+    };
+    expect(on('2026-12-01')).toEqual(['2026-12-01', false]);
+    expect(on('2026-12-03')).toEqual(['2026-12-01', true]);
+    expect(on('2026-12-03', [...before, salary('2026-12-01')])).toEqual([
+      '2027-01-04',
+      false,
+    ]);
+    // Depois disso já não é atraso de extrato.
+    expect(on('2026-12-08')).toEqual(['2027-01-04', false]);
+  });
+
+  it('não conta os dias para um salário que os bancos não puderam mostrar', () => {
+    const paid = [
+      salary('2026-10-01'),
+      salary('2026-11-03'),
+      salary('2026-12-01'),
+    ];
+    const on = (today: string, known: string) => {
+      const payday = nextPayday(paid, isSalary, today, known);
+      return payday && [payday.date, payday.isLate];
+    };
+    // Lidos em 23/12: até o dia do salário a conta vale; dali em diante, não.
+    expect(on('2027-01-03', '2026-12-23')).toEqual(['2027-01-04', false]);
+    expect(on('2027-01-04', '2026-12-23')).toBeNull();
+    expect(on('2027-01-12', '2026-12-23')).toBeNull();
+    // Lidos de novo, e ele não veio.
+    expect(on('2027-01-06', '2027-01-06')).toEqual(['2027-01-04', true]);
   });
 
   it('repete o dia quando não é o primeiro útil', () => {
