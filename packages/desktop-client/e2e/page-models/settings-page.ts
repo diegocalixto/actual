@@ -32,7 +32,16 @@ export class SettingsPage {
     await this.exportDataButton.click();
   }
 
+  /** Opens the settings kept one step away; they stay open once they are. */
+  async showAdvanced() {
+    await this.exportDataButton.waitFor();
+    if (await this.advancedSettingsButton.isVisible()) {
+      await this.advancedSettingsButton.click();
+    }
+  }
+
   async useBudgetType(budgetType: 'Envelope' | 'Tracking') {
+    await this.showAdvanced();
     await this.switchBudgetTypeButton.waitFor();
 
     const buttonText = await this.switchBudgetTypeButton.textContent();
@@ -42,11 +51,7 @@ export class SettingsPage {
   }
 
   async enableExperimentalFeature(featureName: string) {
-    await this.advancedSettingsButton.waitFor({
-      state: 'visible',
-      timeout: 2000,
-    });
-    await this.advancedSettingsButton.click();
+    await this.showAdvanced();
 
     await this.experimentalSettingsButton.waitFor({
       state: 'visible',

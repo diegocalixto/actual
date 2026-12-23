@@ -7,6 +7,7 @@ import { Navigate, Route, Routes, useHref, useLocation } from 'react-router';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 
 import { getLatestAppVersion, sync } from '#app/appSlice';
@@ -20,7 +21,6 @@ import { ScrollProvider } from '#hooks/useScrollListener';
 import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch, useSelector } from '#redux';
 
-import { V2RealAccounts } from './accounts/v2real/V2RealAccounts';
 import { UserAccessPage } from './admin/UserAccess/UserAccessPage';
 import { UserDirectoryPage } from './admin/UserDirectory/UserDirectoryPage';
 import { AppBottomNav } from './appshell/AppBottomNav';
@@ -33,39 +33,45 @@ import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
-import { V2RealOverview } from './home/v2real/V2RealOverview';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileTagTransactionsPage } from './mobile/tags/MobileTagTransactionsPage';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
+import { MorePage } from './more/MorePage';
 import { Notifications } from './Notifications';
 import { MobilePageHeaderProvider, MobilePageHeaderSlot } from './Page';
+import { RecurringPage } from './recurring/RecurringPage';
 import { Reports } from './reports';
 import { V2MobileReports } from './reports/v2real/V2MobileReports';
 import { V2RealReports } from './reports/v2real/V2RealReports';
 import { NarrowAlternate, WideComponent } from './responsive';
+import { ReviewPage } from './review/ReviewPage';
 import { useMultiuserEnabled } from './ServerContext';
 import { Settings } from './settings';
+import { SpendingPage } from './spending/SpendingPage';
+import { TodayPage } from './today/TodayPage';
 import { Tour } from './tour/Tour';
 import { TourAutoOffer } from './tour/TourAutoOffer';
 import { TourProvider } from './tour/TourProvider';
-import { V2LabAccounts } from './v2lab/accounts/V2LabAccounts';
-import { V2LabBudget } from './v2lab/budget/V2LabBudget';
-import { LAB_ROOT_CLASS, LabStyle } from './v2lab/LabStyle';
-import { V2LabMobileBudget } from './v2lab/mobileBudget/V2LabMobileBudget';
-import { V2LabMobileHome } from './v2lab/mobileHome/V2LabMobileHome';
-import { V2LabReports } from './v2lab/reports/V2LabReports';
-import { V2LabOverview } from './v2lab/V2LabOverview';
+import { WalletPage } from './wallet/WalletPage';
 
-/**
- * `/home` on the desktop is the approved Overview reading real data; the narrow
- * layout keeps the existing mobile Home untouched. The split lives here because
- * this file already holds both the responsive helper and the router.
- */
-function HomeRoute() {
-  const { isNarrowWidth } = useResponsive();
-
-  return isNarrowWidth ? <NarrowAlternate name="Home" /> : <V2RealOverview />;
-}
+/** Where the phone's bar is shown; a form or a register uses the whole screen. */
+const PAGES_WITH_NAV = [
+  '/home',
+  '/spending',
+  '/accounts',
+  '/subscriptions',
+  '/more',
+  '/review',
+  '/budget',
+  '/reports',
+  '/reports/:dashboardId',
+  '/schedules',
+  '/bank-sync',
+  '/settings',
+  '/payees',
+  '/rules',
+  '/tags',
+] as const;
 
 /**
  * `/budget` on the desktop is the approved Budget reading real cells; the
@@ -75,21 +81,6 @@ function BudgetRoute() {
   const { isNarrowWidth } = useResponsive();
 
   return isNarrowWidth ? <NarrowAlternate name="Budget" /> : <V2RealBudget />;
-}
-
-/**
- * `/accounts` on the desktop is the approved Accounts reading real balances;
- * the narrow layout keeps the existing mobile Accounts untouched, and the
- * combined register keeps its own address at `/accounts/all`.
- */
-function AccountsRoute() {
-  const { isNarrowWidth } = useResponsive();
-
-  return isNarrowWidth ? (
-    <NarrowAlternate name="Accounts" />
-  ) : (
-    <V2RealAccounts />
-  );
 }
 
 /**
@@ -106,7 +97,7 @@ function ReportsRoute() {
 }
 
 function NarrowNotSupported({
-  redirectTo = '/budget',
+  redirectTo = '/home',
   children,
 }: {
   redirectTo?: string;
@@ -124,7 +115,7 @@ function NarrowNotSupported({
 
 function WideNotSupported({
   children,
-  redirectTo = '/budget',
+  redirectTo = '/home',
 }: {
   redirectTo?: string;
   children: ReactElement;
@@ -139,6 +130,23 @@ function WideNotSupported({
     }
   }, [isNarrowWidth, navigate, redirectTo]);
   return isNarrowWidth ? children : null;
+}
+
+/**
+ * The autopilot runs after every import. When one ended without it — the
+ * machine that imports went to sleep halfway — the next device to open the
+ * file picks up what was left.
+ */
+async function finishAutopilot() {
+  try {
+    const { isPending } = await send('autopilot-status');
+    if (isPending) {
+      await send('autopilot-run', { trigger: 'app' });
+    }
+  } catch (error) {
+    // It gets another chance on the next import; the app is not less usable.
+    console.error('Autopilot did not finish:', error);
+  }
 }
 
 function RouterBehaviors() {
@@ -176,6 +184,7 @@ export function FinancesApp() {
     // sync start event. This can be improved later.
     setTimeout(async () => {
       await dispatch(sync());
+      await finishAutopilot();
     }, 100);
 
     async function run() {
@@ -260,18 +269,9 @@ export function FinancesApp() {
 
   const scrollableRef = useRef<HTMLDivElement>(null);
 
-  // The laboratory's tokens are scoped to this class and mounted only while a
-  // `/v2-lab/*` route is active, so leaving it restores the application's
-  // current appearance exactly. Nothing global is overridden.
-  const isVisualLab = location.pathname.startsWith('/v2-lab');
-
   return (
     <TourProvider>
-      <View
-        className={isVisualLab ? LAB_ROOT_CLASS : undefined}
-        style={{ height: '100%' }}
-      >
-        {isVisualLab && <LabStyle />}
+      <View style={{ height: '100%' }}>
         <RouterBehaviors />
         <V2FrameTheme />
         <GlobalKeys />
@@ -298,19 +298,33 @@ export function FinancesApp() {
                 {isNarrowWidth && <MobilePageHeaderSlot />}
 
                 <Routes>
-                  <Route path="/" element={<Navigate to="/budget" replace />} />
+                  <Route path="/" element={<Navigate to="/home" replace />} />
 
-                  <Route
-                    path="/home"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <HomeRoute />
-                      </ErrorBoundary>
-                    }
-                  />
+                  {/* The screens of the current navigation: one responsive
+                      implementation each, phone and desktop alike. */}
+                  {(
+                    [
+                      ['/home', <TodayPage />],
+                      ['/spending', <SpendingPage />],
+                      ['/accounts', <WalletPage />],
+                      ['/subscriptions', <RecurringPage />],
+                      ['/review', <ReviewPage />],
+                      ['/more', <MorePage />],
+                    ] as const
+                  ).map(([path, page]) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          {page}
+                        </ErrorBoundary>
+                      }
+                    />
+                  ))}
 
                   <Route path="/reports" element={<ReportsRoute />} />
                   <Route path="/reports/*" element={<Reports />} />
@@ -351,22 +365,6 @@ export function FinancesApp() {
                       </ErrorBoundary>
                     }
                   />
-                  {/* Recurring charges, read from schedules and detected
-                      patterns. A phone screen; the desktop keeps Schedules. */}
-                  <Route
-                    path="/subscriptions"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <WideNotSupported redirectTo="/schedules">
-                          <NarrowAlternate name="Subscriptions" />
-                        </WideNotSupported>
-                      </ErrorBoundary>
-                    }
-                  />
-
                   <Route
                     path="/payees"
                     element={
@@ -478,18 +476,6 @@ export function FinancesApp() {
                   />
 
                   <Route
-                    path="/accounts"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <AccountsRoute />
-                      </ErrorBoundary>
-                    }
-                  />
-
-                  <Route
                     path="/accounts/:id"
                     element={
                       <ErrorBoundary
@@ -549,99 +535,15 @@ export function FinancesApp() {
                       }
                     />
                   )}
-                  {/* Visual laboratory. Deliberately absent from the rail
-                      and from the mobile bar: it is reached by URL only. */}
-                  <Route
-                    path="/v2-lab/overview"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <V2LabOverview />
-                      </ErrorBoundary>
-                    }
-                  />
-                  <Route
-                    path="/v2-lab/mobile-budget"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <V2LabMobileBudget />
-                      </ErrorBoundary>
-                    }
-                  />
-                  <Route
-                    path="/v2-lab/mobile-home"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <V2LabMobileHome />
-                      </ErrorBoundary>
-                    }
-                  />
-                  <Route
-                    path="/v2-lab/budget"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <V2LabBudget />
-                      </ErrorBoundary>
-                    }
-                  />
-                  <Route
-                    path="/v2-lab/accounts"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <V2LabAccounts />
-                      </ErrorBoundary>
-                    }
-                  />
-                  <Route
-                    path="/v2-lab/reports"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <V2LabReports />
-                      </ErrorBoundary>
-                    }
-                  />
-
-                  {/* redirect all other traffic to the budget page */}
-                  <Route
-                    path="/*"
-                    element={<Navigate to="/budget" replace />}
-                  />
+                  {/* redirect all other traffic to the first page */}
+                  <Route path="/*" element={<Navigate to="/home" replace />} />
                 </Routes>
               </View>
 
               <Routes>
-                <Route path="/home" element={<AppBottomNav />} />
-                <Route path="/budget" element={<AppBottomNav />} />
-                <Route path="/accounts" element={<AppBottomNav />} />
-                <Route path="/settings" element={<AppBottomNav />} />
-                <Route path="/reports" element={<AppBottomNav />} />
-                <Route
-                  path="/reports/:dashboardId"
-                  element={<AppBottomNav />}
-                />
-                <Route path="/bank-sync" element={<AppBottomNav />} />
-                <Route path="/rules" element={<AppBottomNav />} />
-                <Route path="/payees" element={<AppBottomNav />} />
-                <Route path="/schedules" element={<AppBottomNav />} />
-                <Route path="/subscriptions" element={<AppBottomNav />} />
-                <Route path="/tags" element={<AppBottomNav />} />
+                {PAGES_WITH_NAV.map(path => (
+                  <Route key={path} path={path} element={<AppBottomNav />} />
+                ))}
                 <Route path="*" element={null} />
               </Routes>
             </MobilePageHeaderProvider>

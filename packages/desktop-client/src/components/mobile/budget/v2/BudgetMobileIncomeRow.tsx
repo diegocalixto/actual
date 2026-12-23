@@ -11,9 +11,9 @@ import type { CategoryEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
 import { FinancialText } from '#components/FinancialText';
-import { useHomeSheetCell } from '#components/home/useHomeSheetCell';
 import { iconForCategory } from '#components/v2lab/LabStyle';
 import { MOBILE_TYPE } from '#components/v2lab/typeScale';
+import { useSheetCell } from '#hooks/useSheetCell';
 import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
@@ -82,10 +82,10 @@ export function BudgetMobileIncomeRow({
       : envelopeBudget.catSumAmount(category.id),
   );
   // Only a tracking budget budgets its income; an envelope budget creates no
-  // `budget` cell for an income category at all. `useHomeSheetCell` takes
+  // `budget` cell for an income category at all. `useSheetCell` takes
   // `null` for "read nothing", so under an envelope budget no subscription is
   // opened rather than one pointed at a cell that does not exist.
-  const budgeted = useHomeSheetCell(
+  const budgeted = useSheetCell(
     monthUtils.sheetForMonth(month),
     isTracking ? trackingBudget.catBudgeted(category.id) : null,
   );

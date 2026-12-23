@@ -1,5 +1,4 @@
-import type { HomeBudgetType } from '#components/home/useHomeMonth';
-import { useHomeSheetCell } from '#components/home/useHomeSheetCell';
+import { useSheetCell } from '#hooks/useSheetCell';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 export type BudgetMonthCells = {
@@ -30,19 +29,19 @@ export type BudgetMonthCells = {
  */
 export function useBudgetMonthCells(
   sheetName: string,
-  budgetType: HomeBudgetType,
+  budgetType: 'envelope' | 'tracking',
 ): BudgetMonthCells {
   const isTracking = budgetType === 'tracking';
 
-  const income = useHomeSheetCell(
+  const income = useSheetCell(
     sheetName,
     isTracking ? trackingBudget.totalIncome : envelopeBudget.totalIncome,
   );
-  const spent = useHomeSheetCell(
+  const spent = useSheetCell(
     sheetName,
     isTracking ? trackingBudget.totalSpent : envelopeBudget.totalSpent,
   );
-  const trackingSaved = useHomeSheetCell(
+  const trackingSaved = useSheetCell(
     sheetName,
     isTracking ? trackingBudget.totalSaved : null,
   );

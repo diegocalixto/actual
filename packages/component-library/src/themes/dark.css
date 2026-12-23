@@ -2,8 +2,13 @@
   /* ------------------------------------------------------------------
      Diego Finance V2 ramp.
 
-     Derived from the product's visual reference (referencias/moderna-dark.png):
-     a near-black neutral canvas, surfaces only a few levels above it — panels
+     One ground for the whole app: these are the values the current screens
+     (Início, Gastos, Contas…) paint with, from `DF_TOKEN_DECLARATIONS` in
+     desktop-client's `v2lab/labTokens.ts`. Registers, forms, menus and dialogs
+     follow the theme, so with the same ramp here they read as the same product
+     instead of a second, greyer one. A change in one list belongs in the other.
+
+     A deep, faintly cold canvas; surfaces only a few levels above it — panels
      read as separate through radius, hairlines and space rather than through a
      lighter fill — and violet as the single structural accent, with green and
      coral reserved for financial meaning.
@@ -11,24 +16,24 @@
      Only this file changes: `light.css` and `midnight.css` are untouched, so
      the other themes keep their previous appearance.
      ------------------------------------------------------------------ */
-  --df-bg: #111217;
-  --df-surface: #16161d;
-  --df-surface-raised: #1c1c25;
-  --df-surface-input: #23232e;
-  --df-line: rgba(255, 255, 255, 0.07);
-  --df-line-strong: rgba(255, 255, 255, 0.13);
+  --df-bg: #070a10;
+  --df-surface: #0c1118;
+  --df-surface-raised: #131c28;
+  --df-surface-input: #18222f;
+  --df-line: rgba(140, 172, 210, 0.1);
+  --df-line-strong: rgba(140, 172, 210, 0.19);
 
-  --df-text: #eceaf2;
-  --df-text-light: #a5a3b0;
-  --df-text-subdued: #7e7c8b;
+  --df-text: #e9eef6;
+  --df-text-light: #98a4b7;
+  --df-text-subdued: #848e9d;
 
   --df-accent: #7c4dff;
-  --df-accent-bright: #9575ff;
+  --df-accent-bright: #9b7bff;
   --df-accent-strong: #6633f0;
   --df-accent-soft: rgba(124, 77, 255, 0.16);
 
-  --df-positive: #57d98a;
-  --df-negative: #e8665c;
+  --df-positive: #4fd18b;
+  --df-negative: #f87a6d;
 
   --color-pageBackground: var(--df-bg);
   --color-pageBackgroundModalActive: var(--palette-gray800);
@@ -83,7 +88,7 @@
   --color-toBudgetZero: var(--color-numberPositive);
   --color-toBudgetNegative: var(--color-budgetNumberNegative);
 
-  --color-sidebarBackground: #101419;
+  --color-sidebarBackground: var(--df-surface);
   --color-sidebarItemBackgroundPending: var(--palette-orange200);
   --color-sidebarItemBackgroundPositive: var(--palette-green500);
   --color-sidebarItemBackgroundFailed: var(--palette-red300);

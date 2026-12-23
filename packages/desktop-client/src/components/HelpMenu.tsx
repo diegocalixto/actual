@@ -1,6 +1,6 @@
 import { forwardRef, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
@@ -53,21 +53,17 @@ type HelpButtonProps = {
 
 const HelpButton = forwardRef<HTMLButtonElement, HelpButtonProps>(
   ({ onPress }, ref) => {
+    const { t } = useTranslation();
     const size = 15;
     return (
       <Button
         variant="bare"
         ref={ref}
         onPress={onPress}
+        aria-label={t('Help')}
         data-testid="help-menu-button"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-        }}
       >
         <SvgHelp width={size} height={size} />
-        <Trans>Help</Trans>
       </Button>
     );
   },

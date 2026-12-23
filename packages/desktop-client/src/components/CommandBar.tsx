@@ -1,22 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import {
-  SvgCog,
   SvgLibrary,
   SvgPiggyBank,
   SvgReports,
-  SvgStoreFront,
-  SvgTag,
-  SvgTuning,
-  SvgWallet,
 } from '@actual-app/components/icons/v1';
-import {
-  SvgCalendar3,
-  SvgHelp,
-  SvgNotesPaperText,
-} from '@actual-app/components/icons/v2';
+import { SvgHelp, SvgNotesPaperText } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
@@ -32,11 +23,11 @@ import { useReports } from '#hooks/useReports';
 import type { Binding, SheetFields, SheetNames } from '#spreadsheet';
 import {
   accountBalance,
-  allAccountBalance,
   offBudgetAccountBalance,
   onBudgetAccountBalance,
 } from '#spreadsheet/bindings';
 
+import { useMoreGroups, usePrimaryNav } from './appshell/navigation';
 import { localizeDefaultDashboardPageName } from './reports/defaultDashboardText';
 import { CellValue, CellValueText } from './spreadsheet/CellValue';
 import { useTour } from './tour/TourProvider';
@@ -102,40 +93,13 @@ export function CommandBar() {
   const { modalStack } = useModalState();
   const { startTour } = useTour();
 
-  const navigationItems = useMemo(
-    () => [
-      { id: 'budget', name: t('Budget'), path: '/budget', Icon: SvgWallet },
-      {
-        id: 'reports-nav',
-        name: t('Reports'),
-        path: '/reports',
-        Icon: SvgReports,
-      },
-      {
-        id: 'schedules',
-        name: t('Schedules'),
-        path: '/schedules',
-        Icon: SvgCalendar3,
-      },
-      { id: 'payees', name: t('Payees'), path: '/payees', Icon: SvgStoreFront },
-      { id: 'rules', name: t('Rules'), path: '/rules', Icon: SvgTuning },
-      { id: 'tags', name: t('Tags'), path: '/tags', Icon: SvgTag },
-      { id: 'settings', name: t('Settings'), path: '/settings', Icon: SvgCog },
-      {
-        id: 'accounts',
-        name: t('All Accounts'),
-        path: '/accounts',
-        content: (
-          <BalanceRow<'account', 'accounts-balance'>
-            label={t('All Accounts')}
-            binding={allAccountBalance()}
-          />
-        ),
-        Icon: SvgLibrary,
-      },
-    ],
-    [t],
-  );
+  // The product's own list, so the bar never offers a page the navigation
+  // does not have, or calls one by another name.
+  const primary = usePrimaryNav();
+  const navigationItems = [
+    ...primary.filter(({ id }) => id !== 'more'),
+    ...useMoreGroups().flatMap(({ items }) => items),
+  ].map(({ id, label, to, Icon }) => ({ id, name: label, path: to, Icon }));
 
   useEffect(() => {
     // Reset search when closing

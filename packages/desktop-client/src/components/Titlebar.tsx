@@ -27,39 +27,16 @@ import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useNavigate } from '#hooks/useNavigate';
-import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useDispatch } from '#redux';
-import * as bindings from '#spreadsheet/bindings';
 
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
 import { AnimatedRefresh } from './AnimatedRefresh';
 import { MonthCountSelector } from './budget/MonthCountSelector';
-import { Link } from './common/Link';
 import { HelpMenu } from './HelpMenu';
 import { LoggedInUser } from './LoggedInUser';
 import { useServerURL } from './ServerContext';
 import { ThemeSelector } from './ThemeSelector';
-
-function UncategorizedButton() {
-  const count: number | null = useSheetValue(bindings.uncategorizedCount());
-  if (count === null || count <= 0) {
-    return null;
-  }
-
-  return (
-    <Link
-      variant="button"
-      buttonVariant="bare"
-      to="/categories/uncategorized"
-      style={{
-        color: theme.errorText,
-      }}
-    >
-      <Trans count={count}>{{ count }} uncategorized transactions</Trans>
-    </Link>
-  );
-}
 
 type PrivacyButtonProps = {
   style?: CSSProperties;
@@ -332,7 +309,6 @@ export function ShellHeaderActions() {
 
   return (
     <SpaceBetween gap={10}>
-      <UncategorizedButton />
       {isDevelopmentEnvironment() && !isTestEnv && <ThemeSelector />}
       <PrivacyButton />
       {serverURL ? <ServerSyncButton /> : null}

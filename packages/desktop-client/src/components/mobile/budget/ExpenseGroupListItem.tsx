@@ -16,6 +16,7 @@ import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 import { ExpenseCategoryList } from './ExpenseCategoryList';
 import { BudgetMobileGroupCard } from './v2/BudgetMobileGroupCard';
 import { BudgetMobileGroupHeader } from './v2/BudgetMobileGroupHeader';
+import { asMagnitude } from './v2/budgetMobileMoney';
 
 type ExpenseGroupListItemProps = ComponentPropsWithoutRef<
   typeof GridListItem<CategoryGroupEntity>
@@ -139,6 +140,17 @@ export function ExpenseGroupHeader({
       : envelopeBudget.groupBalance(categoryGroup.id),
   );
 
+  const spent = useSheetValue<
+    'envelope-budget' | 'tracking-budget',
+    'group-sum-amount'
+  >(
+    isTracking
+      ? trackingBudget.groupSumAmount(categoryGroup.id)
+      : envelopeBudget.groupSumAmount(categoryGroup.id),
+  );
+  // As in its rows: without a limit there is only what was spent.
+  const hasNoLimit = isTracking && budgeted === 0;
+
   // Counted from the group itself rather than from the rendered rows, which are
   // empty while the group is folded.
   const count =
@@ -152,8 +164,19 @@ export function ExpenseGroupHeader({
       Icon={SvgLayers}
       hue="var(--dfl-hue-violet)"
       count={count}
-      primary={{ value: budgeted, caption: <Trans>Orçado</Trans> }}
-      secondary={{ value: balance, caption: <Trans>Saldo</Trans> }}
+      primary={
+        hasNoLimit
+          ? {
+              value: spent === null ? null : asMagnitude(spent),
+              caption: <Trans>Gasto</Trans>,
+            }
+          : { value: budgeted, caption: <Trans>Orçado</Trans> }
+      }
+      secondary={
+        hasNoLimit
+          ? undefined
+          : { value: balance, caption: <Trans>Saldo</Trans> }
+      }
       isCollapsed={isCollapsed(categoryGroup.id)}
       onToggleCollapse={() => onToggleCollapse(categoryGroup.id)}
       onEditGroup={() => onEditCategoryGroup(categoryGroup.id)}

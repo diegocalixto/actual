@@ -1,8 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import { styles } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
@@ -120,11 +119,7 @@ export function MobileSchedulesPage() {
     <Page
       header={
         <MobilePageHeader
-          title={
-            <Text style={{ ...styles.underlinedText, fontSize: 16 }}>
-              <Trans>Schedules</Trans>
-            </Text>
-          }
+          title={t('Schedules')}
           rightContent={<AddScheduleButton />}
         />
       }

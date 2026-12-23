@@ -8,7 +8,7 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
-import { BrandMark } from '#components/appshell/BrandMark';
+import { HeaderLeading } from '#components/appshell/HeaderLeading';
 import { shellColors } from '#components/appshell/shellTheme';
 
 const HEADER_HEIGHT = 50;
@@ -128,13 +128,11 @@ export function MobilePageHeader({
           justifyContent: 'flex-start',
           alignItems: 'center',
           flexDirection: 'row',
-          paddingLeft: leftContent ? 0 : 14,
         }}
       >
         {/* Pages that bring their own leading control (a back button, a month
-            picker) keep it; the rest get the product mark, so the brand is
-            present on every screen a phone opens on. */}
-        {leftContent ?? <BrandMark size={26} />}
+            picker) keep it. */}
+        {leftContent ?? <HeaderLeading />}
       </View>
       <h1
         style={{

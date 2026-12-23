@@ -25,6 +25,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { ReconcilingBanner } from '#components/mobile/accounts/ReconcilingBanner';
 import { TransactionListWithBalances } from '#components/mobile/transactions/TransactionListWithBalances';
+import { WalletStatus } from '#components/wallet/WalletStatus';
 import { useAccountPreviewTransactions } from '#hooks/useAccountPreviewTransactions';
 import { SchedulesProvider } from '#hooks/useCachedSchedules';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -38,6 +39,7 @@ import {
   useTransactions,
 } from '#hooks/useTransactions';
 import { useTransactionsSearch } from '#hooks/useTransactionsSearch';
+import { useWalletAccount } from '#insights/useInsights';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
 import * as queries from '#queries';
 import { useDispatch } from '#redux';
@@ -298,6 +300,9 @@ function TransactionListWithPreviews({
     [account],
   );
 
+  const walletAccount = useWalletAccount(account.id);
+  const showsCleared = isReconciling || !account.account_sync_source;
+
   const previewTransactionsToDisplay = isReconciling ? [] : previewTransactions;
 
   const transactionsToDisplay = !isSearching
@@ -323,8 +328,14 @@ function TransactionListWithPreviews({
         }
         transactions={transactionsToDisplay}
         balance={balanceBindings.balance}
-        balanceCleared={balanceBindings.cleared}
-        balanceUncleared={balanceBindings.uncleared}
+        // What is cleared is the reader's own tally. An account the bank feeds
+        // has the bank to agree with, which the caption tells instead.
+        balanceCleared={showsCleared ? balanceBindings.cleared : undefined}
+        balanceUncleared={showsCleared ? balanceBindings.uncleared : undefined}
+        isCard={walletAccount?.isCard}
+        balanceCaption={
+          walletAccount?.check && <WalletStatus entry={walletAccount} />
+        }
         runningBalances={allBalances}
         showRunningBalances={shouldCalculateRunningBalances}
         isLoadingMore={isLoadingMoreTransactions}

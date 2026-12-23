@@ -5,14 +5,13 @@ import { Trans } from 'react-i18next';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
+import { PlanNudge } from '#components/budget/PlanNudge';
 import { LabSection } from '#components/v2lab/LabPanel';
 import { MonthChip } from '#components/v2lab/MonthChip';
 
-import { BudgetActivity } from './BudgetActivity';
 import { BudgetBand } from './BudgetBand';
-import { BudgetEnvelopes, ENVELOPES_MIN_WIDTH } from './BudgetEnvelopes';
-import type { LabEnvelope, LabMovement, LabTip } from './budgetFixtures';
-import { BudgetTips } from './BudgetTips';
+import { BudgetEnvelopes } from './BudgetEnvelopes';
+import type { LabEnvelope } from './budgetTypes';
 
 /**
  * Re-exported so consumers outside this folder can reach them: the modules that
@@ -20,40 +19,32 @@ import { BudgetTips } from './BudgetTips';
  * and parent-relative imports are banned by lint. This file is the folder's
  * door — the production Budget imports its types from here.
  */
-export type { LabEnvelope, LabMovement, LabTip } from './budgetFixtures';
+export type { LabEnvelope } from './budgetTypes';
 export type { BudgetHue } from './budgetTokens';
 
 /**
- * The approved Budget, as one composition.
+ * The approved Budget, as one composition: the month's plan, and the plan
+ * itself, category by category. It reads no data — everything arrives as
+ * props, and the tokens it paints with come from whichever class the caller
+ * has already put on an ancestor.
  *
- * This is the only place the screen's structure exists. The laboratory route
- * feeds it fixtures and the real `/budget` feeds it the application's own
- * cells, so the two can differ in what they say and never in how they look.
- *
- * It reads no data and imports no fixtures — everything arrives as props, and
- * the tokens it paints with come from whichever class the caller has already
- * put on an ancestor.
+ * Beside the list there used to be a column of standing advice and of recent
+ * transactions. Neither was about the plan, and the second is Início's.
  */
 
 /**
- * How a row's trailing control behaves.
- *
- * A function renders the caller's own action surface, anchored to the trigger
- * it is handed; `'mock'` draws the control inert, which only the laboratory may
- * do; absent omits it. Spelling the middle case out in the type is what keeps a
- * decorative chevron from reaching production by accident.
+ * How a row's trailing control behaves: it renders the caller's own action
+ * surface, anchored to the trigger it is handed. Absent omits the control.
  */
-export type EnvelopeActions =
-  | ((args: {
-      envelopeId: string;
-      /** Whatever was pressed: the chevron, or the name. */
-      triggerRef: RefObject<HTMLButtonElement | null>;
-      /** The chevron asks for the row's actions; the name, for a rename. */
-      intent: EnvelopeActionsIntent;
-      isOpen: boolean;
-      onClose: () => void;
-    }) => ReactNode)
-  | 'mock';
+export type EnvelopeActions = (args: {
+  envelopeId: string;
+  /** Whatever was pressed: the chevron, or the name. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  /** The chevron asks for the row's actions; the name, for a rename. */
+  intent: EnvelopeActionsIntent;
+  isOpen: boolean;
+  onClose: () => void;
+}) => ReactNode;
 
 export type EnvelopeActionsIntent = 'actions' | 'rename';
 
@@ -74,36 +65,26 @@ export type BudgetViewData = {
   /**
    * One line under the band saying what its figures are and are not — the
    * engine's own income and categorized spending — and how much of the
-   * month's spending has no category and so is not in them. Absent ⇒ the
-   * laboratory, which has no month to say it about.
+   * month's spending has no category and so is not in them.
    */
   bandNote?: ReactNode;
   /** Absent ⇒ rows have no trailing control at all. */
   envelopeActions?: EnvelopeActions;
   envelopes: LabEnvelope[];
-  tips: LabTip[];
-  movements: LabMovement[];
+  /** `YYYY-MM` */
+  month: string;
   /** Already-localised, e.g. "Agosto de 2026". */
   monthLabel: string;
-  /** Absent in the laboratory, where there is only one month of fixtures. */
   onPreviousMonth?: () => void;
   onNextMonth?: () => void;
+  /** Fills the month's plan from what was spent in the last three. */
+  onUseAverage: () => void;
   /** Called when a row's budgeted amount is edited. Absent ⇒ read-only. */
   onBudgetedChange?: (envelopeId: string, amount: number) => void;
   isEnvelopesLoading: boolean;
-  isActivityLoading: boolean;
-  /** Bottom-right note: the laboratory's caveat, or production's byline. */
+  /** Bottom-right note: the byline. */
   footnote?: ReactNode;
 };
-
-/**
- * The narrowest the context column works at beside the list: an activity row is
- * a tile, an envelope, a date and an amount at fixed widths, and below this the
- * payee's name between them is squeezed to nothing.
- */
-const CONTEXT_MIN_WIDTH = 480;
-/** Wide enough for a context panel to stand beside its sibling, not under it. */
-const CONTEXT_PANEL_BASIS = 420;
 
 export function BudgetView({ data }: { data: BudgetViewData }) {
   // What the visible list adds up to. The rows' shares stay relative to this,
@@ -172,14 +153,19 @@ export function BudgetView({ data }: { data: BudgetViewData }) {
           />
         </View>
 
-        <BudgetBand
-          income={data.income ?? 0}
-          budgeted={bandBudgeted}
-          spent={bandSpent}
-          toDistribute={data.toDistribute}
-        />
+        {/* Without a plan the band has nothing to say but zeros. */}
+        {data.totalBudgeted === 0 ? (
+          <PlanNudge month={data.month} onUseAverage={data.onUseAverage} />
+        ) : (
+          <BudgetBand
+            income={data.income ?? 0}
+            budgeted={bandBudgeted}
+            spent={bandSpent}
+            toDistribute={data.toDistribute}
+          />
+        )}
 
-        {data.bandNote && (
+        {data.totalBudgeted !== 0 && data.bandNote && (
           <Text
             style={{
               fontSize: 12,
@@ -192,76 +178,24 @@ export function BudgetView({ data }: { data: BudgetViewData }) {
           </Text>
         )}
 
-        {/* The approved split holds wherever both columns fit. Each carries
-            the least width it works at, so a window too narrow for the pair
-            wraps the context under the list instead of clipping the list's
-            last columns — which are the available balance and the actions. */}
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'flex-start',
-            gap: 22,
-          }}
-        >
-          {/* Left, and dominant: the plan itself. */}
-          <View style={{ flex: '1.42 1 0', minWidth: ENVELOPES_MIN_WIDTH }}>
-            <LabSection label={<Trans>Seus envelopes</Trans>}>
-              {data.envelopes.length === 0 ? (
-                <EmptyPanel>
-                  {data.isEnvelopesLoading ? (
-                    <Trans>Carregando envelopes…</Trans>
-                  ) : (
-                    <Trans>Nenhuma categoria de despesa neste mês.</Trans>
-                  )}
-                </EmptyPanel>
+        <LabSection label={<Trans>Por categoria</Trans>}>
+          {data.envelopes.length === 0 ? (
+            <EmptyPanel>
+              {data.isEnvelopesLoading ? (
+                <Trans>Carregando categorias…</Trans>
               ) : (
-                <BudgetEnvelopes
-                  envelopes={data.envelopes}
-                  totalBudgeted={visibleBudgeted}
-                  onBudgetedChange={data.onBudgetedChange}
-                  envelopeActions={data.envelopeActions}
-                />
+                <Trans>Nenhuma categoria de despesa neste mês.</Trans>
               )}
-            </LabSection>
-          </View>
-
-          {/* Right, and quieter: context around the plan. Its two panels
-              stack while the column is a column, and sit side by side once it
-              has wrapped under the list and has the whole row to itself. */}
-          <View
-            style={{
-              flex: '1 1 0',
-              minWidth: CONTEXT_MIN_WIDTH,
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'flex-start',
-              gap: 20,
-            }}
-          >
-            <View style={{ flex: `1 1 ${CONTEXT_PANEL_BASIS}px`, minWidth: 0 }}>
-              <LabSection label={<Trans>Dicas rápidas</Trans>}>
-                <BudgetTips tips={data.tips} />
-              </LabSection>
-            </View>
-
-            <View style={{ flex: `1 1 ${CONTEXT_PANEL_BASIS}px`, minWidth: 0 }}>
-              <LabSection label={<Trans>Transações recentes</Trans>}>
-                {data.movements.length === 0 ? (
-                  <EmptyPanel>
-                    {data.isActivityLoading ? (
-                      <Trans>Carregando transações…</Trans>
-                    ) : (
-                      <Trans>Nenhuma transação neste mês.</Trans>
-                    )}
-                  </EmptyPanel>
-                ) : (
-                  <BudgetActivity movements={data.movements} />
-                )}
-              </LabSection>
-            </View>
-          </View>
-        </View>
+            </EmptyPanel>
+          ) : (
+            <BudgetEnvelopes
+              envelopes={data.envelopes}
+              totalBudgeted={visibleBudgeted}
+              onBudgetedChange={data.onBudgetedChange}
+              envelopeActions={data.envelopeActions}
+            />
+          )}
+        </LabSection>
 
         {data.footnote && (
           <Text

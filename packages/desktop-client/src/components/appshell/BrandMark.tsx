@@ -10,10 +10,10 @@ import { shellColors } from './shellTheme';
  * The product's identity mark.
  *
  * `Diego Finance` is the product; the budget file's name — "My Finances" or
- * whatever the user called it — is a workspace, and is rendered separately by
- * `WorkspaceChip`. Actual's shell conflated the two by putting the budget name
- * where a logo goes, which is the single biggest reason the app read as
- * somebody else's product.
+ * whatever the user called it — is a workspace, and lives in the settings.
+ * Actual's shell conflated the two by putting the budget name where a logo
+ * goes, which is the single biggest reason the app read as somebody else's
+ * product.
  *
  * The mark is the DF monogram itself (`DiegoFinanceMonogram`), with no tile
  * behind it: the symbol carries its own two colors on any surface.

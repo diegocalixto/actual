@@ -17,9 +17,9 @@ import { currencySymbol } from '#components/v2lab/LabStyle';
 import { CardLink } from './CardLink';
 import { CardHeading, LabCard } from './LabCard';
 import { LabPill } from './LabPill';
-import type { ExpenseCategory } from './reportsFixtures';
 import { formatCompact, formatPercent, formatPlain } from './reportsMoney';
 import { CATEGORY_HUE } from './reportsTokens';
+import type { ExpenseCategory } from './reportsTypes';
 
 type ReportsCategoryDonutProps = {
   categories: (ExpenseCategory & { share: number })[];

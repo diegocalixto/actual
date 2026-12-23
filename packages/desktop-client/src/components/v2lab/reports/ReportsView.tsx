@@ -2,7 +2,7 @@ import React from 'react';
 import type { ReactNode } from 'react';
 import { Trans } from 'react-i18next';
 
-import { SvgCalendar3, SvgFilter2 } from '@actual-app/components/icons/v2';
+import { SvgFilter2 } from '@actual-app/components/icons/v2';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
@@ -13,9 +13,7 @@ import { LabPill } from './LabPill';
 import { ReportsBreakdown } from './ReportsBreakdown';
 import type { ReportsBreakdownData } from './ReportsBreakdown';
 import { ReportsCategoryDonut } from './ReportsCategoryDonut';
-import type { DayPoint, ExpenseCategory } from './reportsFixtures';
 import { ReportsHeroChart } from './ReportsHeroChart';
-import { ReportsInsights } from './ReportsInsights';
 import { ReportsKpis } from './ReportsKpis';
 import { ReportsMonthlyComparison } from './ReportsMonthlyComparison';
 import { capitaliseMonth } from './reportsPeriodControl';
@@ -23,9 +21,9 @@ import type {
   ReportsDetailLink,
   ReportsPeriodControl,
 } from './reportsPeriodControl';
-import { ReportsTopCategories } from './ReportsTopCategories';
+import type { DayPoint, ExpenseCategory } from './reportsTypes';
 
-export type { DayPoint, ExpenseCategory } from './reportsFixtures';
+export type { DayPoint, ExpenseCategory } from './reportsTypes';
 export type {
   ReportsDetailLink,
   ReportsPeriodControl,
@@ -33,15 +31,13 @@ export type {
 export type { CategoryHue } from './reportsTokens';
 
 /**
- * The approved Reports, as one composition.
+ * The approved Reports, as one composition: the period in four figures, how it
+ * unfolded, where it went and how it compares. It runs no query — everything
+ * arrives as `data`, and the tokens it paints with come from whichever class
+ * the caller has already put on an ancestor.
  *
- * This is the only place the screen's structure exists. The laboratory feeds it
- * fixtures and the real `/reports` feeds it the application's own queries, so
- * the two can differ in what they say and never in how they look.
- *
- * It runs no query and imports no fixture values — everything arrives as
- * `data`, and the tokens it paints with come from whichever class the caller
- * has already put on an ancestor.
+ * Each figure is printed once. The ranking of categories repeated the donut's
+ * own list, and the totals under the curve repeated the tiles above it.
  */
 
 type Comparison = {
@@ -52,7 +48,6 @@ type Comparison = {
 };
 
 export type ReportsViewData = {
-  greeting: ReactNode;
   periodLabel: string;
   scopeLabel: string;
   previousPeriodLabel: string;
@@ -71,40 +66,27 @@ export type ReportsViewData = {
   /**
    * What the tiles leave out — extraordinary inflows, inflows awaiting a
    * category, the uncategorized share of the spending, refunds — with the
-   * definition the page counts by. Absent ⇒ the laboratory, whose fixtures
-   * carry none of it.
+   * definition the page counts by.
    */
   breakdown?: ReportsBreakdownData;
   defaultHoverIndex: number;
-  /** How to write an x-axis tick. Absent ⇒ the laboratory's fixed month. */
-  formatXTick?: (day: number) => string;
+  /** How to write an x-axis tick. */
+  formatXTick: (day: number) => string;
   categories: (ExpenseCategory & { share: number })[];
   monthly: { income: Comparison; expenses: Comparison; net: Comparison };
   monthCount: number;
   /** The months the comparison cannot vouch for whole, in one sentence. */
   monthlyNote?: string;
-  /** Absent ⇒ the panel is omitted, which is what happens without a full history. */
-  insights?: {
-    netChange: number;
-    savingsRate: number;
-    topCategory: { name: string; vsPriorAverage: number };
-  };
   isLoading: boolean;
-  /** Bottom-right note: the laboratory's caveat, or production's byline. */
+  /** Bottom-right note: the byline. */
   footnote?: ReactNode;
-  /**
-   * The period's controls. Absent ⇒ the laboratory, which has one month of
-   * fixtures and so states its period instead of offering one.
-   */
-  period?: ReportsPeriodControl;
+  /** The period's controls. */
+  period: ReportsPeriodControl;
   /** The detailed reports the chart's "more" opens. Absent ⇒ no menu. */
   detailReports?: ReportsDetailLink[];
   /** Opens the report the monthly comparison summarises. Absent ⇒ no link. */
   onOpenFullComparison?: () => void;
-  /**
-   * Opens the transactions a category row adds up, in the period shown.
-   * Absent ⇒ the rows are plain text, which is what the laboratory wants.
-   */
+  /** Opens the transactions a category row adds up, in the period shown. */
   onOpenCategory?: (category: ExpenseCategory) => void;
   /** Opens the period's inflows still without a category. */
   onOpenPendingInflows?: () => void;
@@ -143,17 +125,6 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
           }}
         >
           <View style={{ gap: 4, paddingLeft: 2 }}>
-            <Text
-              style={{
-                fontSize: 11.5,
-                fontWeight: 600,
-                letterSpacing: 1.2,
-                textTransform: 'uppercase',
-                color: 'var(--dfl-text-3)',
-              }}
-            >
-              {data.greeting}
-            </Text>
             <h1
               style={{
                 margin: 0,
@@ -166,27 +137,18 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
               <Trans>Reports</Trans>
             </h1>
             <Text style={{ fontSize: 13.5, color: 'var(--dfl-text-2)' }}>
-              <Trans>
-                Analyze your financial performance and discover insights to make
-                better decisions.
-              </Trans>
+              <Trans>O mês em gráficos</Trans>
             </Text>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {/* With months to step through, the period is the Budget's own
-                chip; stated in a pill where there is only one. */}
-            {period ? (
-              <MonthChip
-                label={data.periodLabel}
-                onPrevious={period.onPrevious}
-                onNext={period.onNext}
-                canGoPrevious={period.canGoPrevious}
-                canGoNext={period.canGoNext}
-              />
-            ) : (
-              <LabPill Icon={SvgCalendar3}>{data.periodLabel}</LabPill>
-            )}
+            <MonthChip
+              label={data.periodLabel}
+              onPrevious={period.onPrevious}
+              onNext={period.onNext}
+              canGoPrevious={period.canGoPrevious}
+              canGoNext={period.canGoNext}
+            />
             <LabPill Icon={SvgFilter2}>{data.scopeLabel}</LabPill>
           </View>
         </View>
@@ -198,6 +160,7 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
 
         {data.breakdown && (
           <ReportsBreakdown
+            compact
             breakdown={data.breakdown}
             onOpenPendingInflows={data.onOpenPendingInflows}
           />
@@ -212,7 +175,7 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
               <ReportsHeroChart
                 // A new period is a new plot: the day last pointed at may not
                 // exist in a shorter month.
-                key={period?.month}
+                key={period.month}
                 period={period}
                 detailReports={data.detailReports}
                 series={data.series}
@@ -220,7 +183,6 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
                 axisMax={data.axisMax}
                 axisTicks={data.axisTicks}
                 xTicks={data.xTicks}
-                totals={data.totals}
                 defaultHoverIndex={data.defaultHoverIndex}
                 formatXTick={data.formatXTick}
               />
@@ -230,21 +192,6 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
                   <Trans>Loading the period…</Trans>
                 ) : (
                   <Trans>No transactions in this period.</Trans>
-                )}
-              </EmptyPanel>
-            )}
-
-            {hasCategories ? (
-              <ReportsTopCategories
-                categories={data.categories}
-                onOpenCategory={data.onOpenCategory}
-              />
-            ) : (
-              <EmptyPanel>
-                {data.isLoading ? (
-                  <Trans>Loading categories…</Trans>
-                ) : (
-                  <Trans>No spending recorded in this period.</Trans>
                 )}
               </EmptyPanel>
             )}
@@ -259,7 +206,7 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
                 total={data.totals.expenses}
                 // "This month" is true of the current month alone.
                 periodLabel={
-                  period && !period.isCurrentMonth
+                  !period.isCurrentMonth
                     ? capitaliseMonth(period.monthLabel)
                     : undefined
                 }
@@ -280,15 +227,6 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
               note={data.monthlyNote}
               onOpenFullComparison={data.onOpenFullComparison}
             />
-
-            {/* Only when every figure behind it is real. */}
-            {data.insights && (
-              <ReportsInsights
-                netChange={data.insights.netChange}
-                savingsRate={data.insights.savingsRate}
-                topCategory={data.insights.topCategory}
-              />
-            )}
           </View>
         </View>
 

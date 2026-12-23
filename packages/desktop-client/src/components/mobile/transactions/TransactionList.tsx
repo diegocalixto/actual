@@ -39,10 +39,11 @@ import type {
   TransactionEntity,
 } from '@actual-app/core/types/models';
 
+import { KIT_CLASS, KitStyle } from '#components/kit/KitStyle';
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
-import { useLocale } from '#hooks/useLocale';
+import { useLanguage } from '#hooks/useLocale';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
 import { useScrollListener } from '#hooks/useScrollListener';
@@ -55,6 +56,25 @@ import { useDispatch } from '#redux';
 import { ROW_HEIGHT, TransactionListItem } from './TransactionListItem';
 
 const NOTIFICATION_BOTTOM_INSET = 75;
+
+/**
+ * "domingo, 20 de dezembro", and the year only when it is another one: every
+ * line below is read against the calendar, and the weekday is what places it.
+ */
+function formatSectionDate(
+  date: TransactionEntity['date'],
+  language: string,
+): string {
+  const isThisYear =
+    monthUtils.getYear(date) === monthUtils.getYear(monthUtils.currentDay());
+  const text = new Intl.DateTimeFormat(language, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(isThisYear ? {} : { year: 'numeric' }),
+  }).format(monthUtils.parseDate(date));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 type LoadingProps = {
   style?: CSSProperties;
@@ -84,6 +104,9 @@ type TransactionListProps = {
   transactions: readonly TransactionEntity[];
   showRunningBalances?: boolean;
   runningBalances?: Map<TransactionEntity['id'], IntegerAmount>;
+  /** See `TransactionListItem`. */
+  showAccount?: boolean;
+  showCategory?: boolean;
   onOpenTransaction?: (transaction: TransactionEntity) => void;
   isLoadingMore: boolean;
   onLoadMore: () => void;
@@ -97,6 +120,8 @@ export function TransactionList({
   transactions,
   showRunningBalances,
   runningBalances,
+  showAccount,
+  showCategory,
   onOpenTransaction,
   isLoadingMore,
   onLoadMore,
@@ -104,7 +129,7 @@ export function TransactionList({
   isReconciling = false,
   onToggleTransactionCleared,
 }: TransactionListProps) {
-  const locale = useLocale();
+  const language = useLanguage();
   const { t } = useTranslation();
   const sections = useMemo(() => {
     // Group by date. We can assume transactions is ordered
@@ -160,7 +185,8 @@ export function TransactionList({
   );
 
   return (
-    <View style={{ flex: 1 }}>
+    <View className={KIT_CLASS} style={{ flex: 1 }}>
+      <KitStyle />
       {isLoading && (
         <Loading
           style={{ flex: 'none', paddingBottom: 8 }}
@@ -184,10 +210,12 @@ export function TransactionList({
             selectedKeys={selectedTransactions}
             dependencies={[
               selectedTransactions,
-              locale,
+              language,
               onTransactionPress,
               runningBalances,
               showRunningBalances,
+              showAccount,
+              showCategory,
               isReconciling,
               onToggleTransactionCleared,
               t,
@@ -213,24 +241,18 @@ export function TransactionList({
               <ListBoxSection>
                 <Header
                   style={{
-                    ...styles.smallText,
-                    backgroundColor: theme.pageBackground,
-                    color: theme.tableHeaderText,
-                    display: 'flex',
-                    justifyContent: 'center',
-                    paddingBottom: 4,
-                    paddingTop: 4,
+                    backgroundColor: theme.mobilePageBackground,
+                    color: theme.pageTextLight,
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    padding: '14px 16px 7px',
                     position: 'sticky',
                     top: '0',
                     width: '100%',
                     zIndex: 10,
                   }}
                 >
-                  {/* `PPP` is date-fns' localized long date. A literal
-                      pattern renders the month name in the active locale but
-                      keeps English word order, so pt-BR read
-                      "agosto 24, 2026" instead of "24 de agosto de 2026". */}
-                  {monthUtils.format(section.date, 'PPP', locale)}
+                  {formatSectionDate(section.date, language)}
                 </Header>
                 <Collection
                   items={section.transactions.filter(
@@ -244,6 +266,8 @@ export function TransactionList({
                           {...itemProps}
                           showRunningBalance={showRunningBalances}
                           runningBalance={runningBalances?.get(transaction.id)}
+                          showAccount={showAccount}
+                          showCategory={showCategory}
                           transaction={transaction}
                           isReconciling={isReconciling}
                           onPress={trans => onTransactionPress(trans)}

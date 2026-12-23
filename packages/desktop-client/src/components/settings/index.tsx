@@ -170,16 +170,49 @@ function AdvancedAbout() {
   );
 }
 
+/** The open file: its name, and the way to another one. */
+function BudgetFile() {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const [budgetName, setBudgetName] = useMetadataPref('budgetName');
+
+  return (
+    <View
+      style={{
+        gap: 10,
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        width: '100%',
+      }}
+    >
+      <FormField style={{ flex: 1 }}>
+        <FormLabel title={t('Budget name')} htmlFor="budget-name" />
+        <Input
+          id="budget-name"
+          data-testid="budget-name"
+          defaultValue={budgetName}
+          onUpdate={name => {
+            if (name.trim() !== '' && name !== budgetName) {
+              setBudgetName(name.trim());
+            }
+          }}
+        />
+      </FormField>
+      <Button
+        onPress={() => void dispatch(closeBudget())}
+        style={{ flexShrink: 0 }}
+      >
+        <Trans>Switch file</Trans>
+      </Button>
+    </View>
+  );
+}
+
 export function Settings() {
   const { t } = useTranslation();
   const [floatingSidebar] = useGlobalPref('floatingSidebar');
-  const [budgetName] = useMetadataPref('budgetName');
   const dispatch = useDispatch();
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
-
-  const onCloseBudget = () => {
-    void dispatch(closeBudget());
-  };
 
   useEffect(() => {
     const unlisten = listen('prefs-updated', () => {
@@ -216,40 +249,20 @@ export function Settings() {
           paddingBottom: MOBILE_NAV_SPACER,
         }}
       >
-        {isNarrowWidth && (
-          <View
-            style={{
-              gap: 10,
-              flexDirection: 'row',
-              alignItems: 'flex-end',
-              width: '100%',
-            }}
-          >
-            {/* The only spot to close a budget on mobile */}
-            <FormField style={{ flex: 1 }}>
-              <FormLabel title={t('Budget name')} />
-              <Input
-                value={budgetName}
-                disabled
-                style={{ color: theme.buttonNormalDisabledText }}
-              />
-            </FormField>
-            <Button onPress={onCloseBudget} style={{ flexShrink: 0 }}>
-              <Trans>Switch file</Trans>
-            </Button>
-          </View>
-        )}
-        <About />
+        {/* What a person comes back to change. Everything set once, or never,
+            is one tap further. */}
         <ThemeSettings />
         <FormatSettings />
         {isCurrencyExperimentalEnabled && <CurrencySettings />}
-        <LanguageSettings />
-        <AuthSettings />
-        <EncryptionSettings />
-        <BudgetTypeSettings />
         {isElectron() && <Backups />}
         <ExportBudget />
         <AdvancedToggle>
+          <BudgetFile />
+          <LanguageSettings />
+          <BudgetTypeSettings />
+          <AuthSettings />
+          <EncryptionSettings />
+          <About />
           <AdvancedAbout />
           <ResetCache />
           <ResetSync />

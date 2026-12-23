@@ -46,14 +46,14 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // the income the month is judged by, the spending with and without a
     // category, and what the first left after the second — a result for the
     // month, not the growth of a net worth.
-    'Classified receipts': 'Receitas classificadas',
+    'Classified receipts': 'Receitas',
     Spending: 'Gastos',
-    'Result of classified receipts': 'Resultado das receitas classificadas',
+    'Result of classified receipts': 'Resultado',
     // The tile's own title is short because the tile gives it one line; the
     // strip under the four tiles is where the figure is defined.
     Result: 'Resultado',
     'Extraordinary inflows, outside the classified receipts':
-      'Entradas extraordinárias, fora das receitas classificadas',
+      'Entradas extraordinárias, fora das receitas',
     'Result including extraordinary inflows':
       'Resultado incluindo entradas extraordinárias',
     'Inflows awaiting a category, counted nowhere':
@@ -857,14 +857,12 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // The Reports under the shared counting rules. "Taxa de poupança" keeps
     // its name; the strip under the tiles says it is taken on the regular
     // income.
-    'Classified receipts, spending and result':
-      'Receitas classificadas, gastos e resultado',
-    'Total classified receipts': 'Total das receitas classificadas',
+    'Classified receipts, spending and result': 'Receitas, gastos e resultado',
+    'Total classified receipts': 'Total das receitas',
     'Total spending': 'Total de gastos',
-    'Result of classified receipts for the period':
-      'Resultado das receitas classificadas no período',
+    'Result of classified receipts for the period': 'Resultado do período',
     'How this page counts: transfers between your own accounts and starting balances are neither income nor spending; a refund lowers the spending it undoes, and a category refunded more than it was spent lowers the total; spending without a category is counted and shown as such; an inflow without a category is listed for review and counted nowhere; income in a category or group whose note carries the #extraordinária tag stays outside the classified receipts. "Resultado" is the classified receipts less the spending: neither the extraordinary inflows nor the inflows awaiting a category are in it, and it is not the growth of your net worth.':
-      'Como esta página conta: transferências entre as suas contas e saldos iniciais não são receita nem gasto; um estorno abate o gasto que desfaz, e categoria que devolveu mais do que gastou abate o total; gasto sem categoria é contado e mostrado como tal; entrada sem categoria fica listada para revisão e não entra em nenhum total; receita em categoria ou grupo cuja nota traz a tag #extraordinária fica fora das receitas classificadas. O "Resultado" é as receitas classificadas menos os gastos: nem as entradas extraordinárias nem as entradas a revisar entram nele, e ele não é o crescimento do seu patrimônio.',
+      'Como esta página conta: transferências entre as suas contas e saldos iniciais não são receita nem gasto; um estorno abate o gasto que desfaz, e categoria que devolveu mais do que gastou abate o total; gasto sem categoria é contado e mostrado como tal; entrada sem categoria fica listada para revisão e não entra em nenhum total; receita em categoria ou grupo cuja nota traz a tag #extraordinária fica fora das receitas. O "Resultado" é as receitas menos os gastos: nem as entradas extraordinárias nem as entradas a revisar entram nele, e ele não é o crescimento do seu patrimônio.',
     '{{month}} may be incomplete': '{{month}} pode estar incompleto',
     '{{month}} may be incomplete and is still in progress':
       '{{month}} pode estar incompleto e ainda está em andamento',
@@ -882,7 +880,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Income (avg)': 'Receitas (média)',
     'Expenses (avg)': 'Despesas (média)',
     'Net Result (avg)': 'Resultado líquido (média)',
-    'Classified receipts (avg)': 'Receitas classificadas (média)',
+    'Classified receipts (avg)': 'Receitas (média)',
     'Spending (avg)': 'Gastos (média)',
     'Result (avg)': 'Resultado (média)',
     'View full comparison': 'Ver comparativo completo',
@@ -2274,6 +2272,17 @@ export const localeOverrides: Record<string, Record<string, string>> = {
 
     // Etapa 16 — the rest of Settings on the phone (encryption, budget type,
     // export), which had no Portuguese without the catalog.
+    '<0>Authentication method</0> modifies how users log in to the system.':
+      '<0>Forma de entrar</0> é como se faz login no sistema.',
+    'OpenID is': 'O OpenID está',
+    enabled: 'ativado',
+    disabled: 'desativado',
+    'OpenID is required to enable multi-user mode.':
+      'O OpenID só é necessário para mais de um usuário.',
+    "<0>End-to-end encryption</0> is not enabled. Any data on the server is still protected by the server password, but it's not end-to-end encrypted which means the server owners have the ability to read it. If you want, you can use an additional password to encrypt your data on the server.":
+      '<0>Criptografia de ponta a ponta</0> não está ativada. Os dados no servidor continuam protegidos pela senha do servidor, mas quem administra o servidor consegue lê-los. Se quiser, use uma senha adicional para criptografá-los.',
+    'End-to-end Encryption is turned on.':
+      'A criptografia de ponta a ponta está ativada.',
     '<0>End-to-end encryption</0> is not available when running without a server. Budget files are always kept unencrypted locally, and encryption is only applied when sending data to a server.':
       '<0>Criptografia de ponta a ponta</0> não está disponível sem um servidor. Os arquivos de orçamento ficam sempre sem criptografia no aparelho, e a criptografia só é aplicada ao enviar dados para um servidor.',
     "<0>Envelope budgeting</0> (recommended) digitally mimics physical envelope budgeting system by allocating funds into virtual envelopes for different expenses. It helps track spending and ensure you don't overspend in any category.":

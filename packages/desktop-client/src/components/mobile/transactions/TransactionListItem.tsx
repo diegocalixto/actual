@@ -5,7 +5,6 @@ import type { ListBoxItemRenderProps } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgSplit } from '@actual-app/components/icons/v0';
 import {
   SvgArrowsSynchronize,
   SvgCalendar3,
@@ -13,17 +12,12 @@ import {
   SvgLockClosed,
 } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
 import { TextOneLine } from '@actual-app/components/text-one-line';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
-import { integerToCurrency } from '@actual-app/core/shared/util';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
-import type {
-  AccountEntity,
-  TransactionEntity,
-} from '@actual-app/core/types/models';
+import type { TransactionEntity } from '@actual-app/core/types/models';
 import {
   PressResponder,
   useLongPress,
@@ -31,19 +25,22 @@ import {
 } from '@react-aria/interactions';
 
 import { makeAmountFullStyle } from '#components/budget/util';
-import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { FinancialText } from '#components/FinancialText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useAccount } from '#hooks/useAccount';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useCategories } from '#hooks/useCategories';
 import { useDisplayPayee } from '#hooks/useDisplayPayee';
 import { usePayee } from '#hooks/usePayee';
+import { formatMoney } from '#insights/format';
+import { readStatementNote } from '#insights/statementNote';
 import { NotesTagFormatter } from '#notes/NotesTagFormatter';
 import { useSelector } from '#redux';
 
 import { lookupName, Status } from './TransactionEdit';
+import { TransactionTile } from './TransactionTile';
 
-export const ROW_HEIGHT = 60;
+export const ROW_HEIGHT = 64;
 
 const getTextStyle = ({
   isPreview,
@@ -51,13 +48,8 @@ const getTextStyle = ({
   isPreview: boolean;
 }): CSSProperties => ({
   ...styles.text,
-  fontSize: 14,
-  ...(isPreview
-    ? {
-        fontStyle: 'italic',
-        color: theme.pageTextLight,
-      }
-    : {}),
+  fontSize: 15,
+  ...(isPreview ? { color: theme.pageTextLight } : {}),
 });
 
 const getScheduleIconStyle = ({ isPreview }: { isPreview: boolean }) => ({
@@ -71,6 +63,10 @@ type TransactionListItemProps = ListBoxItemRenderProps & {
   transaction?: TransactionEntity;
   showRunningBalance?: boolean;
   runningBalance?: IntegerAmount;
+  /** In a list of several accounts: whose line this is. */
+  showAccount?: boolean;
+  /** Off in a list of one category, where every line would say the same. */
+  showCategory?: boolean;
   isReconciling?: boolean;
   onPress: (transaction: TransactionEntity) => void;
   onLongPress: (transaction: TransactionEntity) => void;
@@ -80,6 +76,8 @@ type TransactionListItemProps = ListBoxItemRenderProps & {
 export function TransactionListItem({
   showRunningBalance,
   runningBalance,
+  showAccount = false,
+  showCategory = true,
   isReconciling = false,
   onPress,
   onLongPress,
@@ -139,7 +137,12 @@ export function TransactionListItem({
   const schedule = scheduleId
     ? schedules.find(s => s.id === scheduleId)
     : undefined;
-  const displayedNotes = notes || (isPreview ? schedule?.name : undefined);
+  const { text: ownNote, installment } = readStatementNote({
+    notes,
+    names: [displayPayee, transaction.imported_payee],
+    isImported: Boolean(transaction.imported_id),
+  });
+  const displayedNotes = isPreview ? notes || schedule?.name : ownNote;
 
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 
@@ -155,6 +158,27 @@ export function TransactionListItem({
 
   const prettyCategory = specialCategory || categoryName;
   const textStyle = getTextStyle({ isPreview });
+  const isOwnTransfer = Boolean(transferAccount && !transferAccount.offbudget);
+  const kind = isPreview
+    ? 'upcoming'
+    : isParent
+      ? 'split'
+      : isOwnTransfer
+        ? amount > 0
+          ? 'received'
+          : 'sent'
+        : 'entry';
+  // The tick is the reader's own: in an account the bank feeds, the bank says
+  // what is settled. There, only what the bank has yet to show is worth a word.
+  const isBankFed = Boolean(account?.account_sync_source);
+  const isAwaitingBank =
+    isBankFed && !isCleared && !isReconciled && !transaction.imported_id;
+  const details = [
+    showCategory && (prettyCategory || t('Uncategorized')),
+    installment && t('parcela {{number}} de {{total}}', installment),
+    isAwaitingBank && t('aguardando o banco'),
+    showAccount && account?.name,
+  ].filter(Boolean);
 
   return (
     <View
@@ -207,26 +231,29 @@ export function TransactionListItem({
             style={{
               flexDirection: 'row',
               flex: 1,
+              minWidth: 0,
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: isReconciling ? '0 0 0 4px' : '0 4px',
+              gap: 12,
+              padding: isReconciling ? '0 0 0 6px' : '0 6px',
             }}
           >
-            <View style={{ flex: 1 }}>
+            <TransactionTile
+              kind={kind}
+              category={
+                categoryId && categoryName
+                  ? { id: categoryId, name: categoryName }
+                  : null
+              }
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <PayeeIcons
-                  transaction={transaction}
-                  transferAccount={transferAccount}
-                />
+                <ScheduleIcon transaction={transaction} />
                 <TextOneLine
                   style={{
                     ...textStyle,
-                    fontWeight: isAdded ? '600' : '400',
+                    fontWeight: isAdded ? '700' : '500',
                     ...(!displayPayee && !isPreview
-                      ? {
-                          color: theme.pageTextLight,
-                          fontStyle: 'italic',
-                        }
+                      ? { color: theme.pageTextLight }
                       : {}),
                   }}
                 >
@@ -244,6 +271,7 @@ export function TransactionListItem({
                   }}
                 >
                   {!isReconciling &&
+                    (isReconciled || !isBankFed) &&
                     (isReconciled ? (
                       <SvgLockClosed
                         style={{
@@ -265,80 +293,76 @@ export function TransactionListItem({
                         }}
                       />
                     ))}
-                  {(isParent || isChild) && (
-                    <SvgSplit
-                      style={{
-                        width: 12,
-                        height: 12,
-                        marginRight: 5,
-                      }}
-                    />
-                  )}
                   <TextOneLine
                     style={{
-                      fontSize: 11,
-                      marginTop: 1,
+                      fontSize: 12.5,
                       fontWeight: '400',
-                      color: prettyCategory
-                        ? theme.tableText
-                        : theme.menuItemTextSelected,
-                      fontStyle:
-                        specialCategory || !prettyCategory
-                          ? 'italic'
-                          : undefined,
+                      color:
+                        showCategory && !prettyCategory
+                          ? theme.menuItemTextSelected
+                          : theme.pageTextLight,
                       textAlign: 'left',
                     }}
                   >
-                    {prettyCategory || t('Uncategorized')}
+                    {details.join(' · ')}
                   </TextOneLine>
                 </View>
               )}
               {displayedNotes && (
                 <TextOneLine
                   style={{
-                    fontSize: 11,
-                    marginTop: 4,
+                    fontSize: 12,
+                    marginTop: 2,
                     fontWeight: '400',
-                    color: theme.tableText,
+                    color: theme.pageTextSubdued,
                     textAlign: 'left',
-                    opacity: 0.85,
                   }}
                 >
                   <NotesTagFormatter notes={displayedNotes} />
                 </TextOneLine>
               )}
             </View>
-            <View style={{ justifyContent: 'center', alignItems: 'flex-end' }}>
-              <Text
+            <View
+              style={{
+                flexShrink: 0,
+                justifyContent: 'center',
+                alignItems: 'flex-end',
+              }}
+            >
+              <FinancialText
                 style={{
-                  ...styles.tnum,
-                  ...makeAmountFullStyle(amount, {
-                    positiveColor: theme.tableText,
-                    negativeColor: theme.tableText,
-                    zeroColor: theme.numberNeutral,
-                  }),
                   ...textStyle,
+                  fontWeight: '600',
+                  whiteSpace: 'nowrap',
+                  // Green is money that came in, which one's own money moving
+                  // from one account to another is not.
+                  color:
+                    isPreview || isOwnTransfer
+                      ? theme.pageTextLight
+                      : amount > 0
+                        ? theme.numberPositive
+                        : theme.tableText,
                 }}
               >
-                <PrivacyFilter>{integerToCurrency(amount)}</PrivacyFilter>
-              </Text>
+                <PrivacyFilter>
+                  {`${amount > 0 ? '+' : ''}${formatMoney(amount)}`}
+                </PrivacyFilter>
+              </FinancialText>
               {showRunningBalance && runningBalance !== undefined && (
-                <Text
+                <FinancialText
                   style={{
-                    fontSize: 11,
+                    marginTop: 3,
+                    fontSize: 12,
                     fontWeight: '400',
-                    ...styles.tnum,
                     ...makeAmountFullStyle(runningBalance, {
-                      positiveColor: theme.numberPositive,
+                      positiveColor: theme.pageTextSubdued,
                       negativeColor: theme.numberNegative,
-                      zeroColor: theme.numberNeutral,
+                      zeroColor: theme.pageTextSubdued,
                     }),
                   }}
                 >
-                  <PrivacyFilter>
-                    {integerToCurrency(runningBalance)}
-                  </PrivacyFilter>
-                </Text>
+                  <PrivacyFilter>{formatMoney(runningBalance)}</PrivacyFilter>
+                </FinancialText>
               )}
             </View>
           </View>
@@ -416,41 +440,26 @@ function ClearedStatusIcon({
   );
 }
 
-type PayeeIconsProps = {
-  transaction: TransactionEntity;
-  transferAccount?: AccountEntity;
-};
-
-function PayeeIcons({ transaction, transferAccount }: PayeeIconsProps) {
+/** Marks a line that answers a schedule, or is one still to come. */
+function ScheduleIcon({ transaction }: { transaction: TransactionEntity }) {
   const { id, schedule: scheduleId } = transaction;
   const { isLoading: isSchedulesLoading, schedules = [] } =
     useCachedSchedules();
   const isPreview = isPreviewId(id);
   const schedule = schedules.find(s => s.id === scheduleId);
-  const isScheduleRecurring =
-    schedule &&
-    schedule._date &&
-    typeof schedule._date === 'object' &&
-    !!schedule._date.frequency;
 
-  if (isSchedulesLoading) {
+  if (isSchedulesLoading || !schedule) {
     return null;
   }
 
-  return (
-    <>
-      {schedule &&
-        (isScheduleRecurring ? (
-          <SvgArrowsSynchronize style={getScheduleIconStyle({ isPreview })} />
-        ) : (
-          <SvgCalendar3 style={getScheduleIconStyle({ isPreview })} />
-        ))}
-      {transferAccount && (
-        <TransferDirectionIcon
-          isDeposit={transaction.amount > 0}
-          style={{ width: 12, height: 12, marginRight: 5 }}
-        />
-      )}
-    </>
+  const isRecurring =
+    schedule._date &&
+    typeof schedule._date === 'object' &&
+    !!schedule._date.frequency;
+  const style = getScheduleIconStyle({ isPreview });
+  return isRecurring ? (
+    <SvgArrowsSynchronize style={style} />
+  ) : (
+    <SvgCalendar3 style={style} />
   );
 }

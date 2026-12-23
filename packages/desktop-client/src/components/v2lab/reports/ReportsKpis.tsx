@@ -269,18 +269,22 @@ function Kpi({
               minWidth: 0,
             }}
           >
+            {/* With nothing to compare, naming what it is compared with is
+                half a sentence. */}
             {change !== null && (
-              <ChangeChip label={change} isUp={isUp} isGood={isGood} />
+              <>
+                <ChangeChip label={change} isUp={isUp} isGood={isGood} />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    whiteSpace: 'nowrap',
+                    color: 'var(--dfl-text-3)',
+                  }}
+                >
+                  <Trans>vs {{ previousPeriodLabel }}</Trans>
+                </Text>
+              </>
             )}
-            <Text
-              style={{
-                fontSize: 11.5,
-                whiteSpace: 'nowrap',
-                color: 'var(--dfl-text-3)',
-              }}
-            >
-              <Trans>vs {{ previousPeriodLabel }}</Trans>
-            </Text>
           </View>
         </View>
       </LabCard>
@@ -359,17 +363,19 @@ function Kpi({
             }}
           >
             {change !== null && (
-              <ChangeChip label={change} isUp={isUp} isGood={isGood} />
+              <>
+                <ChangeChip label={change} isUp={isUp} isGood={isGood} />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    whiteSpace: 'nowrap',
+                    color: 'var(--dfl-text-3)',
+                  }}
+                >
+                  <Trans>vs {{ previousPeriodLabel }}</Trans>
+                </Text>
+              </>
             )}
-            <Text
-              style={{
-                fontSize: 12,
-                whiteSpace: 'nowrap',
-                color: 'var(--dfl-text-3)',
-              }}
-            >
-              <Trans>vs {{ previousPeriodLabel }}</Trans>
-            </Text>
           </View>
         </View>
       </View>

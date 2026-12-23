@@ -83,11 +83,11 @@ export function BankSyncAccountsListItem({
 
         <span
           style={{
-            borderRadius: 4,
-            padding: '5px 10px',
-            backgroundColor: theme.noticeBackground,
-            border: '1px solid ' + theme.noticeBackground,
-            color: theme.noticeTextDark,
+            borderRadius: 999,
+            padding: '5px 12px',
+            backgroundColor: theme.pillBackground,
+            border: '1px solid ' + theme.pillBorder,
+            color: theme.pillText,
             fontSize: 13,
             fontWeight: 500,
             flexShrink: 0,

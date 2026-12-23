@@ -154,7 +154,10 @@ export function BudgetMobileCategoryRow({
 
   const spentMagnitude = spent === null ? null : asMagnitude(spent);
   const percent = usedPercent(spentMagnitude, budgeted);
-  const tone = toneFor(balance, percent);
+  // In a tracking budget a zero is no limit set, not a limit of nothing: such
+  // a category is never over, it only spent.
+  const hasNoLimit = isTracking && budgeted === 0;
+  const tone = hasNoLimit ? 'var(--dfl-text-2)' : toneFor(balance, percent);
   const Icon = iconForCategory(category.name);
 
   // The upstream row could show the spent amount in a column of its own, behind
@@ -167,28 +170,29 @@ export function BudgetMobileCategoryRow({
   // the tone are the same facts either way. The amount is a figure of its own
   // inside the phrase, so privacy mode can hide it and leave the share readable.
   const detailValue = showSpentColumn ? spentMagnitude : budgeted;
-  const detail =
-    percent === null ? (
-      showSpentColumn ? (
-        <Trans>
-          Gasto <BudgetMobileAmount value={detailValue} ownsControl />
-        </Trans>
-      ) : (
-        <Trans>
-          Orçado <BudgetMobileAmount value={detailValue} ownsControl />
-        </Trans>
-      )
-    ) : showSpentColumn ? (
+  const detail = hasNoLimit ? (
+    <Trans>Sem limite</Trans>
+  ) : percent === null ? (
+    showSpentColumn ? (
       <Trans>
-        {{ percent }}% usado · Gasto{' '}
-        <BudgetMobileAmount value={detailValue} ownsControl />
+        Gasto <BudgetMobileAmount value={detailValue} ownsControl />
       </Trans>
     ) : (
       <Trans>
-        {{ percent }}% usado · Orçado{' '}
-        <BudgetMobileAmount value={detailValue} ownsControl />
+        Orçado <BudgetMobileAmount value={detailValue} ownsControl />
       </Trans>
-    );
+    )
+  ) : showSpentColumn ? (
+    <Trans>
+      {{ percent }}% usado · Gasto{' '}
+      <BudgetMobileAmount value={detailValue} ownsControl />
+    </Trans>
+  ) : (
+    <Trans>
+      {{ percent }}% usado · Orçado{' '}
+      <BudgetMobileAmount value={detailValue} ownsControl />
+    </Trans>
+  );
 
   // With privacy mode on the name stops short of the amounts: a label is read
   // aloud, and it is the one place a hidden figure would still be spelled out.
@@ -373,7 +377,10 @@ export function BudgetMobileCategoryRow({
               color: tone,
             }}
           >
-            <BudgetMobileAmount value={balance} ownsControl />
+            <BudgetMobileAmount
+              value={hasNoLimit ? spentMagnitude : balance}
+              ownsControl
+            />
           </FinancialText>
           <Text
             style={{
@@ -381,7 +388,7 @@ export function BudgetMobileCategoryRow({
               color: 'var(--dfmb-label)',
             }}
           >
-            <Trans>Saldo</Trans>
+            {hasNoLimit ? <Trans>Gasto</Trans> : <Trans>Saldo</Trans>}
           </Text>
         </View>
         {/* The balance rolls over into next month. The upstream row drew this

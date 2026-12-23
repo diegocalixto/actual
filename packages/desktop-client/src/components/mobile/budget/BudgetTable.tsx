@@ -8,6 +8,7 @@ import type {
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
 
+import { PlanNudge } from '#components/budget/PlanNudge';
 import { MOBILE_NAV_SPACER } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { SchedulesProvider } from '#hooks/useCachedSchedules';
@@ -18,6 +19,7 @@ import { ExpenseGroupList } from './ExpenseGroupList';
 import { IncomeGroup } from './IncomeGroup';
 import { budgetLayout } from './v2/BudgetMobileStyle';
 import { BudgetMobileSummary } from './v2/BudgetMobileSummary';
+import { useBudgetMobileTotals } from './v2/useBudgetMobileTotals';
 
 type BudgetGroupsProps = {
   categoryGroups: CategoryGroupEntity[];
@@ -143,6 +145,8 @@ export function BudgetTable({
   const [budgetTypePref = 'envelope'] = useSyncedPref('budgetType');
   const budgetType = budgetTypePref === 'tracking' ? 'tracking' : 'envelope';
 
+  const { planned } = useBudgetMobileTotals(month, budgetType);
+
   const schedulesQuery = useMemo(() => q('schedules').select('*'), []);
 
   return (
@@ -158,13 +162,26 @@ export function BudgetTable({
           paddingBottom: `calc(${MOBILE_NAV_SPACER} + 14px)`,
         }}
       >
-        {banners}
+        {/* Without a plan there is nothing to be over, nor a summary to
+            read: one card says so instead of three alarms. */}
+        {planned === 0 ? (
+          <View style={{ marginBottom: budgetLayout.stackGap }}>
+            <PlanNudge
+              month={month}
+              onUseAverage={() => onBudgetAction(month, 'set-3-avg', undefined)}
+            />
+          </View>
+        ) : (
+          <>
+            {banners}
 
-        <BudgetMobileSummary
-          month={month}
-          budgetType={budgetType}
-          onShowBudgetSummary={onShowBudgetSummary}
-        />
+            <BudgetMobileSummary
+              month={month}
+              budgetType={budgetType}
+              onShowBudgetSummary={onShowBudgetSummary}
+            />
+          </>
+        )}
 
         <SchedulesProvider query={schedulesQuery}>
           <BudgetGroups

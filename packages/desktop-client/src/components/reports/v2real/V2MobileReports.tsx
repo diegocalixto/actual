@@ -148,7 +148,6 @@ export function V2MobileReports() {
             axisMax={data.axisMax}
             axisTicks={data.axisTicks}
             xTicks={data.xTicks}
-            totals={data.totals}
             defaultHoverIndex={data.defaultHoverIndex}
             formatXTick={data.formatXTick}
           />

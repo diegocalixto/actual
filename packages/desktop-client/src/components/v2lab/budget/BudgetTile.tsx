@@ -2,9 +2,9 @@ import React from 'react';
 
 import { View } from '@actual-app/components/view';
 
-import type { BudgetIcon } from './budgetFixtures';
 import { BUDGET_HUE } from './budgetTokens';
 import type { BudgetHue } from './budgetTokens';
+import type { BudgetIcon } from './budgetTypes';
 
 type BudgetTileProps = {
   Icon: BudgetIcon;

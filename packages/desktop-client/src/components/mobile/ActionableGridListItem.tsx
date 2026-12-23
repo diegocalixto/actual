@@ -94,9 +94,9 @@ export function ActionableGridListItem<T extends object>({
       style={{
         ...styles.mobileListItem,
         padding: 0,
-        backgroundColor: hasActions
-          ? actionsBackgroundColor
-          : (styles.mobileListItem.backgroundColor ?? 'transparent'),
+        // The colour of what a swipe reveals stays with what it reveals: on
+        // the row itself it showed under every one as a red line.
+        backgroundColor: theme.tableBackground,
         overflow: 'hidden',
       }}
     >

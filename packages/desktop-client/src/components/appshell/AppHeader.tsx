@@ -6,17 +6,16 @@ import { ShellHeaderActions, ShellRouteControls } from '#components/Titlebar';
 
 import { BrandWordmark } from './BrandMark';
 import { shellColors, shellLayout } from './shellTheme';
-import { WorkspaceChip } from './WorkspaceChip';
 
 /**
  * The desktop header.
  *
  * Actual had no header — it had a 36px transparent strip floated over the top
- * of the scrolling content, holding only utility icons, while the product's
- * name was whatever the sidebar said the budget file was called. This is a real
- * header that sits outside the scroll container: it names the product, states
- * which budget file is open as secondary context, and carries the same
- * route-specific controls and utilities the old strip did.
+ * of the scrolling content, holding only utility icons. This is a real header
+ * that sits outside the scroll container: it names the product and carries the
+ * same route-specific controls and utilities the old strip did. Which file is
+ * open, its name and the way to another are in the settings: there is one file
+ * in daily use, and its name beside the product's said the same thing twice.
  */
 export function AppHeader() {
   return (
@@ -37,18 +36,6 @@ export function AppHeader() {
       }}
     >
       <BrandWordmark />
-
-      <View
-        aria-hidden="true"
-        style={{
-          width: 1,
-          height: 20,
-          flexShrink: 0,
-          backgroundColor: shellColors.border,
-        }}
-      />
-
-      <WorkspaceChip />
 
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <ShellRouteControls />

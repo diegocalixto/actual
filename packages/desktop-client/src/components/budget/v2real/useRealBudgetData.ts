@@ -1,54 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import {
-  SvgRefresh,
-  SvgSearch,
-  SvgShield,
-} from '@actual-app/components/icons/v1';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { groupById } from '@actual-app/core/shared/util';
 import type { CategoryEntity } from '@actual-app/core/types/models';
 import { ptBR } from 'date-fns/locale';
 
 import { useBudgetActions } from '#budget/mutations';
-import { getPrettyPayee } from '#components/mobile/utils';
-import type {
-  LabEnvelope,
-  LabMovement,
-  LabTip,
-} from '#components/v2lab/budget/BudgetView';
+import type { LabEnvelope } from '#components/v2lab/budget/BudgetView';
 import { iconForCategory } from '#components/v2lab/LabStyle';
-import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useLocalPref } from '#hooks/useLocalPref';
-import { usePayeesById } from '#hooks/usePayees';
 import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useTransactions } from '#hooks/useTransactions';
-import * as queries from '#queries';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 import { hueForId } from './budgetPresentation';
-
-const RECENT_COUNT = 5;
 
 /**
  * Everything the real Budget shows, read from the application's own sources.
  *
  * Dates are formatted in pt-BR rather than through `useLocale()`: this screen's
- * own copy — "Orçamento", "Seus envelopes", "Dicas rápidas" — is Portuguese, so
- * a month rendered as "August" would be the page disagreeing with itself.
+ * own copy is Portuguese, so a month rendered as "August" would be the page
+ * disagreeing with itself.
  *
  * No figure is recomputed here: each one is a spreadsheet cell the Budget
  * engine already maintains — `catBudgeted`, `catSumAmount`, `totalIncome` — so
  * this page and the classic table can never disagree. The adapter's job is
  * shape, turning categories and cells into the props the approved components
- * take, plus the two writes the screen is allowed to make: moving month and
- * editing a budgeted amount, both through the app's own mutation.
+ * take, plus the writes the screen is allowed to make: moving month, filling a
+ * month from the average and editing a budgeted amount, all through the app's
+ * own mutation.
  */
 export function useRealBudgetData() {
-  const { t } = useTranslation();
   const applyBudgetAction = useBudgetActions();
 
   // The same preference the classic Budget page uses, so moving month here
@@ -156,76 +139,24 @@ export function useRealBudgetData() {
         // amount consumed, so the sign is flipped once, here.
         spent: -(spentByCategory[category.id] ?? 0),
         available: balanceByCategory[category.id] ?? 0,
+        // In a tracking budget a zero is no limit set. An envelope with zero
+        // in it is an empty envelope, and spending from it is overspending.
+        hasNoLimit: isTracking && !budgetedByCategory[category.id],
       })),
-    [expenseCategories, budgetedByCategory, spentByCategory, balanceByCategory],
+    [
+      expenseCategories,
+      budgetedByCategory,
+      spentByCategory,
+      balanceByCategory,
+      isTracking,
+    ],
   );
 
   const isEnvelopesLoading =
     areCategoriesPending ||
     expenseCategories.some(category => !(category.id in budgetedByCategory));
 
-  // --- recent activity within the month ------------------------------------
-  const [monthStart, monthEnd] = useMemo(
-    () => [monthUtils.firstDayOfMonth(month), monthUtils.lastDayOfMonth(month)],
-    [month],
-  );
-
-  const transactionQuery = useMemo(
-    () =>
-      queries
-        .transactions()
-        .filter({ date: { $gte: monthStart, $lte: monthEnd } })
-        .options({ splits: 'none' })
-        .select('*'),
-    [monthStart, monthEnd],
-  );
-  const { transactions, isLoading: isActivityLoading } = useTransactions({
-    query: transactionQuery,
-    options: { pageSize: RECENT_COUNT * 4 },
-  });
-
-  const { data: payeesById } = usePayeesById();
-  const { data: accounts = [] } = useAccounts();
-  const categoriesById = useMemo(() => groupById(categories), [categories]);
-
-  const movements: LabMovement[] = useMemo(
-    () =>
-      transactions
-        .filter(transaction => !transaction.is_child)
-        .slice(0, RECENT_COUNT)
-        .map(transaction => {
-          const payee = transaction.payee
-            ? payeesById?.[transaction.payee]
-            : undefined;
-          const transferAccount = accounts.find(
-            account => account.id === payee?.transfer_acct,
-          );
-          const category = transaction.category
-            ? categoriesById[transaction.category]
-            : undefined;
-
-          return {
-            id: transaction.id,
-            name:
-              getPrettyPayee({ t, transaction, payee, transferAccount }) ||
-              t('(No payee)'),
-            // A transfer has no category because it needs none; only the rest
-            // is "Sem categoria", the count the header's reminder gives.
-            envelope:
-              category?.name ??
-              (transferAccount ? t('Transfer') : t('Sem categoria')),
-            date: monthUtils.format(transaction.date, 'd MMM', ptBR),
-            amount: transaction.amount ?? 0,
-            Icon: iconForCategory(category?.name ?? ''),
-            // The same hue the envelope above carries, so a row and a bar for
-            // one category are visibly the same thing; grey without one.
-            hue: hueForId(category?.id),
-          };
-        }),
-    [transactions, payeesById, accounts, categoriesById, t],
-  );
-
-  // --- the two writes this screen may make ---------------------------------
+  // --- the writes this screen may make ---------------------------------
   const onPreviousMonth = useCallback(
     () => setStartMonthPref(monthUtils.subMonths(month, 1)),
     [month, setStartMonthPref],
@@ -261,6 +192,11 @@ export function useRealBudgetData() {
     [applyBudgetAction],
   );
 
+  const onUseAverage = useCallback(
+    () => applyBudgetAction.mutate({ month, type: 'set-3-avg' }),
+    [applyBudgetAction, month],
+  );
+
   const onBudgetedChange = useCallback(
     (categoryId: string, amount: number) => {
       applyBudgetAction.mutate({
@@ -285,13 +221,11 @@ export function useRealBudgetData() {
     budgetType: isTracking ? ('tracking' as const) : ('envelope' as const),
     onBudgetAction,
     envelopes,
-    movements,
     monthLabel: capitalise(monthUtils.format(month, "MMMM 'de' yyyy", ptBR)),
-    tips: TIPS,
     isEnvelopesLoading,
-    isActivityLoading,
     onPreviousMonth,
     onNextMonth,
+    onUseAverage,
     onBudgetedChange,
   };
 }
@@ -357,34 +291,3 @@ function useCategoryCells(
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
-
-/**
- * Standing advice, deliberately not analysis.
- *
- * These say nothing about this month's numbers — no score, no recommendation.
- * They are habits, and keeping them static is what stops them being read as a
- * verdict the product cannot actually give.
- */
-const TIPS: LabTip[] = [
-  {
-    id: 'variaveis',
-    title: 'Revise os gastos variáveis',
-    body: 'Gastos como delivery e transporte mudam rápido ao longo do mês.',
-    Icon: SvgSearch,
-    hue: 'blue',
-  },
-  {
-    id: 'sobras',
-    title: 'Proteja o que sobrar',
-    body: 'Sobras de envelopes podem reforçar sua reserva em vez de sumirem.',
-    Icon: SvgShield,
-    hue: 'green',
-  },
-  {
-    id: 'recorrencias',
-    title: 'Confira as recorrências',
-    body: 'Assinaturas e pequenos débitos merecem revisão frequente.',
-    Icon: SvgRefresh,
-    hue: 'amber',
-  },
-];

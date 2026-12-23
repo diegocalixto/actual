@@ -8,8 +8,12 @@ import { useTheme } from '#style/theme';
 /** The pages that are dark whatever the theme: the V2 screens. */
 const ALWAYS_DARK_PAGES = new Set([
   '/home',
-  '/budget',
+  '/spending',
   '/accounts',
+  '/subscriptions',
+  '/more',
+  '/review',
+  '/budget',
   '/reports',
 ]);
 
@@ -42,7 +46,7 @@ function usePrefersDark() {
 /**
  * The frame around a V2 page takes the page's own appearance.
  *
- * Início, Orçamento, Contas and Relatórios are drawn dark in every theme. Under
+ * Início, Gastos, Contas and the others above are drawn dark in every theme. Under
  * a light theme — chosen, or "Automático" on a device set to light — the frame
  * around them stayed light: a white bar under a dark page on the phone, a white
  * menu over it, a white rail and header around it on the desktop. While one of

@@ -146,6 +146,8 @@ function TransactionListWithPreviews({
       isLoadingMore={isLoadingMoreTransactions}
       onLoadMore={fetchMoreTransactions}
       onOpenTransaction={onOpenTransaction}
+      showAccount
+      showCategory={false}
     />
   );
 }

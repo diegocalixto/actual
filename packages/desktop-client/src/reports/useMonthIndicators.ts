@@ -34,7 +34,7 @@ import { useQuery } from '#hooks/useQuery';
 
 type NoteRow = { id: string; note: string | null };
 
-function useIndicatorCategories(): {
+export function useIndicatorCategories(): {
   categories: IndicatorCategories;
   isLoading: boolean;
 } {
@@ -76,8 +76,14 @@ export type MonthIndicators = {
  * Nothing is derived until every query has answered. Outflows and inflows
  * arrive separately, and a composition built on half of them would show gross
  * spending with none of its refunds netted — a wrong figure, not a partial one.
+ *
+ * `lastDay` reads the month only that far: a month under way can only be set
+ * against the same stretch of another.
  */
-export function useMonthIndicators(month: string): MonthIndicators {
+export function useMonthIndicators(
+  month: string,
+  lastDay?: string,
+): MonthIndicators {
   const { data: outflows, isLoading: loadingOutflows } =
     useQuery<IndicatorQueryRow>(
       () => monthIndicatorRowsQuery(month, 'outflow'),
@@ -93,7 +99,8 @@ export function useMonthIndicators(month: string): MonthIndicators {
   const isLoading = loadingOutflows || loadingInflows || loadingCategories;
 
   return useMemo(() => {
-    const rows = isLoading ? [] : toIndicatorRows(outflows, inflows);
+    const all = isLoading ? [] : toIndicatorRows(outflows, inflows);
+    const rows = lastDay ? all.filter(row => row.key <= lastDay) : all;
 
     return {
       totals: isLoading ? null : computeTotals(rows, categories),
@@ -102,7 +109,7 @@ export function useMonthIndicators(month: string): MonthIndicators {
       categories,
       isLoading,
     };
-  }, [outflows, inflows, categories, isLoading]);
+  }, [outflows, inflows, categories, isLoading, lastDay]);
 }
 
 export type MonthlyIndicatorWindow = {

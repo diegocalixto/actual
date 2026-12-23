@@ -95,6 +95,8 @@ export function UncategorizedTransactions({
         isLoadingMore={isLoadingMoreTransactions}
         onLoadMore={fetchMoreTransactions}
         onOpenTransaction={onOpenTransaction}
+        showAccount
+        showCategory={false}
         showMakeTransfer
       />
     </SchedulesProvider>

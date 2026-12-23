@@ -21,12 +21,17 @@ import type {
   ExpenseCategory,
   ReportsViewData,
 } from '#components/v2lab/reports/ReportsView';
+import { firstWholeMonth } from '#insights/spending';
+import { useLedger } from '#insights/useInsights';
 import {
   useMonthIndicators,
   useMonthlyIndicatorWindow,
 } from '#reports/useMonthIndicators';
 
 import { hueForId } from './reportsPresentation';
+
+/** Everything the view takes but the controls, which each layout brings. */
+type RealReportsData = Omit<ReportsViewData, 'period'>;
 
 /** How many months the comparison panel looks back over at most, this one included. */
 const MONTH_WINDOW = 6;
@@ -47,7 +52,13 @@ const MONTH_WINDOW = 6;
  *
  * The comparison looks back at most six months and never past the file's
  * oldest transaction: a month before the history is not a month with no
- * movement. The months it cannot vouch for whole are named as partial.
+ * movement. Averages and trends take whole months only — the one the records
+ * begin in and the one still running would drag both — and fall back to all of
+ * them, naming the partial ones, while there are not two whole months yet.
+ *
+ * The month under way ends today: the curve is not drawn over days that have
+ * not come, and the tiles are set against the previous month up to the same
+ * day.
  *
  * Dates are formatted in pt-BR because this screen's own copy is Portuguese.
  *
@@ -57,16 +68,32 @@ const MONTH_WINDOW = 6;
  */
 export function useRealReportsData(
   month: string = monthUtils.currentMonth(),
-): ReportsViewData {
+): RealReportsData {
   const { t } = useTranslation();
 
+  const today = monthUtils.currentDay();
+  const isUnderWay = month === today.slice(0, 7);
   const monthStart = monthUtils.firstDayOfMonth(month);
-  const monthEnd = monthUtils.lastDayOfMonth(month);
+  const monthEnd = isUnderWay ? today : monthUtils.lastDayOfMonth(month);
+  const previousMonth = monthUtils.subMonths(month, 1);
 
   const period = useMonthIndicators(month);
+  const previous = useMonthIndicators(
+    previousMonth,
+    isUnderWay ? `${previousMonth}-${today.slice(8)}` : undefined,
+  );
   const history = useMonthlyIndicatorWindow(month, MONTH_WINDOW);
+  const ledger = useLedger();
+  const firstWhole = useMemo(
+    () => firstWholeMonth(ledger.entries),
+    [ledger.entries],
+  );
 
-  const isLoading = period.isLoading || history.isLoading;
+  const isLoading =
+    period.isLoading ||
+    previous.isLoading ||
+    history.isLoading ||
+    ledger.isLoading;
 
   const view = useMemo(() => {
     const totals = period.totals ?? emptyTotals();
@@ -97,15 +124,22 @@ export function useRealReportsData(
     );
 
     // ---- monthly window --------------------------------------------------------
-    const monthKeys = history.window.months;
+    const whole = history.window.months.filter(
+      key =>
+        !history.window.partial[key]?.length &&
+        (firstWhole === null || key >= firstWhole),
+    );
+    const hasWholeMonths = whole.length >= 2;
+    const monthKeys = hasWholeMonths ? whole : history.window.months;
     const totalsFor = (key: string): IndicatorTotals =>
       history.byMonth.get(key) ?? emptyTotals();
     const monthlyIncome = monthKeys.map(key => totalsFor(key).classifiedIncome);
     const monthlyExpenses = monthKeys.map(key => totalsFor(key).spending);
     const monthlyNet = monthKeys.map(key => totalsFor(key).classifiedResult);
 
-    const previousMonth = monthUtils.subMonths(month, 1);
-    const previousTotals = history.byMonth.get(previousMonth) ?? null;
+    const previousTotals = history.byMonth.has(previousMonth)
+      ? previous.totals
+      : null;
 
     const kpis = reportsKpis(totals, previousTotals);
 
@@ -126,7 +160,6 @@ export function useRealReportsData(
           amount: entry.amount,
           hue: hueForId(entry.id),
           Icon: iconForCategory(name),
-          priorMonths: [],
         } satisfies ExpenseCategory;
       })
       .map(category => ({
@@ -137,11 +170,15 @@ export function useRealReportsData(
     const periodLabel = `${monthUtils.format(monthStart, 'd MMM', ptBR)} – ${monthUtils.format(monthEnd, "d MMM 'de' yyyy", ptBR)}`;
 
     return {
-      greeting: greeting(t),
       periodLabel,
       scopeLabel: t('Contas no orçamento'),
       // After "vs.", so in the lower case Portuguese gives a month's name.
-      previousPeriodLabel: monthUtils.format(previousMonth, 'MMMM', ptBR),
+      previousPeriodLabel: isUnderWay
+        ? t('{{month}} até dia {{day}}', {
+            month: monthUtils.format(previousMonth, 'MMMM', ptBR),
+            day: Number(today.slice(8)),
+          })
+        : monthUtils.format(previousMonth, 'MMMM', ptBR),
       kpis,
       series,
       axisMin: axis.min,
@@ -173,14 +210,22 @@ export function useRealReportsData(
         net: comparison(monthlyNet),
       },
       monthCount: monthKeys.length,
-      monthlyNote: partialNote(history.window, t),
-      // Deliberately absent: the panel's three statements need a per-category
-      // history this page does not query, and writing them without it would be
-      // claiming an analysis the product has not done.
-      insights: undefined,
+      monthlyNote: hasWholeMonths ? undefined : partialNote(history.window, t),
       isLoading,
     };
-  }, [period, history, monthStart, monthEnd, month, isLoading, t]);
+  }, [
+    period,
+    previous,
+    history,
+    firstWhole,
+    monthStart,
+    monthEnd,
+    previousMonth,
+    isUnderWay,
+    today,
+    isLoading,
+    t,
+  ]);
 
   // While another period's queries are out, the rows in hand are still the
   // previous period's, and they do not come back together. Drawn as they
@@ -189,7 +234,7 @@ export function useRealReportsData(
   // last period that arrived whole stays on screen, whole, until the next one
   // has. This is the pattern React documents for keeping a value from an
   // earlier render; nothing here is computed differently.
-  const [settled, setSettled] = useState<ReportsViewData | null>(null);
+  const [settled, setSettled] = useState<RealReportsData | null>(null);
   if (!isLoading && settled !== view) {
     setSettled(view);
   }
@@ -289,16 +334,4 @@ function xTicksFor(dayCount: number): number[] {
   }
 
   return ticks;
-}
-
-function greeting(t: (key: string) => string): string {
-  const hour = new Date().getHours();
-
-  if (hour < 12) {
-    return t('Bom dia');
-  }
-  if (hour < 18) {
-    return t('Boa tarde');
-  }
-  return t('Boa noite');
 }

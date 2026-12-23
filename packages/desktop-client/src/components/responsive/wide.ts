@@ -1,16 +1,10 @@
-export { HomePage as Home } from '#components/home/HomePage';
-
 export { Budget } from '#components/budget';
 
 export { Schedules } from '#components/schedules';
 export { Schedules as ScheduleEdit } from '#components/schedules';
-// The subscriptions screen is a phone screen; wide layouts are redirected to
-// Schedules before this entry is ever rendered.
-export { Schedules as Subscriptions } from '#components/schedules';
 
 export { GoCardlessLink } from '#components/gocardless/GoCardlessLink';
 
-export { AccountsOverview as Accounts } from '#components/accounts/AccountsOverview';
 export { Account } from '#components/accounts/Account';
 
 export { ManageRulesPage as Rules } from '#components/ManageRulesPage';

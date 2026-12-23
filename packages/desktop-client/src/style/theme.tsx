@@ -5,8 +5,10 @@ import darkThemeCss from '@actual-app/components/themes/dark.css?inline';
 import lightThemeCss from '@actual-app/components/themes/light.css?inline';
 import midnightThemeCss from '@actual-app/components/themes/midnight.css?inline';
 import paletteCss from '@actual-app/components/themes/palette.css?inline';
+import * as Platform from '@actual-app/core/shared/platform';
 import type { DarkTheme, Theme } from '@actual-app/core/types/prefs';
 
+import { forkConfig } from '#app/forkConfig';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 
 import {
@@ -58,8 +60,12 @@ export const darkThemeOptions = Object.entries({
   midnight: themes.midnight,
 }).map(([key, { name }]) => [key, name] as [DarkTheme, string]);
 
+const defaultTheme: Theme = Platform.isPlaywright
+  ? 'auto'
+  : forkConfig.defaultTheme;
+
 export function useTheme() {
-  const [theme = 'auto', setThemePref] = useGlobalPref('theme');
+  const [theme = defaultTheme, setThemePref] = useGlobalPref('theme');
   return [theme, setThemePref] as const;
 }
 

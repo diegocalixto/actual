@@ -120,8 +120,15 @@ function TransactionListWithPreviews() {
   );
 
   const transactionsToDisplay = !isSearching
-    ? // Do not render child transactions in the list, unless searching
-      previewTransactions.concat(transactions.filter(t => !t.is_child))
+    ? // Do not render child transactions in the list, unless searching. Money
+      // that went from one account to another shows once, where it left: this
+      // list holds both ends, and the second only repeats the first.
+      previewTransactions.concat(
+        transactions.filter(
+          ({ is_child, transfer_id, amount }) =>
+            !is_child && !(transfer_id && amount > 0),
+        ),
+      )
     : transactions;
 
   return (
@@ -136,6 +143,7 @@ function TransactionListWithPreviews() {
       searchPlaceholder={t('Search All Accounts')}
       onSearch={onSearch}
       onOpenTransaction={onOpenTransaction}
+      showAccount
       showMakeTransfer
     />
   );

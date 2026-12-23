@@ -1,16 +1,13 @@
 import React from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
-import { SvgDotsHorizontalTriple } from '@actual-app/components/icons/v1';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 import * as Platform from '@actual-app/core/shared/platform';
 import { css } from '@emotion/css';
 
 import { BrandMark } from './BrandMark';
-import { MoreMenu } from './MoreMenu';
 import type { NavItem } from './navigation';
 import { isNavItemActive, usePrimaryNav } from './navigation';
 import { shellColors, shellLayout, shellRadius } from './shellTheme';
@@ -23,15 +20,16 @@ import { shellColors, shellLayout, shellRadius } from './shellTheme';
  * full account list with balances — roughly a third of the window spent on
  * chrome, and the single strongest visual signature of the upstream app.
  *
- * The rail is 88px of pure navigation: the product mark, four destinations as
- * icon-and-label targets, and everything else behind "More". The accounts moved
- * to the Accounts page and to the Home's account tiles, where they have room to
- * be read rather than squeezed into a nav column.
+ * The rail is 88px of pure navigation: the product mark and the same five
+ * destinations the phone's bar has, "Mais" set apart at the foot. The accounts
+ * moved to their own page, where they have room to be read rather than squeezed
+ * into a nav column.
  */
 export function AppRail() {
   const { t } = useTranslation();
   const location = useLocation();
   const items = usePrimaryNav();
+  const isMore = ({ id }: NavItem) => id === 'more';
 
   // On macOS the window buttons are drawn over the top-left of the frame, which
   // is exactly where the brand mark sits.
@@ -60,9 +58,21 @@ export function AppRail() {
       <View
         role="navigation"
         aria-label={t('Main')}
-        style={{ gap: 4, alignItems: 'center', flexShrink: 0 }}
+        style={{ flex: 1, gap: 4, alignItems: 'center' }}
       >
-        {items.map(item => (
+        {items
+          .filter(item => !isMore(item))
+          .map(item => (
+            <RailItem
+              key={item.id}
+              item={item}
+              isActive={isNavItemActive(item, location.pathname)}
+            />
+          ))}
+
+        <View style={{ flex: 1 }} />
+
+        {items.filter(isMore).map(item => (
           <RailItem
             key={item.id}
             item={item}
@@ -70,28 +80,6 @@ export function AppRail() {
           />
         ))}
       </View>
-
-      <View style={{ flex: 1 }} />
-
-      <MoreMenu placement="right bottom">
-        {({ ref, onPress, isOpen }) => (
-          <Button
-            ref={ref}
-            variant="bare"
-            aria-label={t('More')}
-            aria-expanded={isOpen}
-            onPress={onPress}
-            className={railTargetClass(isOpen)}
-          >
-            <View style={{ alignItems: 'center', gap: 5 }}>
-              <SvgDotsHorizontalTriple width={19} height={19} />
-              <Text style={RAIL_LABEL}>
-                <Trans>More</Trans>
-              </Text>
-            </View>
-          </Button>
-        )}
-      </MoreMenu>
     </View>
   );
 }
@@ -121,10 +109,6 @@ const RAIL_LABEL = {
   textAlign: 'center',
 } as const;
 
-/**
- * One target style for links and for the More button, so the rail cannot end up
- * with two slightly different hit areas.
- */
 function railTargetClass(isActive: boolean) {
   return css({
     display: 'flex',

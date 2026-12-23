@@ -703,6 +703,12 @@ export function useSyncAccountsMutation() {
         dispatch(setAccountsSyncing({ ids: accountIdsToSync.slice(idx + 1) }));
       }
 
+      // What came in is filed, linked and checked before it is announced.
+      if (isSyncSuccess) {
+        await send('autopilot-run', { trigger: 'app' });
+        invalidateQueries(queryClient, payeeQueries.lists());
+      }
+
       // Set new transactions
       dispatch(
         setNewTransactions({

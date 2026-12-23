@@ -14,7 +14,6 @@ import { fittedFontSize } from '#components/v2lab/LabStyle';
 import { MOBILE_TYPE } from '#components/v2lab/typeScale';
 
 import { LabCard } from './LabCard';
-import type { DayPoint } from './reportsFixtures';
 import { formatAxis, formatCurrency } from './reportsMoney';
 import { ReportsMoreMenu } from './ReportsMoreMenu';
 import type {
@@ -24,6 +23,7 @@ import type {
 import { ReportsPeriodMenu } from './ReportsPeriodMenu';
 import { SERIES } from './reportsTokens';
 import type { SeriesKey } from './reportsTokens';
+import type { DayPoint } from './reportsTypes';
 
 type ReportsHeroChartProps = {
   series: DayPoint[];
@@ -31,13 +31,9 @@ type ReportsHeroChartProps = {
   axisMax: number;
   axisTicks: number[];
   xTicks: number[];
-  totals: { income: number; expenses: number; net: number };
   defaultHoverIndex: number;
-  /**
-   * How to write a tick. Given so the axis can name the month it is actually
-   * showing — the laboratory has one fixed month and falls back to it.
-   */
-  formatXTick?: (day: number) => string;
+  /** How to write a tick: the axis names the month it is showing. */
+  formatXTick: (day: number) => string;
   /** The period's menu. Absent ⇒ the period is not on offer here. */
   period?: ReportsPeriodControl;
   /** What the chart's "more" opens. Absent or empty ⇒ no menu is drawn. */
@@ -47,15 +43,14 @@ type ReportsHeroChartProps = {
    * day is read. A finger covers what it points at, and a box floating beside
    * it would cover half of a plot this narrow — so the day under the finger
    * is printed on a line of its own above the plot, which also names the three
-   * series. The period's totals are not repeated under it: on a phone the
-   * indicators sit directly above this card.
+   * series.
    */
   compact?: boolean;
 };
 
 const VW = 1000;
 const VH = 420;
-const PLOT_HEIGHT = 212;
+const PLOT_HEIGHT = 300;
 const COMPACT_PLOT_HEIGHT = 168;
 
 const ORDER: SeriesKey[] = ['income', 'expenses', 'net'];
@@ -88,14 +83,12 @@ export function ReportsHeroChart({
   axisMax,
   axisTicks,
   xTicks,
-  totals,
   defaultHoverIndex,
   formatXTick,
   period,
   detailReports,
   compact = false,
 }: ReportsHeroChartProps) {
-  const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(defaultHoverIndex);
   const plotHeight = compact ? COMPACT_PLOT_HEIGHT : PLOT_HEIGHT;
 
@@ -108,7 +101,8 @@ export function ReportsHeroChart({
   };
 
   const span = axisMax - axisMin;
-  const toX = (index: number) => (index / (series.length - 1)) * VW;
+  // On the first day of a month there is one point, and nothing to divide by.
+  const toX = (index: number) => (index / Math.max(1, series.length - 1)) * VW;
   const toY = (value: number) => VH - ((value - axisMin) / span) * VH;
 
   const paths = ORDER.map(key => {
@@ -353,41 +347,12 @@ export function ReportsHeroChart({
                     color: 'var(--dfl-text-3)',
                   }}
                 >
-                  {formatXTick ? formatXTick(day) : t('May {{ day }}', { day })}
+                  {formatXTick(day)}
                 </Text>
               ))}
             </View>
           </View>
         </View>
-
-        {!compact && (
-          <View
-            style={{
-              flexDirection: 'row',
-              marginTop: 4,
-              paddingTop: 12,
-              borderTop: '1px solid var(--dfl-line)',
-            }}
-          >
-            <Total
-              label={<Trans>Total classified receipts</Trans>}
-              value={totals.income}
-              color={SERIES.income}
-            />
-            <Divider />
-            <Total
-              label={<Trans>Total spending</Trans>}
-              value={totals.expenses}
-              color={SERIES.expenses}
-            />
-            <Divider />
-            <Total
-              label={<Trans>Result for the period</Trans>}
-              value={totals.net}
-              color={SERIES.net}
-            />
-          </View>
-        )}
       </View>
     </LabCard>
   );
@@ -403,10 +368,7 @@ type HeaderProps = {
  * The card's title, what the curves are, and the two things that can be done
  * from here: choose the period, and open a detailed report.
  *
- * Each control is drawn only when it has something to do. The laboratory has
- * one month of fixtures and nowhere to send a reader, so there the header is
- * the title alone — a chevron or a "more" that answered nothing would be an
- * affordance for an action that does not exist.
+ * Each control is drawn only when it has something to do.
  */
 function Header({ period, detailReports, compact }: HeaderProps) {
   const { t } = useTranslation();
@@ -743,69 +705,6 @@ function ChartTooltip({ point, left }: { point: DayPoint; left: number }) {
           </FinancialText>
         </View>
       ))}
-    </View>
-  );
-}
-
-function Divider() {
-  return (
-    <View
-      aria-hidden="true"
-      style={{
-        flex: '0 0 1px',
-        alignSelf: 'stretch',
-        margin: '2px 0',
-        backgroundColor: 'var(--dfl-line)',
-      }}
-    />
-  );
-}
-
-function Total({
-  label,
-  value,
-  color,
-}: {
-  label: ReactNode;
-  value: number;
-  color: string;
-}) {
-  return (
-    <View
-      style={{
-        flex: '1 1 0',
-        minWidth: 0,
-        alignItems: 'center',
-        gap: 7,
-        padding: '0 10px',
-      }}
-    >
-      {/* Free to take a second line: one label used to run past its third of
-          the strip and lose "PERÍODO" under the card's edge. */}
-      <Text
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: 1.2,
-          lineHeight: 1.3,
-          textTransform: 'uppercase',
-          textAlign: 'center',
-          color: 'var(--dfl-text-3)',
-        }}
-      >
-        {label}
-      </Text>
-      <FinancialText
-        style={{
-          fontSize: 19,
-          fontWeight: 600,
-          letterSpacing: -0.4,
-          whiteSpace: 'nowrap',
-          color,
-        }}
-      >
-        <PrivacyFilter>{formatCurrency(value)}</PrivacyFilter>
-      </FinancialText>
     </View>
   );
 }

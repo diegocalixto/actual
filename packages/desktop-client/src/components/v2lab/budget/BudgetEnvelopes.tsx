@@ -24,9 +24,9 @@ import {
 import { usePrivacyMode } from '#hooks/usePrivacyMode';
 
 import { BudgetBar } from './BudgetBar';
-import type { LabEnvelope } from './budgetFixtures';
 import { formatPercent, formatPlain } from './budgetMoney';
 import { BudgetTile } from './BudgetTile';
+import type { LabEnvelope } from './budgetTypes';
 import type { EnvelopeActions, EnvelopeActionsIntent } from './BudgetView';
 
 type BudgetEnvelopesProps = {
@@ -262,12 +262,12 @@ function Row({
     typeof envelopeActions === 'function' ? envelopeActions : undefined;
   // The engine's own figure for this envelope, carryover included.
   const remaining = envelope.available;
-  // Spending against no plan at all is past the plan by definition, so it
-  // reads as overspent rather than as an envelope nobody has touched.
+  // Spending from an empty envelope is past the plan by definition, so it reads
+  // as overspent. Where no limit was set there is no plan to be past.
   const ratio =
     envelope.budgeted > 0
       ? envelope.spent / envelope.budgeted
-      : envelope.spent > 0
+      : envelope.spent > 0 && !envelope.hasNoLimit
         ? Infinity
         : 0;
 
@@ -321,7 +321,11 @@ function Row({
           </TextOneLine>
         )}
         <Text style={{ fontSize: 12, color: 'var(--dfl-text-3)' }}>
-          {formatPercent(share)}
+          {envelope.hasNoLimit ? (
+            <Trans>Sem limite</Trans>
+          ) : (
+            formatPercent(share)
+          )}
         </Text>
       </View>
 
@@ -348,17 +352,31 @@ function Row({
       <Amount value={envelope.spent} figureSize={figureSizes.spent} muted />
       {/* Semantic, not per-category: what is left is the one figure whose sign
           matters, so it is the one figure allowed to be green or red. */}
-      <Amount
-        value={remaining}
-        figureSize={figureSizes.available}
-        color={
-          remaining > 0
-            ? 'var(--dfl-positive)'
-            : remaining < 0
-              ? 'var(--dfl-negative)'
-              : 'var(--dfl-text-3)'
-        }
-      />
+      {envelope.hasNoLimit ? (
+        <Text
+          style={{
+            flex: `0 0 ${AMOUNT_COLUMN}px`,
+            padding: '4px 8px',
+            fontSize: AMOUNT_SIZE,
+            textAlign: 'right',
+            color: 'var(--dfl-text-3)',
+          }}
+        >
+          —
+        </Text>
+      ) : (
+        <Amount
+          value={remaining}
+          figureSize={figureSizes.available}
+          color={
+            remaining > 0
+              ? 'var(--dfl-positive)'
+              : remaining < 0
+                ? 'var(--dfl-negative)'
+                : 'var(--dfl-text-3)'
+          }
+        />
+      )}
 
       {/* The reference ended each row with a chevron. It now opens what a
           chevron promises — the category's own actions — and is drawn only when

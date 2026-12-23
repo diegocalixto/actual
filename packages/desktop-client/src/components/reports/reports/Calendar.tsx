@@ -762,6 +762,7 @@ function CalendarInner({ widget, parameters }: CalendarInnerProps) {
                         onLoadMore={loadMoreTransactions}
                         transactions={allTransactions}
                         onOpenTransaction={onOpenTransaction}
+                        showAccount
                         isLoadingMore={false}
                       />
                     </DisplayPayeeProvider>

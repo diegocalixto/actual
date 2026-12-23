@@ -115,11 +115,11 @@ export function PayeesListItem({
 
           <span
             style={{
-              borderRadius: 4,
-              padding: '3px 6px',
-              backgroundColor: theme.noticeBackground,
-              border: '1px solid ' + theme.noticeBackground,
-              color: theme.noticeTextDark,
+              borderRadius: 999,
+              padding: '3px 10px',
+              backgroundColor: theme.pillBackground,
+              border: '1px solid ' + theme.pillBorder,
+              color: theme.pillText,
               fontSize: 12,
               flexShrink: 0,
             }}

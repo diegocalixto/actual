@@ -5,7 +5,7 @@ import { SvgArrowThinDown } from '@actual-app/components/icons/v1';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryGroupEntity } from '@actual-app/core/types/models';
 
-import { useHomeSheetCell } from '#components/home/useHomeSheetCell';
+import { useSheetCell } from '#hooks/useSheetCell';
 import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
@@ -75,12 +75,12 @@ export function IncomeGroup({
   );
 
   // An envelope budget creates no `group-budget` cell for the income group, so
-  // the read has to be skippable rather than merely ignored. `useHomeSheetCell`
+  // the read has to be skippable rather than merely ignored. `useSheetCell`
   // is the app's existing "read one cell from a named sheet, or none" hook —
   // the mobile Home already reads its month totals through it — and passing
   // `null` here means no subscription is opened at all under an envelope
   // budget, instead of binding a cell that does not exist.
-  const budgeted = useHomeSheetCell(
+  const budgeted = useSheetCell(
     monthUtils.sheetForMonth(month),
     isTracking ? trackingBudget.groupBudgeted(categoryGroup.id) : null,
   );
