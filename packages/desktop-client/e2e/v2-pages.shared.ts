@@ -1,6 +1,7 @@
 /**
- * The smoke suite of the four V2 pages — Home, Budget, Accounts, Reports —
- * shared by the desktop and the phone layout:
+ * The smoke suite of the V2 pages — Início, Gastos, Contas and Assinaturas in
+ * the navigation, the Budget and the Reports behind "Mais" — shared by the
+ * desktop and the phone layout:
  *
  *   yarn workspace @actual-app/web run playwright test v2-pages --browser=chromium
  *
@@ -16,26 +17,25 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { ConfigurationPage } from './page-models/configuration-page';
-import { V2Books } from './page-models/v2-books';
+import { MorePage } from './page-models/more-page';
+import { toCents, V2Books } from './page-models/v2-books';
 import {
   V2_NARROWER as NARROWER,
   V2_PAGES,
   V2Shell,
   V2_VIEWPORTS as VIEWPORTS,
 } from './page-models/v2-shell';
-import type { V2Layout } from './page-models/v2-shell';
+import type { V2Layout, V2PageName } from './page-models/v2-shell';
 
-/** The accounts of the test file, in the order the file lists them. */
-const ACCOUNTS = [
-  'Bank of America',
+/** The accounts of the test file, as Contas lists them: the biggest first. */
+const ON_BUDGET = [
+  'HSBC',
   'Ally Savings',
   'Capital One Checking',
-  'HSBC',
-  'Vanguard 401k',
-  'Mortgage',
-  'House Asset',
-  'Roth IRA',
+  'Bank of America',
 ];
+/** Those kept outside the budget, which have a list of their own. */
+const OFF_BUDGET = ['Vanguard 401k', 'Mortgage', 'House Asset', 'Roth IRA'];
 
 /** The expense categories of the test file. */
 const EXPENSE_CATEGORIES = [
@@ -57,18 +57,8 @@ const EXPENSE_CATEGORIES = [
 /** The smallest side iOS asks of something a finger has to hit. */
 const TOUCH_TARGET = 44;
 
-/** A figure that has arrived: digits, a comma and two decimals. */
-const AMOUNT = /\d,\d{2}$/;
-
-/** "R$ 1.234,56", "-R$312.500,00" or "1.234,56", as integer cents. */
-function toCents(text: string) {
-  const digits = text.replace(/[^\d,]/g, '').replace(',', '.');
-  const cents = Math.round(Number(digits) * 100);
-  return text.includes('-') ? -cents : cents;
-}
-
 /**
- * The four V2 pages, on one layout.
+ * The V2 pages, on one layout.
  *
  * Read-only by design: every test looks, navigates or flips a display
  * preference, so the whole group shares one page and one test file instead of
@@ -83,6 +73,7 @@ export function describeV2Pages(layout: V2Layout) {
 
     let page: Page;
     let shell: V2Shell;
+    let books: V2Books;
 
     test.beforeAll(async ({ browser }, testInfo) => {
       // Building the test file is most of the group's cost.
@@ -92,6 +83,7 @@ export function describeV2Pages(layout: V2Layout) {
       await page.goto('/');
       await new ConfigurationPage(page).createTestFile();
       shell = new V2Shell(page, layout);
+      books = new V2Books(shell);
     });
 
     test.afterEach(async () => {
@@ -103,94 +95,92 @@ export function describeV2Pages(layout: V2Layout) {
       await page?.close();
     });
 
-    test('the navigation reaches the four pages', async () => {
+    const heading = (name: string) =>
+      shell.main.getByRole('heading', { level: 2, name, exact: true });
+
+    test('the navigation reaches every page and says where one is', async () => {
       for (const name of V2_PAGES) {
         await shell.goTo(name);
 
         await expect(page).toHaveURL(new RegExp(`${shell.routeOf(name)}(/|$)`));
         await expect(shell.title).toHaveText(shell.titleOf(name));
-        // The phone keeps Reports behind "Mais", so nothing on the bar is
-        // current there; everywhere else the bar says where you are.
-        if (layout === 'mobile' && name === 'reports') {
-          await expect(shell.currentDestination).toHaveCount(0);
-        } else {
-          await expect(shell.currentDestination).toHaveText(
-            shell.labelOf(name),
-          );
-        }
+        // What "Mais" leads to keeps it lit: one is still inside it.
+        await expect(shell.currentDestination).toHaveText(shell.labelOf(name));
       }
     });
 
-    test('Home shows the balances, the month and every account', async () => {
-      // The total the Accounts page states is the one Home has to repeat.
+    test('Início shows what there is, the month and what just happened', async () => {
+      // The figure Contas leads with is the one Início has to repeat.
       await shell.goTo('accounts');
-      const totalBalance = page.getByTestId('accounts-total-balance');
-      // The total is a dash until its cell resolves: wait for the figure, or
-      // the comparison below would be made against nothing.
-      await expect(totalBalance).toHaveText(AMOUNT);
-      const totalDigits = (await totalBalance.innerText()).replace(
-        /[^\d.,]/g,
-        '',
-      );
+      await shell.settledFigures();
+      const { total } = await books.accounts([...ON_BUDGET, ...OFF_BUDGET]);
 
       await shell.goTo('home');
+      await expect(async () => {
+        expect((await books.home()).available).toBe(total);
+      }).toPass();
 
-      for (const account of ACCOUNTS) {
-        await expect(
-          shell.main.getByText(account, { exact: true }).first(),
-        ).toBeVisible();
+      for (const section of [
+        'Janeiro',
+        'Próximas cobranças',
+        'Últimos lançamentos',
+      ]) {
+        await expect(heading(section)).toBeVisible();
       }
-      await expect(shell.main.getByText(totalDigits).first()).toBeVisible();
+      // With nothing to ask, it says so instead of saying nothing.
+      await expect(
+        shell.main.getByRole('list', { name: 'Avisos' }).getByRole('button'),
+      ).toHaveText(['Tudo classificado e conferido']);
+      // The accounts have a page of their own and are not listed twice.
+      await expect(
+        shell.main.getByText(ON_BUDGET[0], { exact: true }),
+      ).toHaveCount(0);
 
-      if (layout === 'desktop') {
-        for (const section of [
-          'Accounts',
-          'This month',
-          'Spending this month',
-          'Recent activity',
-        ]) {
-          await expect(
-            shell.main.getByRole('heading', {
-              level: 2,
-              name: section,
-              exact: true,
-            }),
-          ).toBeVisible();
-        }
-      } else {
-        // The phone's sections are headings too: a title is not the only
-        // place a screen reader's user can jump to.
-        for (const section of [
-          'Este mês',
-          'Contas',
-          'Evolução do saldo',
-          'Transações recentes',
-        ]) {
-          await expect(
-            shell.main.getByRole('heading', {
-              level: 2,
-              name: section,
-              exact: true,
-            }),
-          ).toBeVisible();
-        }
-        // An account below zero is written as the Accounts page writes it:
-        // the minus ahead of the symbol, never "R$ -312.500,00".
-        await expect(
-          shell.main.getByRole('button', {
-            name: 'Ver transações de Mortgage',
-          }),
-        ).toHaveText(/-R\$\s?312\.500,00/);
+      // A category of the month opens where its money is listed.
+      await shell.main.getByRole('button', { name: /^Clothing/ }).click();
+      await shell.waitForPage('spending');
+      await expect(
+        shell.main.getByRole('button', { name: /^Clothing/ }),
+      ).toHaveAttribute('aria-expanded', 'true');
+    });
 
-        // The balance card no longer carries the envelope's "to budget" strip
-        // (a planning figure that was read as a balance); the Budget is the
-        // bar's own destination, one tap away.
-        await shell.goTo('budget');
-      }
+    test('Gastos opens a category in place and steps to another month', async () => {
+      await shell.goTo('spending');
 
-      await expect
-        .poll(async () => (await shell.figures()).readable.length)
-        .toBeGreaterThan(10);
+      const category = (name: string) =>
+        shell.main.getByRole('button', { name: new RegExp(`^${name}`) });
+      await expect(category('Food')).toHaveAttribute('aria-expanded', 'false');
+      await category('Food').click();
+      await expect(category('Food')).toHaveAttribute('aria-expanded', 'true');
+      // The shop the category's one purchase was made at.
+      await expect(category('Online store')).toBeVisible();
+      await category('Food').click();
+      await expect(category('Online store')).toHaveCount(0);
+
+      // The bars are the way back in time; the month is in the address.
+      const january = await books.spending('Janeiro');
+      await shell.main.getByRole('button', { name: /dezembro/i }).click();
+      await expect(page).toHaveURL(/month=2016-12/);
+      await expect(async () => {
+        const december = await books.spending('Dezembro');
+        expect(december.spent).toBeGreaterThan(january.spent);
+        expect(december.left).toBe(december.income - december.spent);
+      }).toPass();
+    });
+
+    test('Assinaturas adds up what it lists', async () => {
+      await shell.goTo('subscriptions');
+
+      await expect(heading('Ativas')).toBeVisible();
+      const active = shell.main.getByRole('group', { name: 'Ativas' });
+      const amounts = await active
+        .getByRole('button')
+        .getByText(/^R\$\s?[\d.]+,\d{2}$/)
+        .allInnerTexts();
+      expect(amounts.length).toBeGreaterThan(0);
+      expect(await books.monthlyCharges()).toBe(
+        amounts.reduce((sum, amount) => sum + toCents(amount), 0),
+      );
     });
 
     test('Budget lists the categories of the month and steps between months', async () => {
@@ -250,39 +240,40 @@ export function describeV2Pages(layout: V2Layout) {
       await expect(month).toHaveText(current);
     });
 
-    test('Accounts lists every account and the balances add up to the total', async () => {
+    test('Contas lists every account once, and each list adds up', async () => {
       await shell.goTo('accounts');
+      await shell.settledFigures();
 
-      const rows = shell.main.getByTestId('account-list-item');
-      await expect(rows).toHaveCount(ACCOUNTS.length);
-      await expect(shell.main.getByTestId('account-name')).toHaveText(ACCOUNTS);
+      // Every account of the file, no other, and in two lists: what is there
+      // for every day, and what is kept apart from it.
+      const { total, onBudget, offBudget, balances } = await books.accounts([
+        ...ON_BUDGET,
+        ...OFF_BUDGET,
+      ]);
+      const sumOf = (names: string[]) =>
+        names.reduce((sum, name) => sum + balances[name], 0);
+      expect(onBudget).toBe(sumOf(ON_BUDGET));
+      expect(offBudget).toBe(sumOf(OFF_BUDGET));
+      // Only the money for every day leads the page.
+      expect(total).toBe(onBudget);
+      expect(total).not.toBe(0);
 
-      const balanceCells = shell.main.getByTestId('account-balance');
-      await expect(balanceCells).toHaveText(ACCOUNTS.map(() => AMOUNT));
-      const balances = await balanceCells.allInnerTexts();
-      // The minus leads the symbol on both layouts: "-R$ 1,00", never
-      // "R$ -1,00".
-      for (const balance of balances) {
-        expect(balance.replace(/\s/g, '')).toMatch(/^-?R\$\d[\d.]*,\d{2}$/);
-      }
-
-      const totalBalance = shell.main.getByTestId('accounts-total-balance');
-      await expect(totalBalance).toHaveText(AMOUNT);
-      const total = await totalBalance.innerText();
-      const sum = balances.reduce((cents, text) => cents + toCents(text), 0);
-      expect(sum).not.toBe(0);
-      expect(toCents(total)).toBe(sum);
+      // The minus leads the symbol, and is a minus: never "R$ -1,00".
+      await expect(
+        shell.main.getByRole('button', { name: /^Mortgage/ }),
+      ).toContainText(/−R\$\s?312\.500,00/);
     });
 
     test('Reports shows the indicators and the charts', async () => {
       await shell.goTo('reports');
 
-      // One page in two arrangements. The phone leaves the ranked list to
-      // the ring's legend, and lists the detailed reports the desktop keeps
-      // behind the chart's menu.
-      for (const card of layout === 'desktop'
-        ? ['Top categories', 'Expenses by category', 'Monthly comparison']
-        : ['Expenses by category', 'Monthly comparison', 'Detailed reports']) {
+      // One page in two arrangements: the phone lists the detailed reports
+      // the desktop keeps behind the chart's menu.
+      for (const card of [
+        'Expenses by category',
+        'Monthly comparison',
+        ...(layout === 'mobile' ? ['Detailed reports'] : []),
+      ]) {
         await expect(
           shell.main.getByRole('heading', {
             level: 2,
@@ -388,36 +379,31 @@ export function describeV2Pages(layout: V2Layout) {
       ).toHaveAttribute('data-month', '2016-12');
       await shell.settledFigures();
 
-      // "View all…" brings in the rest of a card's own list, and puts it
-      // away again. December has six categories, one more than a ranking
-      // opens on — which is the desktop's ranked list, and the phone's ring.
-      const [title, link] =
-        layout === 'desktop'
-          ? ['Top categories', 'View all spending']
-          : ['Expenses by category', 'View all categories'];
+      // The ring names the categories it is made of: five of them on a phone,
+      // six on the desktop. December has six, so only the phone has more to
+      // bring in — and only the phone offers to.
       const card = shell.main
-        .getByRole('heading', { level: 2, name: title })
+        .getByRole('heading', { level: 2, name: 'Expenses by category' })
         .locator('xpath=ancestor::div[3]');
       // A row ends on its share of the total.
-      const rows = card.getByText(/^\d+,\d%$/);
-      const viewAll = card.getByRole('button', { name: link });
-      await viewAll.scrollIntoViewIfNeeded();
-      await expect(viewAll).toHaveAttribute('aria-expanded', 'false');
-      await expect(rows).toHaveCount(5);
-      await viewAll.click();
-      const fewer = card.getByRole('button', { name: 'Show fewer' });
-      await expect(fewer).toHaveAttribute('aria-expanded', 'true');
-      await expect(rows).toHaveCount(6);
-      await fewer.click();
-      await expect(rows).toHaveCount(5);
+      const shares = card.getByText(/^\d+,\d%$/);
+      const viewAll = card.getByRole('button', { name: 'View all categories' });
+      if (layout === 'desktop') {
+        await expect(shares).toHaveCount(6);
+        await expect(viewAll).toHaveCount(0);
+      } else {
+        await viewAll.scrollIntoViewIfNeeded();
+        await expect(viewAll).toHaveAttribute('aria-expanded', 'false');
+        await expect(shares).toHaveCount(5);
+        await viewAll.click();
+        const fewer = card.getByRole('button', { name: 'Show fewer' });
+        await expect(fewer).toHaveAttribute('aria-expanded', 'true');
+        await expect(shares).toHaveCount(6);
+        await fewer.click();
+        await expect(shares).toHaveCount(5);
+      }
 
       if (layout === 'desktop') {
-        // The ring's legend opens on six: in a month of six it has nothing
-        // more to bring in, and offers no link that would do nothing.
-        await expect(
-          shell.main.getByRole('button', { name: 'View all categories' }),
-        ).toHaveCount(0);
-
         // The comparison's link is the cash-flow report — which opens, though
         // nothing here has been to the dashboard first: reached on its own
         // address it used to wait for a widget it was never going to get.
@@ -524,7 +510,7 @@ export function describeV2Pages(layout: V2Layout) {
       await shell.waitForPage('budget');
     });
 
-    test('privacy mode hides every amount on the four pages and gives them back', async () => {
+    test('privacy mode hides every amount on every page and gives them back', async () => {
       for (const name of V2_PAGES) {
         await shell.goTo(name);
         const before = await shell.settledFigures();
@@ -532,14 +518,18 @@ export function describeV2Pages(layout: V2Layout) {
         expect(before.hidden).toBe(0);
 
         // Nothing readable and nothing spelled out in a label, with every
-        // amount that was there still in the page, hidden. A card that lands
-        // late can only add to the count.
+        // amount that stood alone still in its place, hidden. A sentence that
+        // held one is said without it. A card that lands late can only add to
+        // the count.
+        const alone = before.readable.filter(
+          text => !/\p{L}/u.test(text.replace('R$', '')),
+        );
         await shell.setPrivacy(true);
         await expect
           .poll(() => shell.figures())
           .toMatchObject({ readable: [], labelled: [] });
         expect((await shell.figures()).hidden).toBeGreaterThanOrEqual(
-          before.readable.length,
+          alone.length,
         );
 
         await shell.setPrivacy(false);
@@ -609,19 +599,21 @@ export function describeV2Pages(layout: V2Layout) {
     if (layout === 'mobile') {
       test('the top bar can be read in a light and in a dark appearance', async () => {
         // A phone follows its owner's appearance and the application follows
-        // the phone, but these four pages paint their bar on a ground that is
-        // dark either way. What is drawn on it has to be light either way.
+        // the phone. Whatever ground a page paints its bar on, what is drawn
+        // on it has to be read.
         const BAR = {
           home: ['Ocultar valores'],
+          spending: ['Ocultar valores'],
+          accounts: ['Ocultar valores'],
+          subscriptions: ['Ocultar valores'],
           budget: [
             'Mês anterior',
             'Ações do mês',
             'Próximo mês',
             'Ocultar valores',
           ],
-          accounts: ['Adicionar conta', 'Ocultar valores'],
           reports: ['Ocultar valores'],
-        } as const;
+        } satisfies Record<V2PageName, string[]>;
 
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme });
@@ -631,7 +623,7 @@ export function describeV2Pages(layout: V2Layout) {
 
             // 4.5:1 is what WCAG asks of text this size; the glyphs, which
             // need 3:1, are held to the same so nothing sits near the line.
-            const off = await shell.topBarContrast([...BAR[name]]);
+            const off = await shell.topBarContrast(BAR[name]);
             for (const [what, ratio] of Object.entries(off)) {
               expect(
                 ratio,
@@ -695,16 +687,14 @@ export function describeV2Pages(layout: V2Layout) {
         // Nothing is left between the two that a finger could land on.
         expect(plan.y - (name.y + name.height)).toBeLessThanOrEqual(0.5);
 
-        // Everything "Mais" holds is a row of the same height.
-        await shell.navigation.getByRole('button', { name: 'Mais' }).click();
-        const rows = page.getByRole('menu').getByRole('button');
+        // Everything "Mais" holds is a row of at least that height.
+        await new MorePage(page).open();
+        const rows = shell.main.getByRole('button');
         await expect(rows.first()).toBeVisible();
         for (const row of await rows.all()) {
           const box = await row.boundingBox();
           expect(box?.height).toBeGreaterThanOrEqual(TOUCH_TARGET);
         }
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('menu')).toHaveCount(0);
       });
     }
 
@@ -736,9 +726,8 @@ export function describeV2Pages(layout: V2Layout) {
 
         // The form that adds an account.
         await shell.goTo('accounts');
-        await page
-          .getByRole('button', { name: 'Adicionar conta' })
-          .first()
+        await shell.main
+          .getByRole('button', { name: 'Adicionar conta', exact: true })
           .click();
         for (const name of ['Cancel', 'Create']) {
           await expectFingerSized(
@@ -750,8 +739,8 @@ export function describeV2Pages(layout: V2Layout) {
         await expect(sheet).toHaveCount(0);
 
         // The list of categories the transaction form opens.
-        await shell.navigation
-          .getByRole('button', { name: 'New transaction' })
+        await page
+          .getByRole('button', { name: 'Lançar à mão', exact: true })
           .click();
         const form = page.getByTestId('transaction-form');
         await form.waitFor();
@@ -801,7 +790,12 @@ export function describeV2Pages(layout: V2Layout) {
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menu')).toHaveCount(0);
 
-        // A finger on the plot reads the day under it, on the line above.
+        // A finger on the plot reads the day under it, on the line above. Of
+        // the current month there is only the first day to read, so: December.
+        await page.getByRole('button', { name: 'Mês anterior' }).click();
+        await expect(
+          page.getByRole('button', { name: /^Period: / }),
+        ).toHaveAttribute('data-month', '2016-12');
         const plot = shell.main.locator('svg[viewBox="0 0 1000 420"]');
         await plot.scrollIntoViewIfNeeded();
         const box = await plot.boundingBox();
@@ -810,22 +804,21 @@ export function describeV2Pages(layout: V2Layout) {
         }
         await page.touchscreen.tap(box.x + 2, box.y + box.height / 2);
         await expect(
-          shell.main.getByText('1 de janeiro de 2017', { exact: true }),
+          shell.main.getByText('1 de dezembro de 2016', { exact: true }),
         ).toBeVisible();
         await page.touchscreen.tap(
           box.x + box.width - 2,
           box.y + box.height / 2,
         );
         await expect(
-          shell.main.getByText('31 de janeiro de 2017', { exact: true }),
+          shell.main.getByText('31 de dezembro de 2016', { exact: true }),
         ).toBeVisible();
       });
     }
 
     test('an amount in the millions is still printed whole', async () => {
       // The one test that writes. A plan of R$ 1.234.567,89 reaches the
-      // Budget's headline, its indicators, its group and its row, and the
-      // Home's line for what is left to distribute.
+      // Budget's headline, its indicators, its group and its row.
       await shell.goTo('budget');
       if (layout === 'desktop') {
         const plan = shell.main.getByRole('textbox', {
@@ -927,10 +920,7 @@ export function describeV2Pages(layout: V2Layout) {
         }
       } else {
         // The desktop keeps its plot, empty, on the scale it gives a period
-        // nothing has happened in — and names the two lists it cannot draw.
-        await expect(
-          shell.main.getByText('No spending recorded in this period.'),
-        ).toBeVisible();
+        // nothing has happened in — and names the list it cannot draw.
         await expect(
           shell.main.getByText('No spending to break down.'),
         ).toBeVisible();

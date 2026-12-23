@@ -79,15 +79,6 @@ test.describe('Budget', () => {
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Rename' })).toBeVisible();
   });
-
-  test('right clicking budget name opens context menu', async () => {
-    await page.getByTestId('budget-name').click({ button: 'right' });
-    const menu = page.getByRole('menu');
-    await expect(menu).toBeVisible();
-    await expect(
-      menu.getByRole('button', { name: 'Switch file' }),
-    ).toBeVisible();
-  });
 });
 
 test.describe('Budget scroll position', () => {

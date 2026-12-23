@@ -18,12 +18,6 @@ test.describe('Command bar', () => {
     // sometimes the mouse hovers on a budget element thus rendering an input box
     // and this breaks screenshot tests
     await page.mouse.move(0, 0);
-
-    // ensure page is loaded
-    await expect(page.getByTestId('budget-table')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add group' })).toBeVisible({
-      timeout: 10000,
-    });
   });
 
   test.afterEach(async () => {
@@ -55,20 +49,17 @@ test.describe('Command bar', () => {
     await expect(commandBar).toBeVisible();
     await expect(commandBar).toHaveValue('');
 
-    // Search and navigate to reports
-    await commandBar.fill('reports');
+    // Typed as people type: in lower case and without the accent.
+    await commandBar.fill('relatorios');
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('reports-page')).toBeVisible();
-    await expect(page.getByText('Loading reports...')).not.toBeVisible({
-      timeout: 10000, // Wait for 10 seconds max for reports to load
-    }); // wait for screen to load
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Reports' }),
+    ).toBeVisible();
 
-    // Navigate to schedule page
+    // The first of the suggestions left is the one Enter takes.
     await page.keyboard.press('ControlOrMeta+k');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown'); // Select second suggestion - Schedules
+    await commandBar.fill('agenda');
     await expect(page).toMatchThemeScreenshots();
-
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('button', {

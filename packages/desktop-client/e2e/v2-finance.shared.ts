@@ -8,7 +8,8 @@
  * 428×926 with touch. Each test enters, changes or deletes something through
  * the screens a person would use, and then asks two questions in integer
  * cents: did the file's own records move by exactly what was entered, and do
- * Home, Budget, Accounts and Reports each print what those records add up to?
+ * Início, Gastos, Contas, the Budget and the Reports each print what those
+ * records add up to?
  *
  * The pages are held against the file, not against themselves — see
  * `page-models/v2-ledger.ts` — and each indicator against its own definition,
@@ -24,6 +25,7 @@ import type {
   AccountsBooks,
   BudgetBooks,
   HomeBooks,
+  MonthBooks,
   ReportsBooks,
 } from './page-models/v2-books';
 import { V2Budget } from './page-models/v2-budget';
@@ -43,6 +45,8 @@ import type { V2Layout } from './page-models/v2-shell';
  * on 1 January 2017, so "today" and "this month" never move.
  */
 const THIS_MONTH = '2017-01';
+/** As Gastos titles it: the current screens speak Portuguese in any locale. */
+const MONTH_NAME = 'Janeiro';
 const LAST_MONTH = '2016-12';
 const NEXT_MONTH = '2017-02';
 
@@ -91,7 +95,9 @@ const OPENING = {
 
 function accountsOf(ledger: Ledger): AccountsBooks {
   return {
-    total: ledger.total,
+    // The money for every day. What is kept outside the budget is listed
+    // apart and never added to it.
+    total: ledger.onBudget,
     onBudget: ledger.onBudget,
     offBudget: ledger.offBudget,
     balances: ledger.balances,
@@ -112,28 +118,24 @@ function budgetOf({ month }: Ledger): BudgetBooks {
 }
 
 /**
- * The Home's month is the Budget's: what the income categories received and
- * what the expense categories paid out. Its balance is the money inside the
- * budget, and its total every open account.
+ * Início and Gastos read the month through the shared counting rules, the same
+ * ones Relatórios reads — not the budget engine's cells, which stay on the
+ * Budget. So the three figures are the month's cash flow: what came into the
+ * on-budget accounts and what left them, transfers and starting balances
+ * aside. A transfer out of the budget is spending for the Budget and not for
+ * these.
  */
-/**
- * Início reads the month through the shared counting rules, the same ones
- * Relatórios reads — not the budget engine's cells, which stay on the Budget.
- * So its three figures are the month's cash flow: what came into the on-budget
- * accounts and what left them, transfers and starting balances aside. A
- * transfer out of the budget is spending for the Budget and not for this.
- */
-function homeOf(ledger: Ledger): HomeBooks {
+function monthOf({ month }: Ledger): MonthBooks {
+  const income = month.classifiedIncome + month.extraordinaryIncome;
   return {
-    available: ledger.onBudget,
-    income: ledger.month.classifiedIncome,
-    spent: ledger.month.netSpending,
-    net: ledger.month.classifiedIncome - ledger.month.netSpending,
-    total: ledger.total,
-    balances: Object.fromEntries(
-      ACCOUNTS.map(name => [name, ledger.balances[name]]),
-    ),
+    spent: month.netSpending,
+    income,
+    left: income - month.netSpending,
   };
+}
+
+function homeOf(ledger: Ledger): HomeBooks {
+  return { available: ledger.onBudget, ...monthOf(ledger) };
 }
 
 /**
@@ -180,8 +182,7 @@ function move(ledger: Ledger, account: string, cents: number) {
  */
 export function describeV2Finance(layout: V2Layout) {
   test.describe(`V2 money (${layout})`, () => {
-    // A test here visits all four pages after each thing it enters, and the
-    // phone's Home alone takes seconds to add up six months of balances.
+    // A test here visits every page after each thing it enters.
     test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
     let page: Page;
@@ -272,7 +273,9 @@ export function describeV2Finance(layout: V2Layout) {
 
       await shell.goTo('accounts');
       await expect(async () => {
-        expect(await books.accounts()).toEqual(accountsOf(file));
+        expect(await books.accounts(Object.keys(file.balances))).toEqual(
+          accountsOf(file),
+        );
       }).toPass();
 
       await shell.goTo('budget');
@@ -282,7 +285,12 @@ export function describeV2Finance(layout: V2Layout) {
 
       await shell.goTo('home');
       await expect(async () => {
-        expect(await books.home(ACCOUNTS)).toEqual(homeOf(file));
+        expect(await books.home()).toEqual(homeOf(file));
+      }).toPass();
+
+      await shell.goTo('spending');
+      await expect(async () => {
+        expect(await books.spending(MONTH_NAME)).toEqual(monthOf(file));
       }).toPass();
 
       // One page on both layouts, reading one set of queries: the phone's
@@ -328,7 +336,7 @@ export function describeV2Finance(layout: V2Layout) {
       expect([...requestedOrigins]).toEqual([appOrigin]);
     });
 
-    test('the four pages agree with the file before anything is written', async () => {
+    test('the pages agree with the file before anything is written', async () => {
       opening = await ledger.read(THIS_MONTH);
 
       // The known ground. Without it the suite could be comparing nothing
@@ -656,9 +664,14 @@ export function describeV2Finance(layout: V2Layout) {
       await expect(async () => {
         expect(await books.budget(CATEGORIES)).toEqual(budgetOf(lastMonth));
       }).toPass();
+      // Nothing is planned for February, which the page says in words where
+      // the month's figures would be: its rows are what there is to read.
       await budget.stepMonths(2);
+      await expect(shell.main.getByText('Nada planejado em')).toBeVisible();
       await expect(async () => {
-        expect(await books.budget(CATEGORIES)).toEqual(budgetOf(nextMonth));
+        expect(await books.categories(CATEGORIES)).toEqual(
+          budgetOf(nextMonth).categories,
+        );
       }).toPass();
       await budget.stepMonths(-1);
       await expect(async () => {
@@ -794,8 +807,8 @@ export function describeV2Finance(layout: V2Layout) {
         notes: 'qa sem categoria',
       });
 
-      // The account paid, and the Reports — a cash flow — count it. No
-      // envelope did: the Budget's month and the Home's stand as they were.
+      // The account paid, and the pages that read a cash flow count it. No
+      // envelope did: the Budget's month stands as it was.
       const after = await fileAfter(before, file => {
         file.transactionCount += 1;
         move(file, SAVINGS, -3210);
@@ -804,42 +817,42 @@ export function describeV2Finance(layout: V2Layout) {
       expect(after.month.spent).toBe(before.month.spent);
       await expectPagesToAgree(after);
 
-      // Which is why the application has to say that it is waiting, and where
-      // to deal with it: in its header on the desktop, whichever page is
-      // open, and on the phone at the top of the Budget, with what it adds
-      // up to.
-      const waitingOnDesktop = page.getByRole('button', {
-        name: /^\d+ uncategorized transactions$/,
-      });
+      // Which is why the phone's Budget says what is missing from it…
       const waitingOnPhone = page.getByText(/^Você tem \d+ transaç/);
-      if (layout === 'desktop') {
-        await expect(waitingOnDesktop).toHaveText(
-          '1 uncategorized transactions',
-        );
-        await waitingOnDesktop.click();
-      } else {
+      if (layout === 'mobile') {
         await shell.goTo('budget');
         await expect(waitingOnPhone).toHaveText(
           'Você tem 1 transação sem categoria',
         );
         await expect(page.getByText(/-R\$\s?32,10/).first()).toBeVisible();
-        await page
-          .getByRole('button', { name: 'Categorizar transações sem categoria' })
-          .click();
       }
-      await expect(page).toHaveURL(/\/categories\/uncategorized$/);
-      await expect(page.getByText('qa sem categoria').first()).toBeVisible();
 
-      // Given a category, it is spending like any other and nothing waits.
-      await entries.change({ notes: 'qa sem categoria' }, { category: 'Food' });
+      // …and why Início asks what it was, on either layout. The question leads
+      // to the one place that takes answers.
+      const question = page
+        .getByRole('list', { name: 'Avisos' })
+        .getByRole('button', { name: /não reconheci/ });
+      await shell.goTo('home');
+      await expect(question).toHaveText(
+        '1 gasto que eu não reconheci. O que é?',
+      );
+      await question.click();
+      await expect(page).toHaveURL(/\/review$/);
+      await entries.answerReview('Food');
+
+      // Answered, it is spending like any other and nothing waits.
       const planned = await fileAfter(after, file => {
         file.month.spent += 3210;
         file.month.categories.Food.spent += 3210;
         file.month.categories.Food.available -= 3210;
       });
       await expectPagesToAgree(planned);
-      await shell.goTo('budget');
-      await expect(waitingOnDesktop.or(waitingOnPhone)).toHaveCount(0);
+      await shell.goTo('home');
+      await expect(question).toHaveCount(0);
+      if (layout === 'mobile') {
+        await shell.goTo('budget');
+        await expect(waitingOnPhone).toHaveCount(0);
+      }
 
       await entries.remove({ notes: 'qa sem categoria' });
       await expect(async () => {
@@ -874,11 +887,8 @@ export function describeV2Finance(layout: V2Layout) {
       // symbol, on the page that lists the account.
       await shell.goTo('accounts');
       await expect(
-        shell.main
-          .getByTestId('account-list-item')
-          .filter({ hasText: WALLET })
-          .getByTestId('account-balance'),
-      ).toHaveText(/^-R\$\s?60,75$/);
+        shell.main.getByRole('button', { name: new RegExp(`^${WALLET} `) }),
+      ).toContainText(/−R\$\s?60,75/);
 
       await entries.remove({ notes: 'qa negativo' });
       await expect(async () => {
@@ -1070,21 +1080,20 @@ export function describeV2Finance(layout: V2Layout) {
           notes: 'qa aviso',
         });
         await expect(entries.notice('Transaction added.')).toBeVisible();
-        // The notice stands clear of the bar: the action a person adding
-        // several transactions reaches for next is not under it. Asked of the
-        // page itself — what is on top at the action's upper edge, which is
-        // the part of it raised out of the bar.
-        const isActionOnTop = await shell.navigation
-          .getByRole('button', { name: 'New transaction' })
-          .evaluate(action => {
-            const box = action.getBoundingClientRect();
+        // The notice stands clear of the bar: the page a person reaches for
+        // next is not under it. Asked of the page itself — what is on top at
+        // the entry's upper edge.
+        const isTabOnTop = await shell.navigation
+          .getByRole('link', { name: 'Assinaturas' })
+          .evaluate(tab => {
+            const box = tab.getBoundingClientRect();
             const onTop = document.elementFromPoint(
               box.left + box.width / 2,
               box.top + 2,
             );
-            return action.contains(onTop);
+            return tab.contains(onTop);
           });
-        expect(isActionOnTop).toBe(true);
+        expect(isTabOnTop).toBe(true);
 
         const added = await fileAfter(before, file => {
           file.transactionCount += 1;
@@ -1161,14 +1170,6 @@ export function describeV2Finance(layout: V2Layout) {
         file.month.toDistribute += NEW_ACCOUNT_BALANCE;
       });
       await expectPagesToAgree(after);
-
-      // It is on the Home too, with what it holds.
-      await shell.goTo('home');
-      await expect(async () => {
-        expect((await books.home([NEW_ACCOUNT])).balances).toEqual({
-          [NEW_ACCOUNT]: NEW_ACCOUNT_BALANCE,
-        });
-      }).toPass();
     });
 
     if (layout === 'mobile') {

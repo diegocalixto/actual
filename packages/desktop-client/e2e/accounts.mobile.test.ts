@@ -30,15 +30,13 @@ test.describe('Mobile Accounts', () => {
     const accountsPage = await navigation.goToAccountsPage();
     await accountsPage.waitFor();
 
-    const account = await accountsPage.getNthAccount(1);
-
-    await expect(account.name).toHaveText('Ally Savings');
-    // The V2 mobile Accounts prints money in pt-BR with the symbol, and the
-    // `account-balance` testid now covers the symbol and the digits together
-    // (they are set at different sizes, so they are separate elements). A
-    // regex keeps the assertion on the figure itself rather than on the
-    // spacing between the two.
-    await expect(account.balance).toHaveText(/7\.653,00/);
+    // Biggest first, each with its balance in the file's own format.
+    await expect(accountsPage.accountListItems.first()).toHaveText(
+      /^HSBCR\$ 7\.810,00/,
+    );
+    await expect(accountsPage.getAccount('Ally Savings')).toHaveText(
+      /R\$ 7\.653,00/,
+    );
     await expect(page).toMatchThemeScreenshots();
   });
 
@@ -46,7 +44,7 @@ test.describe('Mobile Accounts', () => {
     const accountsPage = await navigation.goToAccountsPage();
     await accountsPage.waitFor();
 
-    const accountPage = await accountsPage.openNthAccount(0);
+    const accountPage = await accountsPage.openAccount('Bank of America');
     await accountPage.waitFor();
 
     await expect(accountPage.heading).toHaveText('Bank of America');
@@ -72,7 +70,7 @@ test.describe('Mobile Accounts', () => {
     const accountsPage = await navigation.goToAccountsPage();
     await accountsPage.waitFor();
 
-    const accountPage = await accountsPage.openNthAccount(0);
+    const accountPage = await accountsPage.openAccount('Bank of America');
     await accountPage.waitFor();
 
     await accountPage.startReconciliation('200.00');

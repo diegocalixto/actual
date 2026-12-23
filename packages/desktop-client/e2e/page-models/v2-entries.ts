@@ -56,11 +56,10 @@ function registerDate(date: string) {
 /**
  * Entering, changing and deleting transactions the way each layout offers it.
  *
- * The four V2 pages show money; they do not take it. A transaction is entered
- * where the application has always taken one — the register of an account on
- * the desktop, the transaction form on the phone — and those screens are
- * reached from the V2 pages, which is the journey this model walks: the rail's
- * Accounts and a row of it, or the bar's raised action.
+ * The V2 pages show money; they do not take it. A transaction is entered where
+ * the application has always taken one — the register of an account on the
+ * desktop, the transaction form on the phone — and both are reached from
+ * Contas, which is the journey this model walks.
  *
  * Every act ends on a page that has the navigation, so whatever comes next can
  * start from it.
@@ -108,12 +107,8 @@ export class V2Entries {
   async addAccount(name: string, cents: number) {
     await this.backToTheBar();
     await this.shell.goTo('accounts');
-    await this.page
-      .getByRole('button', {
-        name:
-          this.shell.layout === 'desktop' ? 'Add account' : 'Adicionar conta',
-      })
-      .first()
+    await this.shell.main
+      .getByRole('button', { name: 'Adicionar conta', exact: true })
       .click();
 
     const title = this.page.getByRole('heading', { name: 'Add account' });
@@ -326,11 +321,12 @@ export class V2Entries {
     return this.page.getByText(text, { exact: true }).first();
   }
 
-  /** Opens the phone's form for a new transaction, from the bar. */
+  /** Opens the phone's form for a new transaction, from Contas. */
   async openNewForm() {
     await this.backToTheBar();
-    await this.shell.navigation
-      .getByRole('button', { name: 'New transaction' })
+    await this.shell.goTo('accounts');
+    await this.page
+      .getByRole('button', { name: 'Lançar à mão', exact: true })
       .click();
     await this.form.waitFor();
   }
@@ -345,6 +341,27 @@ export class V2Entries {
       }
       await expect(this.shell.navigation).toBeVisible({ timeout: 2_000 });
     }).toPass();
+  }
+
+  /** Tells Revisar, already open, what the first thing it asks about was. */
+  async answerReview(category: string) {
+    await this.shell.main
+      .getByRole('button', { name: 'Escolher categoria', exact: true })
+      .first()
+      .click();
+    const list = this.page.getByRole('dialog');
+    await list
+      .getByRole('combobox')
+      .locator('input')
+      .or(list.getByRole('textbox'))
+      .first()
+      .pressSequentially(category);
+    await list
+      .getByTestId('autocomplete')
+      .getByText(category, { exact: true })
+      .first()
+      .click();
+    await expect(list).toHaveCount(0);
   }
 
   /** The amount and the way it goes, as the phone's form takes them. */
@@ -442,20 +459,14 @@ export class V2Entries {
   private async openInForm({ notes, account }: Which) {
     await this.backToTheBar();
     await this.shell.goTo('accounts');
-    if (account) {
-      await this.shell.main
-        .getByTestId('account-list-item')
-        .filter({
-          has: this.page
-            .getByTestId('account-name')
-            .getByText(account, { exact: true }),
-        })
-        .click();
-    } else {
-      await this.page
-        .getByRole('button', { name: 'Ver todas as transações' })
-        .click();
-    }
+    await this.shell.main
+      .getByRole('button', {
+        // An account's row says its name and then its balance.
+        name: account
+          ? new RegExp(`^${escapeForRegExp(account)} (−|R)`)
+          : 'Todos os lançamentos',
+      })
+      .click();
 
     const list = this.page.getByLabel('Transaction list');
     await list.waitFor();

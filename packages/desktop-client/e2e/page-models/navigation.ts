@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { AccountPage } from './account-page';
 import { BankSyncPage } from './bank-sync-page';
 import { BudgetPage } from './budget-page';
+import { MorePage } from './more-page';
 import { PayeesPage } from './payees-page';
 import { ReportsPage } from './reports-page';
 import { RulesPage } from './rules-page';
@@ -64,51 +65,45 @@ async function fillReactInput(locator: Locator, value: string): Promise<void> {
   }, value);
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export class Navigation {
   readonly page: Page;
+  private readonly more: MorePage;
 
   constructor(page: Page) {
     this.page = page;
+    this.more = new MorePage(page);
+  }
+
+  /** One of the destinations the rail always shows. */
+  private async goToMainPage(name: string) {
+    await this.page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name, exact: true })
+      .click();
   }
 
   /**
-   * A destination behind the rail's "More". The upstream sidebar listed these
-   * as links; the rail keeps four destinations and opens the rest as a menu.
-   */
-  private async goToSecondaryPage(name: string) {
-    const link = this.page.getByRole('link', { name });
-    const menuItem = this.page.getByRole('menu').getByRole('button', { name });
-
-    if (!(await link.or(menuItem).first().isVisible())) {
-      await this.page.getByRole('button', { name: 'More' }).click();
-    }
-
-    await link.or(menuItem).first().click();
-  }
-
-  /**
-   * Accounts are no longer links in the sidebar: each one is a row of the
-   * Accounts page, and that row is what opens its register. The combined
-   * register, the sidebar's "All accounts", is the button beside the title.
+   * Accounts are not links in a sidebar: each one is a row of the page Contas,
+   * and that row is what opens its register. The combined register, the
+   * sidebar's "All accounts", is the row under the lists.
    */
   async goToAccountPage(accountName: string) {
-    await this.page
-      .getByRole('navigation')
-      .getByRole('link', { name: 'Accounts', exact: true })
-      .click();
+    await this.goToMainPage('Contas');
 
-    if (accountName === 'All accounts') {
-      await this.page.getByRole('button', { name: 'All transactions' }).click();
-    } else {
-      await this.page
-        .getByTestId('account-list-item')
-        .filter({
-          has: this.page
-            .getByTestId('account-name')
-            .getByText(accountName, { exact: true }),
-        })
-        .click();
-    }
+    await this.page
+      .getByRole('main')
+      .getByRole('button', {
+        // A row says its name and then its balance.
+        name:
+          accountName === 'All accounts'
+            ? 'Todos os lançamentos'
+            : new RegExp(`^${escapeRegExp(accountName)} (−|R)`),
+      })
+      .click();
 
     // The list stays on screen until the register has loaded, and both name
     // their figures alike: wait for the register before handing it back.
@@ -118,13 +113,13 @@ export class Navigation {
   }
 
   async goToReportsPage() {
-    await this.page.getByRole('link', { name: 'Reports' }).click();
+    await this.more.goTo('Relatórios');
 
     return new ReportsPage(this.page);
   }
 
   async goToBudgetPage() {
-    await this.page.getByRole('link', { name: 'Budget', exact: true }).click();
+    await this.more.goTo('Orçamento');
 
     const budgetPage = new BudgetPage(this.page);
     await budgetPage.waitFor({ state: 'visible' });
@@ -132,49 +127,43 @@ export class Navigation {
   }
 
   async goToSchedulesPage() {
-    await this.goToSecondaryPage('Schedules');
+    await this.more.goTo('Agendamentos');
 
     return new SchedulesPage(this.page);
   }
 
   async goToRulesPage() {
-    await this.goToSecondaryPage('Rules');
+    await this.more.goTo('Regras');
 
     return new RulesPage(this.page);
   }
 
   async goToPayeesPage() {
-    await this.goToSecondaryPage('Payees');
+    await this.more.goTo('Favorecidos');
 
     return new PayeesPage(this.page);
   }
 
   async goToBankSyncPage() {
-    await this.goToSecondaryPage('Bank Sync');
+    await this.more.goTo('Sincronização bancária');
 
     return new BankSyncPage(this.page);
   }
 
   async goToSettingsPage() {
-    await this.goToSecondaryPage('Settings');
+    await this.more.goTo('Configurações');
 
     return new SettingsPage(this.page);
   }
 
   async createAccount(data: AccountEntry) {
-    // "Add account" lives on the Accounts page, not in a sidebar that is
-    // always on screen. The page offers it twice — beside the title and under
-    // the list — and either opens the same form.
-    const addAccount = this.page
-      .getByRole('button', { name: 'Add account' })
-      .first();
-    if (!(await addAccount.isVisible())) {
-      await this.page
-        .getByRole('navigation')
-        .getByRole('link', { name: 'Accounts', exact: true })
-        .click();
-    }
-    await addAccount.click();
+    // "Adicionar conta" lives on the page Contas, not in a sidebar that is
+    // always on screen.
+    await this.goToMainPage('Contas');
+    await this.page
+      .getByRole('main')
+      .getByRole('button', { name: 'Adicionar conta', exact: true })
+      .click();
 
     // Wait for the form heading to confirm it is fully mounted before
     // touching any fields.
@@ -203,15 +192,5 @@ export class Navigation {
 
   async clickOnNoServer() {
     await this.page.getByRole('button', { name: 'No server' }).click();
-  }
-
-  async rightClickAccount(accountName: string) {
-    await this.page
-      .getByRole('link', { name: new RegExp(`^${accountName}`) })
-      .click({ button: 'right' });
-  }
-
-  async rightClickBudgetName() {
-    await this.page.getByTestId('budget-name').click({ button: 'right' });
   }
 }

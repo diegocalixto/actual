@@ -10,31 +10,23 @@ export class MobileAccountsPage {
   constructor(page: Page) {
     this.page = page;
 
-    this.accountList = this.page.getByLabel('Account list');
-    this.accountListItems = this.accountList.getByTestId('account-list-item');
+    this.accountList = this.page
+      .getByRole('main')
+      .getByRole('group', { name: 'Contas', exact: true });
+    this.accountListItems = this.accountList.getByRole('button');
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
     await this.accountList.waitFor(...options);
   }
 
-  /**
-   * Get the name and balance of the nth account
-   */
-  async getNthAccount(idx: number) {
-    const accountRow = this.accountListItems.nth(idx);
-
-    return {
-      name: accountRow.getByTestId('account-name'),
-      balance: accountRow.getByTestId('account-balance'),
-    };
+  /** The row of an account: its name, then its balance. */
+  getAccount(name: string) {
+    return this.accountListItems.filter({ hasText: name });
   }
 
-  /**
-   * Click on the n-th account to open it up
-   */
-  async openNthAccount(idx: number) {
-    await this.accountListItems.nth(idx).click();
+  async openAccount(name: string) {
+    await this.getAccount(name).click();
 
     return new MobileAccountPage(this.page);
   }

@@ -2,8 +2,9 @@ import type { Locator, Page } from '@playwright/test';
 
 import type { V2Layout, V2Shell } from './v2-shell';
 
-/** The Accounts page, in integer cents. */
+/** The Contas page, in integer cents. */
 export type AccountsBooks = {
+  /** What leads the page: the accounts of the budget, added up. */
   total: number;
   onBudget: number;
   offBudget: number;
@@ -28,16 +29,16 @@ export type BudgetBooks = {
   categories: Record<string, CategoryBooks>;
 };
 
-/** The Home page, in integer cents. */
-export type HomeBooks = {
-  available: number;
-  income: number;
-  /** Money out, as a positive amount whichever way the layout signs it. */
+/** A month as Início and Gastos both print it, in integer cents. */
+export type MonthBooks = {
   spent: number;
-  net: number;
-  total: number;
-  balances: Record<string, number>;
+  income: number;
+  /** What came in less what left: "Sobrou", or "Faltou" below zero. */
+  left: number;
 };
+
+/** The Início page, in integer cents. */
+export type HomeBooks = MonthBooks & { available: number };
 
 /** The Reports' indicators for the period on screen, in integer cents. */
 export type ReportsBooks = {
@@ -47,46 +48,39 @@ export type ReportsBooks = {
 };
 
 /**
- * What each layout calls a figure. The words are the ones printed beside the
- * amount, which is how a person finds it — and how this model does.
+ * What the Budget calls a figure on each layout. The words are the ones
+ * printed beside the amount, which is how a person finds it — and how this
+ * model does.
  */
-const LABELS = {
+const BUDGET_LABELS = {
   desktop: {
-    home: {
-      available: 'Available balance',
-      income: 'Classified receipts',
-      spent: 'Spending',
-      // The short title the Reports and the phone use too.
-      net: 'Result',
-      total: 'Total',
-    },
-    budget: {
-      toDistribute: 'A planejar',
-      budgeted: 'Orçado',
-      spent: 'Gasto categorizado',
-      income: 'Receitas',
-      monthResult: 'Receitas − gasto',
-    },
-    accounts: { onBudget: 'On budget', offBudget: 'Off budget' },
+    toDistribute: 'A planejar',
+    budgeted: 'Orçado',
+    spent: 'Gasto categorizado',
+    income: 'Receitas',
+    monthResult: 'Receitas − gasto',
   },
   mobile: {
-    home: {
-      available: 'Saldo nas contas',
-      income: 'Receitas classificadas',
-      spent: 'Gastos',
-      net: 'Resultado',
-      total: 'Total',
-    },
-    budget: {
-      toDistribute: 'A planejar',
-      budgeted: 'Orçado',
-      spent: 'Gasto categorizado',
-      income: 'Total recebido',
-      monthResult: 'Receitas − gasto',
-    },
-    accounts: { onBudget: 'No orçamento', offBudget: 'Fora do orçamento' },
+    toDistribute: 'A planejar',
+    budgeted: 'Orçado',
+    spent: 'Gasto categorizado',
+    income: 'Total recebido',
+    monthResult: 'Receitas − gasto',
   },
 } satisfies Record<V2Layout, object>;
+
+/** The current screens use one set of words on both layouts. */
+const LABELS = {
+  available: 'nas contas',
+  total: 'Tudo somado, já sem os cartões',
+  onBudget: 'Contas',
+  offBudget: 'Fora das contas do dia a dia',
+  spent: 'Você gastou',
+  income: 'Entrou',
+  left: 'Sobrou',
+  short: 'Faltou',
+  monthly: 'Todo mês',
+};
 
 /**
  * What the phone's Budget calls the amount left to distribute once it is
@@ -101,13 +95,15 @@ const REPORTS_LABELS = {
   net: 'Result',
 };
 
-/** "R$ 1.234,56", "-R$312.500,00", "R$-60,00" or "1,234.56", as cents. */
+/** "R$ 1.234,56", "−R$ 312.500,00", "R$-60,00" or "1,234.56", as cents. */
 export function toCents(text: string) {
   if (!/\d[.,]\d{2}\D*$/.test(text)) {
     throw new Error(`Not an amount with cents: "${text}"`);
   }
   const cents = Number(text.replace(/\D/g, ''));
-  return text.includes('-') && cents !== 0 ? -cents : cents;
+  // The current screens set a minus sign; the budget and the older screens,
+  // a hyphen.
+  return /[-−]/.test(text) && cents !== 0 ? -cents : cents;
 }
 
 /**
@@ -122,8 +118,8 @@ export function toCents(text: string) {
  */
 function amountsBeside(root: Element, words: string[]) {
   const DIGITS = /\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?!\d)(?!\s?%)(?!\s?pp)/;
-  const AMOUNT = /[-+]?\s?(?:R\$)?\s?[-+]?\s?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}/;
-  const WHOLE = /^[-+]?(?:R\$)?[-+]?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}$/;
+  const AMOUNT = /[-−+]?\s?(?:R\$)?\s?[-+]?\s?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}/;
+  const WHOLE = /^[-−+]?(?:R\$)?[-+]?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}$/;
 
   const ownText = (el: Element) =>
     Array.from(el.childNodes)
@@ -178,8 +174,9 @@ function amountsBeside(root: Element, words: string[]) {
     const word = ownText(el);
     if (!(word in found) || !isShown(el)) continue;
 
+    // From the word itself outwards: a phrase holds its own amount.
     for (
-      let around = el.parentElement;
+      let around: Element | null = el;
       around && root.contains(around);
       around = around.parentElement
     ) {
@@ -194,7 +191,7 @@ function amountsBeside(root: Element, words: string[]) {
 }
 
 /**
- * The money the four V2 pages print, as integer cents.
+ * The money the V2 pages print, as integer cents.
  *
  * One model for both layouts. Each reader takes the page as it is on screen
  * and says nothing of how it got there, so a test can poll it until the page
@@ -232,34 +229,43 @@ export class V2Books {
     return toCents(first[0]);
   }
 
-  /** The account rows both layouts mark the same way. */
-  private async listedBalances() {
-    const rows = this.shell.main.getByTestId('account-list-item');
-    const names = await rows.getByTestId('account-name').allInnerTexts();
-    const balances = await rows.getByTestId('account-balance').allInnerTexts();
-
-    return Object.fromEntries(
-      names.map((name, index) => [name.trim(), toCents(balances[index])]),
-    );
+  /** A list of the Contas page, under the title it carries. */
+  private group(title: string) {
+    return this.shell.main.getByRole('group', { name: title, exact: true });
   }
 
-  async accounts(): Promise<AccountsBooks> {
-    const labels = LABELS[this.layout].accounts;
-    const found = await this.beside(Object.values(labels));
+  /** Contas, with every account of the file listed once. */
+  async accounts(names: string[]): Promise<AccountsBooks> {
+    const onBudget = this.group(LABELS.onBudget);
+    const offBudget = this.group(LABELS.offBudget);
+    const found = await this.beside([LABELS.total, ...names]);
+
+    const listed =
+      (await onBudget.getByRole('button').count()) +
+      (await offBudget.getByRole('button').count());
+    if (listed !== names.length) {
+      throw new Error(`Expected ${names.length} accounts, found ${listed}.`);
+    }
 
     return {
-      total: toCents(
-        await this.shell.main.getByTestId('accounts-total-balance').innerText(),
+      total: V2Books.single(found, LABELS.total),
+      onBudget: V2Books.single(
+        await this.beside([LABELS.onBudget], onBudget),
+        LABELS.onBudget,
       ),
-      onBudget: V2Books.single(found, labels.onBudget),
-      offBudget: V2Books.single(found, labels.offBudget),
-      balances: await this.listedBalances(),
+      offBudget: V2Books.single(
+        await this.beside([LABELS.offBudget], offBudget),
+        LABELS.offBudget,
+      ),
+      balances: Object.fromEntries(
+        names.map(name => [name, V2Books.single(found, name)]),
+      ),
     };
   }
 
   /** The Budget, with the rows of the categories named. */
   async budget(categories: string[]): Promise<BudgetBooks> {
-    const labels = LABELS[this.layout].budget;
+    const labels = BUDGET_LABELS[this.layout];
     // On the phone the month's figures share their words with every group's
     // line, so they are read from the summary that leads the page.
     const summary =
@@ -287,11 +293,15 @@ export class V2Books {
       spent: V2Books.single(found, labels.spent),
       income: V2Books.single(income, labels.income),
       monthResult: V2Books.single(found, labels.monthResult),
-      categories:
-        this.layout === 'desktop'
-          ? await this.desktopCategories(categories)
-          : await this.mobileCategories(categories),
+      categories: await this.categories(categories),
     };
+  }
+
+  /** The rows of the categories named, of whichever month is on screen. */
+  async categories(names: string[]): Promise<Record<string, CategoryBooks>> {
+    return this.layout === 'desktop'
+      ? await this.desktopCategories(names)
+      : await this.mobileCategories(names);
   }
 
   /** A row is its name and three columns: budgeted, spent, available. */
@@ -347,24 +357,49 @@ export class V2Books {
     return rows;
   }
 
-  /** The Home, with the balances of the accounts named. */
-  async home(accounts: string[]): Promise<HomeBooks> {
-    const labels = LABELS[this.layout].home;
-    const found = await this.beside([...Object.values(labels), ...accounts]);
-    const spent = V2Books.single(found, labels.spent);
+  /** The income and what is left of it, as both pages word them. */
+  private static cashFlow(found: Record<string, string[][]>) {
+    const isShort = found[LABELS.short].length > 0;
+    const left = V2Books.single(found, isShort ? LABELS.short : LABELS.left);
+    return {
+      income: V2Books.single(found, LABELS.income),
+      // The word says which side of zero it is on; the amount has no sign.
+      left: isShort ? -left : left,
+    };
+  }
+
+  /** Início: what there is, and how the month is going. */
+  async home(): Promise<HomeBooks> {
+    const found = await this.beside([
+      LABELS.available,
+      LABELS.spent,
+      LABELS.income,
+      LABELS.left,
+      LABELS.short,
+    ]);
 
     return {
-      available: V2Books.single(found, labels.available),
-      income: V2Books.single(found, labels.income),
-      // Both layouts print the spending as an amount under its label; the
-      // absolute value keeps the reading independent of that choice.
-      spent: Math.abs(spent),
-      net: V2Books.single(found, labels.net),
-      total: V2Books.single(found, labels.total),
-      balances: Object.fromEntries(
-        accounts.map(name => [name, V2Books.single(found, name)]),
-      ),
+      available: V2Books.single(found, LABELS.available),
+      spent: V2Books.single(found, LABELS.spent),
+      ...V2Books.cashFlow(found),
     };
+  }
+
+  /** Gastos: the month on screen, named by its own name. */
+  async spending(month: string): Promise<MonthBooks> {
+    const found = await this.beside([
+      month,
+      LABELS.income,
+      LABELS.left,
+      LABELS.short,
+    ]);
+
+    return { spent: V2Books.single(found, month), ...V2Books.cashFlow(found) };
+  }
+
+  /** Assinaturas: what is charged every month, added up. */
+  async monthlyCharges(): Promise<number> {
+    return V2Books.single(await this.beside([LABELS.monthly]), LABELS.monthly);
   }
 
   /** The Reports: the indicators that lead the page, on either layout. */

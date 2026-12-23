@@ -9,25 +9,26 @@ import { MobileReportsPage } from './mobile-reports-page';
 import { MobileRulesPage } from './mobile-rules-page';
 import { MobileSchedulesPage } from './mobile-schedules-page';
 import { MobileTransactionEntryPage } from './mobile-transaction-entry-page';
+import { MorePage } from './more-page';
+import type { MoreDestination } from './more-page';
 import { SettingsPage } from './settings-page';
 
 /**
- * Where each destination sits on the phone's bar: a tab with the bar's own
- * label, the raised action in its centre, or an entry behind "Mais".
+ * Where each destination is on the phone: a tab with the bar's own label, or
+ * an entry behind "Mais".
  */
 const DESTINATIONS = {
-  Budget: { route: '/budget', tab: 'Orçamento' },
+  Budget: { route: '/budget', more: 'Orçamento' },
   Accounts: { route: '/accounts', tab: 'Contas' },
-  Transaction: { route: '/transactions/new', action: 'New transaction' },
-  Reports: { route: '/reports', more: 'Reports' },
-  Schedules: { route: '/schedules', more: 'Schedules' },
-  Payees: { route: '/payees', more: 'Payees' },
-  Rules: { route: '/rules', more: 'Rules' },
-  'Bank Sync': { route: '/bank-sync', more: 'Bank Sync' },
-  Settings: { route: '/settings', more: 'Settings' },
+  Reports: { route: '/reports', more: 'Relatórios' },
+  Schedules: { route: '/schedules', more: 'Agendamentos' },
+  Payees: { route: '/payees', more: 'Favorecidos' },
+  Rules: { route: '/rules', more: 'Regras' },
+  'Bank Sync': { route: '/bank-sync', more: 'Sincronização bancária' },
+  Settings: { route: '/settings', more: 'Configurações' },
 } satisfies Record<
   string,
-  { route: string; tab?: string; action?: string; more?: string }
+  { route: string; tab?: string; more?: MoreDestination }
 >;
 
 export class MobileNavigation {
@@ -49,8 +50,7 @@ export class MobileNavigation {
     const destination: {
       route: string;
       tab?: string;
-      action?: string;
-      more?: string;
+      more?: MoreDestination;
     } = DESTINATIONS[pageName];
 
     if (this.page.url().endsWith(destination.route)) {
@@ -61,19 +61,11 @@ export class MobileNavigation {
     await this.navbar.waitFor();
 
     if (destination.tab) {
-      await this.navbar.getByRole('link', { name: destination.tab }).click();
-    } else if (destination.action) {
       await this.navbar
-        .getByRole('button', { name: destination.action })
+        .getByRole('link', { name: destination.tab, exact: true })
         .click();
     } else if (destination.more) {
-      // Everything the upstream sheet revealed by dragging is one tap away,
-      // behind the bar's last entry.
-      await this.navbar.getByRole('button', { name: 'Mais' }).click();
-      await this.page
-        .getByRole('menu')
-        .getByRole('button', { name: destination.more, exact: true })
-        .click();
+      await new MorePage(this.page).goTo(destination.more);
     }
 
     await pageInstance.waitFor();
@@ -96,19 +88,22 @@ export class MobileNavigation {
   }
 
   async goToUncategorizedPage() {
-    // "Categorize" upstream; the phone's budget names the same banner action
-    // "Categorizar transações sem categoria".
-    const button = this.page.getByRole('button', { name: /^Categoriz/ });
-    await button.click();
+    // The budget is where what has no category stands in the way: its banner
+    // is named "Categorizar transações sem categoria".
+    await this.goToBudgetPage();
+    await this.page.getByRole('button', { name: /^Categoriz/ }).click();
 
     return new MobileAccountPage(this.page);
   }
 
+  /** By hand is the exception, so the form is one step away: in Contas. */
   async goToTransactionEntryPage() {
-    return await this.navigateToPage(
-      'Transaction',
-      () => new MobileTransactionEntryPage(this.page),
-    );
+    await this.goToAccountsPage();
+    await this.page.getByRole('button', { name: 'Lançar à mão' }).click();
+
+    const entryPage = new MobileTransactionEntryPage(this.page);
+    await entryPage.waitFor();
+    return entryPage;
   }
 
   async goToReportsPage() {

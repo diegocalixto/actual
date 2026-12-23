@@ -1,45 +1,53 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { MorePage } from './more-page';
+import type { MoreDestination } from './more-page';
+
 export type V2Layout = 'desktop' | 'mobile';
-export type V2PageName = 'home' | 'budget' | 'accounts' | 'reports';
+export type V2PageName =
+  | 'home'
+  | 'spending'
+  | 'accounts'
+  | 'subscriptions'
+  | 'budget'
+  | 'reports';
 
 type Destination = {
   /** What the address starts with once the page is up. */
   route: string;
-  desktop: { link: string; title: string };
-  mobile: { tab: string; title: string } | { more: string; title: RegExp };
-};
+  title: string | RegExp;
+} & (
+  | { /** An entry of the navigation. */ tab: string }
+  | { /** A row of the page "Mais". */ more: MoreDestination }
+);
 
 /**
- * The four destinations, as each layout names them. The rail uses the
- * navigation model's labels; the phone's bar has its own, and keeps Reports
- * behind "Mais".
+ * Where each page is. The rail and the phone's bar carry the same five
+ * entries: four pages and "Mais", which leads to the rest.
  */
 const DESTINATIONS: Record<V2PageName, Destination> = {
-  home: {
-    route: '/home',
-    desktop: { link: 'Overview', title: 'Overview' },
-    mobile: { tab: 'Início', title: 'Início' },
+  home: { route: '/home', tab: 'Início', title: 'Início' },
+  spending: { route: '/spending', tab: 'Gastos', title: 'Gastos' },
+  accounts: { route: '/accounts', tab: 'Contas', title: 'Contas' },
+  subscriptions: {
+    route: '/subscriptions',
+    tab: 'Assinaturas',
+    title: 'Assinaturas',
   },
-  budget: {
-    route: '/budget',
-    desktop: { link: 'Budget', title: 'Orçamento' },
-    mobile: { tab: 'Orçamento', title: 'Orçamento' },
-  },
-  accounts: {
-    route: '/accounts',
-    desktop: { link: 'Accounts', title: 'Accounts' },
-    mobile: { tab: 'Contas', title: 'Contas' },
-  },
-  reports: {
-    route: '/reports',
-    desktop: { link: 'Reports', title: 'Reports' },
-    mobile: { more: 'Reports', title: /^Reports/ },
-  },
+  budget: { route: '/budget', more: 'Orçamento', title: 'Orçamento' },
+  // The phone prints the period in the title too.
+  reports: { route: '/reports', more: 'Relatórios', title: /^Reports/ },
 };
 
-export const V2_PAGES: V2PageName[] = ['home', 'budget', 'accounts', 'reports'];
+export const V2_PAGES: V2PageName[] = [
+  'home',
+  'spending',
+  'accounts',
+  'subscriptions',
+  'budget',
+  'reports',
+];
 
 /** The window each layout is first used in. */
 export const V2_VIEWPORTS = {
@@ -74,7 +82,7 @@ export type Figures = {
 };
 
 /**
- * The frame the four V2 pages share: the navigation, the page's landmark and
+ * The frame the V2 pages share: the navigation, the page's landmark and
  * title, and privacy mode. One model for both layouts, so a test says what it
  * expects of a page and not how each layout happens to reach it.
  */
@@ -95,18 +103,14 @@ export class V2Shell {
     this.title = page.getByRole('heading', { level: 1 });
   }
 
-  /** The label a destination carries in this layout's navigation. */
+  /** The entry of the navigation that is current while a page is open. */
   labelOf(name: V2PageName) {
-    const destination = DESTINATIONS[name][this.layout];
-    return 'more' in destination
-      ? destination.more
-      : 'tab' in destination
-        ? destination.tab
-        : destination.link;
+    const destination = DESTINATIONS[name];
+    return 'tab' in destination ? destination.tab : 'Mais';
   }
 
   titleOf(name: V2PageName) {
-    return DESTINATIONS[name][this.layout].title;
+    return DESTINATIONS[name].title;
   }
 
   routeOf(name: V2PageName) {
@@ -115,21 +119,14 @@ export class V2Shell {
 
   /** Goes to a page the way a person does, and waits until it is that page. */
   async goTo(name: V2PageName) {
-    const destination = DESTINATIONS[name][this.layout];
+    const destination = DESTINATIONS[name];
 
-    if ('more' in destination) {
-      await this.navigation.getByRole('button', { name: 'Mais' }).click();
-      await this.page
-        .getByRole('menu')
-        .getByRole('button', { name: destination.more, exact: true })
+    if ('tab' in destination) {
+      await this.navigation
+        .getByRole('link', { name: destination.tab, exact: true })
         .click();
     } else {
-      await this.navigation
-        .getByRole('link', {
-          name: 'tab' in destination ? destination.tab : destination.link,
-          exact: true,
-        })
-        .click();
+      await new MorePage(this.page).goTo(destination.more);
     }
 
     await this.waitForPage(name);
@@ -142,8 +139,7 @@ export class V2Shell {
       timeout: 45_000,
     });
     await expect(this.main).toBeVisible();
-    // A card that is still computing says so. The slowest — six months of
-    // balances on the phone's Home — lands seconds after everything else.
+    // A card that is still computing says so.
     await expect(this.main.getByText(/^(Carregando|Loading)\b/)).toHaveCount(
       0,
       { timeout: 30_000 },

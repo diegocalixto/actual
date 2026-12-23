@@ -1,5 +1,5 @@
 /**
- * The four V2 pages, read in Portuguese.
+ * The V2 pages, read in Portuguese.
  *
  *   yarn workspace @actual-app/web run playwright test v2-pages-ptbr --browser=chromium
  *
@@ -29,26 +29,35 @@ const CONTEXTS = {
   },
 };
 
-/** "R$ 1.234,56" or "-R$ 312.500,00": the symbol, a point per thousand, a comma. */
-const BRL = /^-?R\$\s?\d{1,3}(\.\d{3})*,\d{2}$/;
+/** "R$ 1.234,56" or "−R$ 312.500,00": the symbol, a point per thousand, a comma. */
+const BRL = /^−?R\$\s?\d{1,3}(\.\d{3})*,\d{2}$/;
 
-type Destination = { tab: string; title: string | RegExp; route: string };
-
-/** The four destinations, as each layout names them in Portuguese. */
-const DESTINATIONS: Record<V2Layout, Destination[]> = {
-  desktop: [
-    { tab: 'Início', title: 'Visão geral', route: '/home' },
-    { tab: 'Orçamento', title: 'Orçamento', route: '/budget' },
-    { tab: 'Contas', title: 'Contas', route: '/accounts' },
-    { tab: 'Relatórios', title: 'Relatórios', route: '/reports' },
-  ],
-  mobile: [
-    { tab: 'Início', title: 'Início', route: '/home' },
-    { tab: 'Orçamento', title: 'Orçamento', route: '/budget' },
-    { tab: 'Contas', title: 'Contas', route: '/accounts' },
-    { tab: 'Relatórios', title: /^Relatórios/, route: '/reports' },
-  ],
+type Destination = {
+  name: string;
+  route: string;
+  title: string | RegExp;
+  /** It is a row of the page "Mais", not an entry of the navigation. */
+  isBehindMore?: boolean;
 };
+
+const DESTINATIONS: Destination[] = [
+  { name: 'Início', title: 'Início', route: '/home' },
+  { name: 'Gastos', title: 'Gastos', route: '/spending' },
+  { name: 'Contas', title: 'Contas', route: '/accounts' },
+  { name: 'Assinaturas', title: 'Assinaturas', route: '/subscriptions' },
+  {
+    name: 'Orçamento',
+    title: 'Orçamento',
+    route: '/budget',
+    isBehindMore: true,
+  },
+  {
+    name: 'Relatórios',
+    title: /^Relatórios/,
+    route: '/reports',
+    isBehindMore: true,
+  },
+];
 
 export function describeV2PagesInPortuguese(layout: V2Layout) {
   test.describe(`V2 pages in pt-BR (${layout})`, () => {
@@ -60,21 +69,22 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
     let title: Locator;
 
     /** Goes to a page through the navigation and waits until it has loaded. */
-    async function goTo(tab: string) {
-      const destination = DESTINATIONS[layout].find(item => item.tab === tab);
+    async function goTo(name: string) {
+      const destination = DESTINATIONS.find(item => item.name === name);
       if (!destination) {
-        throw new Error(`No destination is called ${tab}`);
+        throw new Error(`No destination is called ${name}`);
       }
 
-      const link = navigation.getByRole('link', { name: tab, exact: true });
-      if ((await link.count()) > 0) {
-        await link.click();
-      } else {
-        // The phone keeps Reports behind "Mais".
-        await navigation.getByRole('button', { name: 'Mais' }).click();
-        await page
-          .getByRole('menu')
-          .getByRole('button', { name: tab, exact: true })
+      await navigation
+        .getByRole('link', {
+          name: destination.isBehindMore ? 'Mais' : name,
+          exact: true,
+        })
+        .click();
+      if (destination.isBehindMore) {
+        // A row says its name and then what it is for.
+        await main
+          .getByRole('button', { name: new RegExp(`^${name} `) })
           .click();
       }
 
@@ -121,7 +131,7 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
       navigation = page.getByRole('navigation', { name: 'Principal' });
       main = page.getByRole('main');
       title = page.getByRole('heading', { level: 1 });
-      await expect(title).toHaveText('Orçamento', { timeout: 90_000 });
+      await expect(title).toHaveText('Início', { timeout: 90_000 });
     });
 
     test.afterAll(async () => {
@@ -132,41 +142,58 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
       await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
     });
 
-    test('the navigation names the four pages in Portuguese', async () => {
-      for (const { tab } of DESTINATIONS[layout]) {
-        await goTo(tab);
-
-        // The phone keeps Reports behind "Mais", so nothing on the bar is
-        // current there; everywhere else the bar says where you are.
-        if (layout === 'mobile' && tab === 'Relatórios') {
-          continue;
-        }
+    test('the navigation names its pages in Portuguese', async () => {
+      await expect(navigation.getByRole('link')).toHaveText([
+        'Início',
+        'Gastos',
+        'Contas',
+        'Assinaturas',
+        'Mais',
+      ]);
+      for (const { name, isBehindMore } of DESTINATIONS) {
+        await goTo(name);
         await expect(navigation.locator('[aria-current="page"]')).toHaveText(
-          tab,
+          isBehindMore ? 'Mais' : name,
         );
       }
-
-      // The rail keeps "Mais" at its foot, outside the list of destinations.
-      await expect(page.getByRole('button', { name: 'Mais' })).toBeVisible();
     });
 
-    test('Home is labelled in Portuguese', async () => {
+    test('"Mais" says what each of its pages is for', async () => {
+      await navigation.getByRole('link', { name: 'Mais', exact: true }).click();
+      await expect(title).toHaveText('Mais');
+      await expectLabels([
+        'Acompanhar',
+        'Revisar',
+        'Relatórios',
+        'Planejar',
+        'Orçamento',
+        'Agendamentos',
+        'Aplicativo',
+        'Configurações',
+        'Avançado',
+        'Favorecidos',
+        'Regras',
+        'Etiquetas',
+      ]);
+    });
+
+    test('Início is labelled in Portuguese', async () => {
       await goTo('Início');
 
       await expectLabels([
-        'Saldo nas contas',
-        'Contas no orçamento somadas, cartões já descontados',
-        'Este mês',
-        'Receitas classificadas',
-        'Gastos',
-        // The result by its short title on both layouts, as the Relatórios
-        // name it; the lines under the figures define it.
-        'Resultado',
-        'Contas',
-        // One name for the spending wherever it is printed.
-        'Gastos do mês',
-        'Transações recentes',
+        'Seu dinheiro, já sem os cartões',
+        'nas contas',
+        'Tudo classificado e conferido',
+        // The month by its own name, as pt-BR writes it: the suite's clock
+        // stands in January.
+        'Janeiro',
+        'Você gastou',
+        'Ver gastos',
+        'Próximas cobranças',
+        'Últimos lançamentos',
       ]);
+      await expect(main.getByText(/^Entrou\b/).first()).toBeVisible();
+      await expect(main.getByText(/^(Sobrou|Faltou)\b/).first()).toBeVisible();
       await expectAbsent([
         'Overview',
         'Available balance',
@@ -174,21 +201,33 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
         'This month',
         'Classified receipts',
         'Spending',
-        'Result of classified receipts',
-        'Money in',
-        'Money out',
-        'Monthly net',
-        'Saldo do mês',
         'Accounts',
-        'Spending this month',
         'Recent activity',
-        'On budget',
-        'Off budget',
+        // Names earlier versions of the page gave the same figures.
+        'Saldo nas contas',
+        'Receitas classificadas',
+        'Gastos do mês',
+        'Transações recentes',
       ]);
+    });
 
-      // The month under "Este mês" is written by pt-BR, not by the browser's
-      // default: the suite's clock stands in January.
-      await expect(main.getByText(/^janeiro\b/i).first()).toBeVisible();
+    test('Gastos and Assinaturas are labelled in Portuguese', async () => {
+      await goTo('Gastos');
+      await expectLabels([
+        'Janeiro',
+        'Entrou',
+        'Por categoria',
+        'Categorias',
+        'Lugares',
+      ]);
+      await main.getByRole('button', { name: 'Lugares' }).click();
+      await expect(
+        main.getByRole('heading', { level: 2, name: 'Por lugar' }),
+      ).toBeVisible();
+
+      await goTo('Assinaturas');
+      await expectLabels(['Todo mês', 'Ativas']);
+      await expect(main.getByText(/ por ano$/)).toBeVisible();
     });
 
     test('Budget is labelled in Portuguese', async () => {
@@ -201,12 +240,7 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
         'Receitas − gasto',
       ]);
       if (layout === 'desktop') {
-        await expectLabels([
-          'Receitas',
-          'Seus envelopes',
-          'Disponível',
-          'Transações recentes',
-        ]);
+        await expectLabels(['Receitas', 'Por categoria', 'Disponível']);
         // The line under the band names the engine's figures for what they are.
         await expect(
           main.getByText(/^Números do orçamento por envelopes:/),
@@ -232,87 +266,66 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
     test('Accounts is labelled in Portuguese, and money is written in reais', async () => {
       await goTo('Contas');
 
-      await expectLabels(['Saldo total', 'No orçamento', 'Fora do orçamento']);
-      await expect(
-        page.getByRole('button', { name: 'Adicionar conta' }).first(),
-      ).toBeVisible();
-      if (layout === 'desktop') {
-        await expectLabels([
-          'vs. mês anterior',
-          'Evolução do saldo',
-          'Distribuição das contas',
-        ]);
-        await expect(
-          main.getByRole('button', { name: 'Todas as transações' }),
-        ).toBeVisible();
-      }
+      await expectLabels([
+        'Tudo somado, já sem os cartões',
+        'Fora das contas do dia a dia',
+        'Lançada à mão',
+        'Lançar à mão',
+        'Todos os lançamentos',
+        'Adicionar conta',
+      ]);
       await expectAbsent([
         'Accounts',
         'Total balance',
-        'vs last month',
         'On budget',
         'Off budget',
         'Add account',
-        'Balance over time',
-        'Account distribution',
+        // Names earlier versions of the page gave the same figures.
+        'Saldo total',
+        'No orçamento',
+        'Fora do orçamento',
       ]);
 
-      await expect(page.getByTestId('accounts-total-balance')).toHaveText(BRL);
+      const balances = main
+        .getByRole('group', { name: 'Contas', exact: true })
+        .getByText(BRL);
+      expect(await balances.count()).toBeGreaterThan(1);
     });
 
     test('Reports is labelled in Portuguese', async () => {
       await goTo('Relatórios');
 
-      // One page in two arrangements: the phone leaves the ranked list to
-      // the ring's legend and lists the detailed reports instead.
-      for (const card of layout === 'desktop'
-        ? [
-            'Principais categorias',
-            'Gastos por categoria',
-            'Comparativo mensal',
-          ]
-        : [
-            'Gastos por categoria',
-            'Comparativo mensal',
-            'Relatórios detalhados',
-          ]) {
+      // One page in two arrangements: the phone lists the detailed reports
+      // the desktop keeps behind the chart's menu.
+      for (const card of [
+        'Gastos por categoria',
+        'Comparativo mensal',
+        ...(layout === 'mobile' ? ['Relatórios detalhados'] : []),
+      ]) {
         await expect(
           main.getByRole('heading', { level: 2, name: card, exact: true }),
         ).toBeVisible();
       }
       await expectLabels([
-        'Receitas classificadas',
+        'Receitas',
         'Gastos',
         // The tile's title, short, as the chart's legend names it too; the
         // strip under the tiles defines the figure.
         'Resultado',
         'Taxa de poupança',
-        'Receitas classificadas, gastos e resultado',
-        'Receitas classificadas (média)',
+        'Receitas, gastos e resultado',
+        'Receitas (média)',
         'Gastos (média)',
         'Resultado (média)',
       ]);
-      // The strip under the tiles states the counting rules, in Portuguese —
-      // on a phone, behind "Como calculamos", which has to open it.
-      if (layout === 'mobile') {
-        const howWeCount = main.getByRole('button', {
-          name: 'Como calculamos',
-        });
-        await expect(howWeCount).toHaveAttribute('aria-expanded', 'false');
-        await howWeCount.click();
-        await expect(howWeCount).toHaveAttribute('aria-expanded', 'true');
-      }
+      // The counting rules are stated in Portuguese, behind "Como calculamos",
+      // which has to open them.
+      const howWeCount = main.getByRole('button', { name: 'Como calculamos' });
+      await expect(howWeCount).toHaveAttribute('aria-expanded', 'false');
+      await howWeCount.click();
+      await expect(howWeCount).toHaveAttribute('aria-expanded', 'true');
       await expect(main.getByText(/^Como esta página conta:/)).toBeVisible();
       if (layout === 'desktop') {
-        await expectLabels([
-          'Total das receitas classificadas',
-          'Total de gastos',
-          'Resultado do período',
-          'Para onde foi o seu dinheiro',
-          'Categoria',
-          'Valor',
-          '% do total',
-        ]);
         await expect(
           page.getByRole('button', { name: 'Relatórios detalhados' }),
         ).toBeVisible();
@@ -337,8 +350,11 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
       ).toHaveText(/^[A-ZÇ][a-zç]+ de \d{4}$/);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);
-      // A comparison names the month it is against, in lower case.
-      await expect(main.getByText(/^vs\. [a-zç]+$/).first()).toBeVisible();
+      // A comparison names the month it is against, in lower case, and up to
+      // which day while this one is still running.
+      await expect(
+        main.getByText(/^vs\. [a-zç]+ até dia 1$/).first(),
+      ).toBeVisible();
       // A count of months takes the plural the language gives it.
       await expect(
         main.getByText(/^(Último 1 mês|Últimos \d+ meses)$/),
@@ -405,11 +421,7 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
       if (layout === 'desktop') {
         // The register of an account, where a transaction is entered.
         await goTo('Contas');
-        await page
-          .getByTestId('account-list-item')
-          .filter({ hasText: 'Bank of America' })
-          .first()
-          .click();
+        await main.getByRole('button', { name: /^Bank of America / }).click();
         await page.getByTestId('transaction-table').waitFor();
 
         for (const name of ['Nova transação', 'Importar', 'Filtrar']) {
@@ -443,8 +455,9 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
         await page.getByTestId('cancel-button').click();
       } else {
         // The form a transaction is entered on.
-        await navigation
-          .getByRole('button', { name: 'Nova transação' })
+        await goTo('Contas');
+        await page
+          .getByRole('button', { name: 'Lançar à mão', exact: true })
           .click();
         const form = page.getByTestId('transaction-form');
         await form.waitFor();
@@ -550,10 +563,15 @@ export function describeV2PagesInPortuguese(layout: V2Layout) {
       });
       await page.goto('/');
       await page.getByRole('button', { name: 'Criar meu orçamento' }).click();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Orçamento',
-        { timeout: 90_000 },
-      );
+      const title = page.getByRole('heading', { level: 1 });
+      await expect(title).toHaveText('Início', { timeout: 90_000 });
+      // The Budget is where every category of the file is listed.
+      await page.getByRole('link', { name: 'Mais', exact: true }).click();
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: /^Orçamento / })
+        .click();
+      await expect(title).toHaveText('Orçamento');
     });
 
     test.afterAll(async () => {

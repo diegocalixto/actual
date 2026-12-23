@@ -48,7 +48,9 @@ export class MobileAccountPage {
     if (!balanceText) {
       throw new Error('Failed to get balance.');
     }
-    return parseInt(balanceText, 10);
+    // "R$ 1,234.56", with a minus of its own ahead of the symbol.
+    const amount = Number(balanceText.replace(/[^\d.]/g, ''));
+    return balanceText.startsWith('−') ? -amount : amount;
   }
 
   /**

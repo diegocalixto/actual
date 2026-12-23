@@ -72,13 +72,6 @@ test.describe('Accounts', () => {
     await expect(page).toMatchThemeScreenshots();
   });
 
-  test('right clicking an account in sidebar opens context menu', async () => {
-    await navigation.rightClickAccount('Roth IRA');
-    const menu = page.getByRole('menu');
-    await expect(menu).toBeVisible();
-    await expect(menu.getByRole('button', { name: 'Rename' })).toBeVisible();
-  });
-
   test('right clicking a transaction row opens context menu', async () => {
     accountPage = await navigation.createAccount({
       name: 'New Account',
@@ -180,17 +173,17 @@ test.describe('Accounts', () => {
     await expect(accountPage.selectButton).toHaveText('2 transactions');
   });
 
-  test.describe('On Budget Accounts', () => {
+  test.describe('All accounts', () => {
     // Reset filters
     test.afterEach(async () => {
       await accountPage.removeFilter(0);
     });
 
     test('creates a transfer from two existing transactions', async () => {
-      accountPage = await navigation.goToAccountPage('On budget');
+      accountPage = await navigation.goToAccountPage('All accounts');
       await accountPage.waitFor();
 
-      await expect(accountPage.accountName).toHaveText('On Budget Accounts');
+      await expect(accountPage.accountName).toHaveText('All Accounts');
 
       await accountPage.filterByNote('Test Acc Transfer');
 

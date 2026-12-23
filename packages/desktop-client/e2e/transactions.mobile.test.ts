@@ -26,7 +26,7 @@ test.describe('Mobile Transactions', () => {
     await page?.close();
   });
 
-  test('creates a transaction via footer button', async () => {
+  test('creates a transaction by hand from the accounts page', async () => {
     const transactionEntryPage = await navigation.goToTransactionEntryPage();
     await expect(page).toMatchThemeScreenshots();
 
@@ -81,7 +81,7 @@ test.describe('Mobile Transactions', () => {
 
   test('creates a transaction from `/accounts/:id` page', async () => {
     const accountsPage = await navigation.goToAccountsPage();
-    const accountPage = await accountsPage.openNthAccount(2);
+    const accountPage = await accountsPage.openAccount('Ally Savings');
     const transactionEntryPage = await accountPage.clickCreateTransaction();
 
     await expect(transactionEntryPage.header).toHaveText('New Transaction');
@@ -102,7 +102,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(accountPage.transactions.nth(0)).toHaveText(
-      'KrogerClothing-12.34',
+      'KrogerClothing−R$ 12,34',
     );
   });
 
@@ -134,7 +134,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(uncategorizedPage.transactions.nth(0)).toHaveText(
-      'KrogerUncategorized-12.34',
+      'KrogerAlly Savings−R$ 12,34',
     );
     await expect(page).toMatchThemeScreenshots();
   });
@@ -171,7 +171,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(uncategorizedPage.transactions.nth(0)).toHaveText(
-      '(No payee)Uncategorized-12.35',
+      '(No payee)Ally Savings−R$ 12,35',
     );
     await expect(page).toMatchThemeScreenshots();
   });
