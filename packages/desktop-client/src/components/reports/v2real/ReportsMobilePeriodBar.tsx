@@ -19,8 +19,6 @@ type ReportsMobilePeriodBarProps = {
   period: ReportsPeriodControl;
   /** "1 ago – 31 ago de 2026": the days the month on screen runs across. */
   rangeLabel: string;
-  /** Which accounts every figure below counts. */
-  scopeLabel: string;
 };
 
 /**
@@ -32,13 +30,11 @@ type ReportsMobilePeriodBarProps = {
  * with nowhere to go stays in place, dimmed, so the month does not shift under
  * a thumb when the first or the current month is reached.
  *
- * Under them, in the page's quietest type, what the figures are counted over:
- * the days, and the accounts.
+ * Under them, in the page's quietest type, the days the figures count.
  */
 export function ReportsMobilePeriodBar({
   period,
   rangeLabel,
-  scopeLabel,
 }: ReportsMobilePeriodBarProps) {
   const { t } = useTranslation();
 
@@ -97,7 +93,7 @@ export function ReportsMobilePeriodBar({
           color: 'var(--dfl-text-3)',
         }}
       >
-        {rangeLabel} · {scopeLabel}
+        {rangeLabel}
       </Text>
     </View>
   );

@@ -89,7 +89,11 @@ export function ReportsHeroChart({
   detailReports,
   compact = false,
 }: ReportsHeroChartProps) {
-  const [hover, setHover] = useState<number | null>(defaultHoverIndex);
+  // Until it is pointed at, the plot reads its default day. That is worked out
+  // here and not kept: a month opens on the days of the one before it, for as
+  // long as its own take to arrive.
+  const [pointed, setPointed] = useState<number | 'nothing' | null>(null);
+  const hover = pointed === 'nothing' ? null : (pointed ?? defaultHoverIndex);
   const plotHeight = compact ? COMPACT_PLOT_HEIGHT : PLOT_HEIGHT;
 
   /** The day a pointer is over, from where it is across the plot. */
@@ -187,14 +191,14 @@ export function ReportsHeroChart({
                 // only finished pointing: the day it chose stays.
                 onPointerLeave={event => {
                   if (event.pointerType === 'mouse') {
-                    setHover(null);
+                    setPointed('nothing');
                   }
                 }}
                 onPointerDown={event =>
-                  setHover(dayAt(event.clientX, event.currentTarget))
+                  setPointed(dayAt(event.clientX, event.currentTarget))
                 }
                 onPointerMove={event =>
-                  setHover(dayAt(event.clientX, event.currentTarget))
+                  setPointed(dayAt(event.clientX, event.currentTarget))
                 }
               >
                 <defs>

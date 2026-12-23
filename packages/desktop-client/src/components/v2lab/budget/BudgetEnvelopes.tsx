@@ -42,7 +42,7 @@ const AMOUNT_COLUMN = 116;
 const ROW_GAP = 18;
 const ROW_PADDING_X = 22;
 const TILE_SIZE = 40;
-const NAME_COLUMN = 158;
+const NAME_COLUMN = 230;
 const NAME_COLUMN_MIN = 120;
 const BAR_MIN = 60;
 /** The row's trailing chevron: a 16px glyph in a button padded by 2px. */

@@ -2,21 +2,18 @@ import React from 'react';
 import type { ReactNode } from 'react';
 import { Trans } from 'react-i18next';
 
-import { SvgFilter2 } from '@actual-app/components/icons/v2';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
 import { MonthChip } from '#components/v2lab/MonthChip';
 
 import { EmptyPanel } from './EmptyPanel';
-import { LabPill } from './LabPill';
 import { ReportsBreakdown } from './ReportsBreakdown';
 import type { ReportsBreakdownData } from './ReportsBreakdown';
 import { ReportsCategoryDonut } from './ReportsCategoryDonut';
 import { ReportsHeroChart } from './ReportsHeroChart';
 import { ReportsKpis } from './ReportsKpis';
 import { ReportsMonthlyComparison } from './ReportsMonthlyComparison';
-import { capitaliseMonth } from './reportsPeriodControl';
 import type {
   ReportsDetailLink,
   ReportsPeriodControl,
@@ -49,7 +46,6 @@ type Comparison = {
 
 export type ReportsViewData = {
   periodLabel: string;
-  scopeLabel: string;
   previousPeriodLabel: string;
   kpis: {
     income: { value: number; change: number | null };
@@ -140,16 +136,13 @@ export function ReportsView({ data }: { data: ReportsViewData }) {
             </Text>
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <MonthChip
-              label={data.periodLabel}
-              onPrevious={period.onPrevious}
-              onNext={period.onNext}
-              canGoPrevious={period.canGoPrevious}
-              canGoNext={period.canGoNext}
-            />
-            <LabPill Icon={SvgFilter2}>{data.scopeLabel}</LabPill>
-          </View>
+          <MonthChip
+            label={data.periodLabel}
+            onPrevious={period.onPrevious}
+            onNext={period.onNext}
+            canGoPrevious={period.canGoPrevious}
+            canGoNext={period.canGoNext}
+          />
         </View>
 
         {!data.isLoading && <ReportsFigures data={data} />}
@@ -181,7 +174,7 @@ function ReportsFigures({ data }: { data: ReportsViewData }) {
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
         {/* Left, and dominant: how the period unfolded. */}
-        <View style={{ flex: '1.62 1 0', minWidth: 0, gap: 16 }}>
+        <View style={{ flex: '1.25 1 0', minWidth: 0, gap: 16 }}>
           {hasSeries ? (
             <ReportsHeroChart
               // A new period is a new plot: the day last pointed at may not
@@ -211,12 +204,6 @@ function ReportsFigures({ data }: { data: ReportsViewData }) {
               categories={data.categories}
               onOpenCategory={data.onOpenCategory}
               total={data.totals.expenses}
-              // "This month" is true of the current month alone.
-              periodLabel={
-                !period.isCurrentMonth
-                  ? capitaliseMonth(period.monthLabel)
-                  : undefined
-              }
             />
           ) : (
             <EmptyPanel>

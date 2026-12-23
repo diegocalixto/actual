@@ -13,7 +13,6 @@ import { fittedFontSize } from '#components/v2lab/LabStyle';
 import { CardLink } from './CardLink';
 import { ChangeChip } from './ChangeChip';
 import { CardHeading, LabCard } from './LabCard';
-import { LabPill } from './LabPill';
 import { formatChange, formatCurrency } from './reportsMoney';
 import { SERIES } from './reportsTokens';
 
@@ -91,11 +90,11 @@ export function ReportsMonthlyComparison({
         <CardHeading
           title={<Trans>Monthly comparison</Trans>}
           action={
-            <LabPill>
+            <Text style={{ fontSize: 12.5, color: 'var(--dfl-text-3)' }}>
               <Trans count={monthCount}>
                 Last {{ count: monthCount }} months
               </Trans>
-            </LabPill>
+            </Text>
           }
         />
 

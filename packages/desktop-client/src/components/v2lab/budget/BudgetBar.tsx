@@ -17,13 +17,14 @@ type BudgetBarProps = {
  * The fill length *is* the ratio between the two amounts printed on the same
  * row — nothing decorative, nothing padded to look full. A floor of 2% keeps a
  * barely-touched envelope from reading as a rendering fault; past that the
- * length is linear, so two bars can be compared by eye. Overspend switches the
+ * length is linear, so two bars can be compared by eye. With nothing spent, or
+ * no limit to measure it against, the bar is empty. Overspend switches the
  * fill to the negative colour and pins it at full width, because "more than
  * everything" has no length.
  */
 export function BudgetBar({ ratio, hue }: BudgetBarProps) {
   const isOverspent = ratio > 1;
-  const filled = Math.max(0.02, Math.min(1, ratio));
+  const filled = ratio > 0 ? Math.max(0.02, Math.min(1, ratio)) : 0;
   const color = isOverspent ? 'var(--dfl-negative)' : BUDGET_HUE[hue];
 
   return (

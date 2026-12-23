@@ -171,7 +171,6 @@ export function useRealReportsData(
 
     return {
       periodLabel,
-      scopeLabel: t('Contas no orçamento'),
       // After "vs.", so in the lower case Portuguese gives a month's name.
       previousPeriodLabel: isUnderWay
         ? t('{{month}} até dia {{day}}', {

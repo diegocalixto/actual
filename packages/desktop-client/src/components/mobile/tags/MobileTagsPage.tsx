@@ -11,7 +11,6 @@ import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import type { TagEntity } from '@actual-app/core/types/models';
 
 import { Search } from '#components/common/Search';
-import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import {
   mobileHeaderIconButtonStyle,
   MobilePageHeader,
@@ -31,7 +30,6 @@ import {
 import { MobileTagEditView } from './MobileTagEditView';
 import { TagsList } from './TagsList';
 import { TagsMenuButton } from './TagsMenuButton';
-import { useGoBack } from './useGoBack';
 
 /**
  * Tags on a phone. The list, its filter and its menu live at `/tags`; a tag
@@ -42,9 +40,6 @@ export function MobileTagsPage() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  // "Mais" is a menu, not a screen: back returns wherever it was opened from,
-  // and a page opened cold falls back to the home screen.
-  const goBack = useGoBack('/home');
   const { showUndoNotification } = useUndo();
   const [searchParams] = useSearchParams();
   const [filter, setFilter] = useState('');
@@ -120,7 +115,6 @@ export function MobileTagsPage() {
       header={
         <MobilePageHeader
           title={t('Tags')}
-          leftContent={<MobileBackButton onPress={goBack} />}
           rightContent={
             <Button
               variant="bare"

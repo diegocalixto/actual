@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
@@ -16,7 +15,6 @@ import { currencySymbol } from '#components/v2lab/LabStyle';
 
 import { CardLink } from './CardLink';
 import { CardHeading, LabCard } from './LabCard';
-import { LabPill } from './LabPill';
 import { formatCompact, formatPercent, formatPlain } from './reportsMoney';
 import { CATEGORY_HUE } from './reportsTokens';
 import type { ExpenseCategory } from './reportsTypes';
@@ -26,11 +24,6 @@ type ReportsCategoryDonutProps = {
   total: number;
   /** How many categories the legend opens on. The ring always draws them all. */
   limit?: number;
-  /**
-   * What the pill beside the title says the ring covers. Absent ⇒ the current
-   * month. `null` ⇒ no pill, for a page that states its period somewhere else.
-   */
-  periodLabel?: ReactNode;
   /** The phone's arrangement: legend rows a finger's height. */
   compact?: boolean;
   /**
@@ -46,7 +39,7 @@ const SLICE_GAP = 2.5;
 const SIZE = 150;
 const STROKE = 30;
 /** Below this the legend's name column is too narrow to read a name in. */
-const LEGEND_MIN_WIDTH = 250;
+const LEGEND_MIN_WIDTH = 320;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -67,7 +60,6 @@ export function ReportsCategoryDonut({
   categories,
   total,
   limit = 6,
-  periodLabel,
   compact = false,
   onOpenCategory,
 }: ReportsCategoryDonutProps) {
@@ -83,14 +75,7 @@ export function ReportsCategoryDonut({
       <View
         style={{ padding: 'var(--dfr-card-padding, 16px 20px 14px)', gap: 13 }}
       >
-        <CardHeading
-          title={<Trans>Expenses by category</Trans>}
-          action={
-            periodLabel === null ? undefined : (
-              <LabPill>{periodLabel ?? <Trans>This month</Trans>}</LabPill>
-            )
-          }
-        />
+        <CardHeading title={<Trans>Expenses by category</Trans>} />
 
         {/* Ring and legend sit side by side wherever the legend keeps room
             for a category's name. In a narrower card the rigid columns — the

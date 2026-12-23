@@ -111,11 +111,7 @@ export function V2MobileReports() {
       >
         <ReportsMobileStyle />
 
-        <ReportsMobilePeriodBar
-          period={period}
-          rangeLabel={data.periodLabel}
-          scopeLabel={data.scopeLabel}
-        />
+        <ReportsMobilePeriodBar period={period} rangeLabel={data.periodLabel} />
 
         {/* Before the first period arrives, every figure would be a zero. */}
         {!data.isLoading && (
@@ -181,8 +177,6 @@ export function V2MobileReports() {
                 // The legend is this screen's ranking, so it opens on the five
                 // the desktop's ranked list opens on.
                 limit={5}
-                // The period is stated once, at the top of the screen.
-                periodLabel={null}
               />
             ) : (
               // With no transaction at all, the panel above has already said so.

@@ -186,7 +186,9 @@ function ChargeRow({
     due: t('Esperada {{day}}, ainda não apareceu', { day: next }),
     stopped: t('Última em {{day}}', { day: formatDay(charge.lastDate) }),
   }[charge.status];
-  const { previousAmount } = charge;
+  // What a charge that stopped used to cost is of no use to anyone.
+  const previousAmount =
+    charge.status === 'stopped' ? null : charge.previousAmount;
   const hasRisen = previousAmount !== null && charge.amount > previousAmount;
 
   return (
