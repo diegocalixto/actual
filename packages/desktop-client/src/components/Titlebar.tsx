@@ -5,23 +5,17 @@ import { Route, Routes, useLocation } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
 import { SvgArrowLeft } from '@actual-app/components/icons/v1';
-import {
-  SvgAlertTriangle,
-  SvgViewHide,
-  SvgViewShow,
-} from '@actual-app/components/icons/v2';
+import { SvgAlertTriangle } from '@actual-app/components/icons/v2';
 import { SpaceBetween } from '@actual-app/components/space-between';
 import type { CSSProperties } from '@actual-app/components/styles';
-import { styles } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { listen } from '@actual-app/core/platform/client/connection';
 import { isDevelopmentEnvironment } from '@actual-app/core/shared/environment';
-import { css } from '@emotion/css';
 
 import { sync } from '#app/appSlice';
+import { LineIcon } from '#components/kit/LineIcon';
 import { SharedArrayBufferWarning } from '#components/SharedArrayBufferWarning';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
@@ -31,7 +25,6 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useDispatch } from '#redux';
 
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
-import { AnimatedRefresh } from './AnimatedRefresh';
 import { MonthCountSelector } from './budget/MonthCountSelector';
 import { HelpMenu } from './HelpMenu';
 import { LoggedInUser } from './LoggedInUser';
@@ -47,8 +40,6 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
   const [isPrivacyEnabledPref, setPrivacyEnabledPref] =
     useSyncedPref('isPrivacyEnabled');
   const isPrivacyEnabled = String(isPrivacyEnabledPref) === 'true';
-
-  const privacyIconStyle = { width: 15, height: 15 };
 
   useHotkeys(
     'shift+ctrl+p, shift+cmd+p, shift+meta+p',
@@ -83,106 +74,44 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
         onPress={() => setPrivacyEnabledPref(String(!isPrivacyEnabled))}
         style={style}
       >
-        {isPrivacyEnabled ? (
-          <SvgViewHide style={privacyIconStyle} />
-        ) : (
-          <SvgViewShow style={privacyIconStyle} />
-        )}
+        <LineIcon name={isPrivacyEnabled ? 'eyeOff' : 'eye'} size={21} />
       </Button>
     </Tooltip>
   );
 }
 
-type ServerSyncButtonProps = {
-  style?: CSSProperties;
-  isMobile?: boolean;
-};
-function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
+type SyncProblem = 'offline' | 'local' | 'disabled' | 'error';
+
+/**
+ * Saving to the server is the app's own business and needs no button: this is
+ * here only while it is not working, to say why and to try again.
+ */
+function ServerSyncButton() {
   const { t } = useTranslation();
   const [cloudFileId] = useMetadataPref('cloudFileId');
   const dispatch = useDispatch();
-  const [syncing, setSyncing] = useState(false);
-  const [syncState, setSyncState] = useState<
-    null | 'offline' | 'local' | 'disabled' | 'error'
-  >(null);
+  const [problem, setProblem] = useState<SyncProblem | null>(null);
 
-  useEffect(() => {
-    const unlisten = listen('sync-event', event => {
-      if (event.type === 'start') {
-        setSyncing(true);
-        setSyncState(null);
-      } else {
-        // Give the layout some time to apply the starting animation
-        // so we always finish it correctly even if it's almost
-        // instant
-        setTimeout(() => {
-          setSyncing(false);
-        }, 200);
-      }
-
-      if (event.type === 'error') {
-        // Use the offline state if either there is a network error or
-        // if this file isn't a "cloud file". You can't sync a local
-        // file.
-        if (event.subtype === 'network') {
-          setSyncState('offline');
-        } else if (!cloudFileId) {
-          setSyncState('local');
-        } else {
-          setSyncState('error');
+  useEffect(
+    () =>
+      listen('sync-event', event => {
+        if (event.type === 'start') {
+          setProblem(null);
+        } else if (event.type === 'error') {
+          // A network error, or a file no server knows about.
+          setProblem(
+            event.subtype === 'network'
+              ? 'offline'
+              : cloudFileId
+                ? 'error'
+                : 'local',
+          );
+        } else if (event.type === 'success') {
+          setProblem(event.syncDisabled ? 'disabled' : null);
         }
-      } else if (event.type === 'success') {
-        setSyncState(event.syncDisabled ? 'disabled' : null);
-      }
-    });
-
-    return unlisten;
-  }, [cloudFileId]);
-
-  const mobileColor =
-    syncState === 'error'
-      ? theme.errorText
-      : syncState === 'disabled' ||
-          syncState === 'offline' ||
-          syncState === 'local'
-        ? theme.mobileHeaderTextSubdued
-        : theme.mobileHeaderText;
-  const desktopColor =
-    syncState === 'error'
-      ? theme.errorTextDark
-      : syncState === 'disabled' ||
-          syncState === 'offline' ||
-          syncState === 'local'
-        ? theme.buttonBareDisabledText
-        : theme.buttonBareText;
-
-  const activeStyle = isMobile
-    ? {
-        color: mobileColor,
-      }
-    : {};
-
-  const hoveredStyle = isMobile
-    ? {
-        color: mobileColor,
-        background: theme.mobileHeaderTextHover,
-      }
-    : {};
-
-  const mobileIconStyle = {
-    color: mobileColor,
-    justifyContent: 'center',
-    margin: 10,
-    paddingLeft: 5,
-    paddingRight: 3,
-  };
-
-  const mobileTextStyle = {
-    ...styles.text,
-    fontWeight: 500,
-    marginLeft: 2,
-    marginRight: 5,
-  };
+      }),
+    [cloudFileId],
+  );
 
   const onSync = () => dispatch(sync());
 
@@ -197,60 +126,38 @@ function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
     [onSync],
   );
 
-  const tooltipContent =
-    syncState === 'error' ? (
-      <Trans>Sync error — click to retry</Trans>
-    ) : syncState === 'offline' ? (
-      <Trans>Offline — will sync when reconnected</Trans>
-    ) : syncState === 'local' ? (
-      <Trans>Local file, not connected to a server</Trans>
-    ) : syncState === 'disabled' ? (
-      <Trans>Syncing disabled for this file</Trans>
-    ) : (
-      <Trans>
-        Sync with your server to back up this file and access it on other
-        devices
-      </Trans>
-    );
+  if (problem === null) {
+    return null;
+  }
 
   return (
-    <Tooltip placement="bottom end" content={tooltipContent}>
+    <Tooltip
+      placement="bottom end"
+      content={
+        problem === 'error' ? (
+          <Trans>Sync error — click to retry</Trans>
+        ) : problem === 'offline' ? (
+          <Trans>Offline — will sync when reconnected</Trans>
+        ) : problem === 'local' ? (
+          <Trans>Local file, not connected to a server</Trans>
+        ) : (
+          <Trans>Syncing disabled for this file</Trans>
+        )
+      }
+    >
       <Button
         variant="bare"
         aria-label={t('Server Sync')}
-        className={css({
-          ...(isMobile
-            ? {
-                ...style,
-                WebkitAppRegion: 'none',
-                ...mobileIconStyle,
-              }
-            : {
-                ...style,
-                WebkitAppRegion: 'none',
-                color: desktopColor,
-              }),
-          '&[data-hovered]': hoveredStyle,
-          '&[data-pressed]': activeStyle,
-        })}
         onPress={onSync}
-        isDisabled={syncState === 'offline'}
-        aria-disabled={syncState === 'offline'}
+        isDisabled={problem === 'offline'}
+        style={{
+          color:
+            problem === 'error'
+              ? theme.errorText
+              : theme.buttonBareDisabledText,
+        }}
       >
-        {isMobile ? (
-          syncState === 'error' ? (
-            <SvgAlertTriangle width={14} height={14} />
-          ) : (
-            <AnimatedRefresh width={18} height={18} animating={syncing} />
-          )
-        ) : syncState === 'error' ? (
-          <SvgAlertTriangle width={13} />
-        ) : (
-          <AnimatedRefresh animating={syncing} />
-        )}
-        <Text style={isMobile ? { ...mobileTextStyle } : null}>
-          {syncState === 'disabled' ? ` ${t('Disabled')}` : null}
-        </Text>
+        <SvgAlertTriangle width={17} height={17} />
       </Button>
     </Tooltip>
   );
@@ -313,7 +220,7 @@ export function ShellHeaderActions() {
       <PrivacyButton />
       {serverURL ? <ServerSyncButton /> : null}
       <SharedArrayBufferWarning />
-      <LoggedInUser />
+      <LoggedInUser isCompact />
       <HelpMenu />
     </SpaceBetween>
   );

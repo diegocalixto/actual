@@ -1,27 +1,22 @@
-import React, { useRef } from 'react';
-import type { RefObject } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgArrowButtonRight1 } from '@actual-app/components/icons/v2';
-import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { q } from '@actual-app/core/shared/query';
 import type { Query } from '@actual-app/core/shared/query';
 import { getScheduledAmount } from '@actual-app/core/shared/schedules';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
 import type { AccountEntity } from '@actual-app/core/types/models';
-import { useHover } from 'usehooks-ts';
+import { css } from '@emotion/css';
 
 import { FinancialText } from '#components/FinancialText';
+import { HeadChip, HeadFigure } from '#components/kit/PlaceHead';
 import { PrivacyFilter } from '#components/PrivacyFilter';
-import { CellValue, CellValueText } from '#components/spreadsheet/CellValue';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useFormat } from '#hooks/useFormat';
 import { useSelectedItems } from '#hooks/useSelected';
 import { useSheetValue } from '#hooks/useSheetValue';
-import type { Binding } from '#spreadsheet';
 
 type DetailedBalanceProps = {
   name: string;
@@ -36,22 +31,15 @@ function DetailedBalance({
 }: DetailedBalanceProps) {
   const format = useFormat();
   return (
-    <Text
-      style={{
-        borderRadius: 4,
-        padding: '4px 6px',
-        color: theme.pillText,
-        backgroundColor: theme.pillBackground,
-      }}
-    >
+    <HeadChip>
       {name}{' '}
       <PrivacyFilter>
-        <FinancialText style={{ fontWeight: 600 }}>
+        <FinancialText style={{ fontWeight: 700 }}>
           {!isExactBalance && '~ '}
           {format(balance, 'financial')}
         </FinancialText>
       </PrivacyFilter>
-    </Text>
+    </HeadChip>
   );
 }
 
@@ -131,22 +119,6 @@ export function SelectedBalance({
   );
 }
 
-type FilteredBalanceProps = {
-  filteredAmount?: number | null;
-};
-
-function FilteredBalance({ filteredAmount }: FilteredBalanceProps) {
-  const { t } = useTranslation();
-
-  return (
-    <DetailedBalance
-      name={t('Filtered balance:')}
-      balance={filteredAmount ?? 0}
-      isExactBalance
-    />
-  );
-}
-
 type MoreBalancesProps = {
   balanceQuery: { name: `balance-query-${string}`; query: Query };
 };
@@ -184,6 +156,10 @@ type BalancesProps = {
   filteredAmount?: number | null;
 };
 
+/**
+ * What the lines on screen add up to: a filter's own total while there is one,
+ * else the balance. Pressing it shows how much of it was ticked off.
+ */
 export function Balances({
   balanceQuery,
   showExtraBalances,
@@ -192,9 +168,11 @@ export function Balances({
   isFiltered,
   filteredAmount,
 }: BalancesProps) {
+  const { t } = useTranslation();
   const selectedItems = useSelectedItems();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const isButtonHovered = useHover(buttonRef as RefObject<HTMLButtonElement>);
+  const balance = useSheetValue<'balance', `balance-query-${string}`>(
+    balanceQuery,
+  );
 
   return (
     <View
@@ -202,59 +180,29 @@ export function Balances({
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
-        marginTop: -5,
-        marginLeft: -5,
-        gap: 10,
+        gap: '8px 14px',
       }}
     >
       <Button
-        ref={buttonRef}
         data-testid="account-balance"
         variant="bare"
+        aria-expanded={showExtraBalances}
+        aria-label={t('Mostrar o que já foi conferido')}
         onPress={onToggleExtraBalances}
-        style={{
-          paddingTop: 1,
-          paddingBottom: 1,
-        }}
+        className={css({
+          padding: 0,
+          border: 0,
+          borderRadius: 10,
+          color: 'inherit',
+          '&[data-hovered], &[data-pressed]': {
+            color: 'inherit',
+            opacity: 0.88,
+          },
+        })}
       >
-        <CellValue
-          binding={
-            { ...balanceQuery, value: 0 } as Binding<
-              'balance',
-              `balance-query-${string}`
-            >
-          }
-          type="financial"
-        >
-          {props => (
-            <CellValueText
-              {...props}
-              style={{
-                fontSize: 22,
-                fontWeight: 400,
-                color:
-                  props.value < 0
-                    ? theme.numberNegative
-                    : props.value > 0
-                      ? theme.numberPositive
-                      : theme.pageTextSubdued,
-              }}
-            />
-          )}
-        </CellValue>
-
-        <SvgArrowButtonRight1
-          style={{
-            width: 10,
-            height: 10,
-            marginLeft: 10,
-            color: theme.pillText,
-            transform: showExtraBalances ? 'rotateZ(180deg)' : 'rotateZ(0)',
-            opacity:
-              isButtonHovered || selectedItems.size > 0 || showExtraBalances
-                ? 1
-                : 0,
-          }}
+        <HeadFigure
+          value={isFiltered ? (filteredAmount ?? 0) : balance}
+          size={36}
         />
       </Button>
 
@@ -263,7 +211,6 @@ export function Balances({
       {selectedItems.size > 0 && (
         <SelectedBalance selectedItems={selectedItems} account={account} />
       )}
-      {isFiltered && <FilteredBalance filteredAmount={filteredAmount} />}
     </View>
   );
 }

@@ -8,8 +8,12 @@ import { View } from '@actual-app/components/view';
 import type { TagEntity } from '@actual-app/core/types/models';
 import type { WithRequired } from '@actual-app/core/types/util';
 
+import { IconTile } from '#components/kit/IconTile';
+import { RowContent } from '#components/kit/ListRow';
 import { ActionableGridListItem } from '#components/mobile/ActionableGridListItem';
-import { useTagCSS } from '#hooks/useTagCSS';
+
+/** For a tag no colour was chosen for. */
+const TAG_COLOR = '#a8527f';
 
 type TagsListItemProps = {
   onToggleHidden: () => void;
@@ -23,7 +27,6 @@ export function TagsListItem({
   ...props
 }: TagsListItemProps) {
   const { t } = useTranslation();
-  const getTagCSS = useTagCSS({ ellipsis: true });
 
   return (
     <ActionableGridListItem
@@ -68,48 +71,18 @@ export function TagsListItem({
       )}
       {...props}
     >
-      <View style={{ flex: 1, minWidth: 0, gap: 6, alignItems: 'flex-start' }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            maxWidth: '100%',
-          }}
-        >
-          <span
-            className={getTagCSS(tag.tag)}
-            style={{ fontSize: 15, fontWeight: 500 }}
-          >
-            #{tag.tag}
-          </span>
-          {tag.hidden && (
-            <span
-              style={{
-                flexShrink: 0,
-                fontSize: 12,
-                color: theme.pageTextSubdued,
-              }}
-            >
-              <Trans>Hidden</Trans>
-            </span>
-          )}
-        </View>
-        <span
-          style={{
-            fontSize: 13,
-            color: tag.description ? theme.pageText : theme.pageTextSubdued,
-            fontStyle: tag.description ? undefined : 'italic',
-            opacity: tag.hidden ? 0.6 : undefined,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            maxWidth: '100%',
-            textAlign: 'left',
-          }}
-        >
-          {tag.description || t('No description')}
-        </span>
+      <View style={{ flex: 1, minWidth: 0, opacity: tag.hidden ? 0.6 : 1 }}>
+        <RowContent
+          leading={
+            <IconTile look={{ glyph: 'tag', color: tag.color ?? TAG_COLOR }} />
+          }
+          title={`#${tag.tag}`}
+          subtitle={
+            [tag.hidden && t('Hidden'), tag.description]
+              .filter(Boolean)
+              .join(' · ') || undefined
+          }
+        />
       </View>
     </ActionableGridListItem>
   );

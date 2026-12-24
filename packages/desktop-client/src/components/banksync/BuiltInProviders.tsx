@@ -2,11 +2,7 @@ import { Dialog, DialogTrigger } from 'react-aria-components';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button, ButtonWithLoading } from '@actual-app/components/button';
-import {
-  SvgCheveronDown,
-  SvgCheveronRight,
-  SvgDotsHorizontalTriple,
-} from '@actual-app/components/icons/v1';
+import { SvgDotsHorizontalTriple } from '@actual-app/components/icons/v1';
 import { Menu } from '@actual-app/components/menu';
 import { Paragraph } from '@actual-app/components/paragraph';
 import { Popover } from '@actual-app/components/popover';
@@ -23,64 +19,17 @@ type BuiltInProvidersProps = {
   providers: BuiltInBankSyncProviderState[];
   syncServerStatus: 'offline' | 'no-server' | 'online';
   permissionWarning: 'general' | 'file-owner' | null;
-  isCollapsed?: boolean;
-  onToggleCollapse?: () => void;
 };
 
 export function BuiltInProviders({
   providers,
   syncServerStatus,
   permissionWarning,
-  isCollapsed = false,
-  onToggleCollapse,
 }: BuiltInProvidersProps) {
   const { t } = useTranslation();
 
-  const Cheveron = isCollapsed ? SvgCheveronRight : SvgCheveronDown;
-  const title = (
-    <Text style={{ fontSize: 20, fontWeight: 600 }}>
-      <Trans>Providers</Trans>
-    </Text>
-  );
-
-  if (onToggleCollapse && isCollapsed) {
-    return (
-      <Button
-        variant="bare"
-        aria-expanded={false}
-        onPress={onToggleCollapse}
-        style={{ alignSelf: 'flex-start' }}
-      >
-        {title}
-        <Cheveron width={20} height={20} style={{ marginLeft: 5 }} />
-      </Button>
-    );
-  }
-
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 4 }}>
-        {onToggleCollapse ? (
-          <Button
-            variant="bare"
-            aria-expanded
-            onPress={onToggleCollapse}
-            style={{ alignSelf: 'flex-start' }}
-          >
-            {title}
-            <Cheveron width={20} height={20} style={{ marginLeft: 5 }} />
-          </Button>
-        ) : (
-          title
-        )}
-        <Paragraph style={{ fontSize: 15, color: theme.pageTextSubdued }}>
-          <Trans>
-            Set up a bank sync provider, then link new accounts or connect an
-            existing Actual account.
-          </Trans>
-        </Paragraph>
-      </View>
-
       {syncServerStatus !== 'online' ? (
         <View
           style={{
@@ -120,10 +69,9 @@ export function BuiltInProviders({
               key={provider.id}
               data-testid={`bank-sync-provider-${provider.id}`}
               style={{
-                border: `1px solid ${theme.tableBorder}`,
-                borderRadius: 8,
-                padding: 16,
-                backgroundColor: theme.tableBackground,
+                borderRadius: 18,
+                padding: 18,
+                backgroundColor: theme.pillBackground,
                 gap: 16,
               }}
             >

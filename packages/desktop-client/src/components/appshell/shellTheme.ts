@@ -1,4 +1,3 @@
-import type { CSSProperties } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 
 /**
@@ -90,7 +89,7 @@ export const shellLayout = {
   /** Desktop navigation rail. Wide enough for an icon and a micro-label. */
   railWidth: 88,
   /** Desktop header. */
-  headerHeight: 64,
+  headerHeight: 54,
   /** Content is centred and capped so a 1440 screen does not stretch cards. */
   maxContentWidth: 1180,
   gutter: 16,
@@ -102,37 +101,14 @@ export const shellLayout = {
 } as const;
 
 /**
+ * What a page leaves free at its foot, where the app is laid out under the
+ * iPhone's home indicator (`viewport-fit=cover`). Nothing anywhere else.
+ */
+export const PAGE_FOOT = 'env(safe-area-inset-bottom, 0px)';
+
+/**
  * Kept shallow on purpose: a dark interface reads as layered through contrast,
  * not through drop shadows. This is only enough to detach a card from the page.
  */
 export const shellShadow =
   '0 1px 2px rgba(0, 0, 0, 0.25), 0 14px 30px -20px rgba(0, 0, 0, 0.7)';
-
-/** Small-caps label used above sections and inside tiles. */
-export const shellEyebrowStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 600,
-  // Tight enough that a three-word uppercase label such as "Monthly net" still
-  // fits one line inside a third of a 375px screen.
-  letterSpacing: 0.7,
-  lineHeight: 1.25,
-  textTransform: 'uppercase',
-  color: shellColors.textMuted,
-};
-
-/**
- * Actual stores outflows as negative integers, so the sign alone picks the
- * tone. Zero stays neutral to keep the dashboard calm.
- */
-export function amountColor(amount: number | null): string {
-  if (amount === null) {
-    return shellColors.textMuted;
-  }
-  if (amount > 0) {
-    return shellColors.positive;
-  }
-  if (amount < 0) {
-    return shellColors.negative;
-  }
-  return shellColors.neutral;
-}

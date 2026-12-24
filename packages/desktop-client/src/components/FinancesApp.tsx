@@ -18,15 +18,15 @@ import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useMetaThemeColor } from '#hooks/useMetaThemeColor';
 import { useNavigate } from '#hooks/useNavigate';
+import { usePlace } from '#hooks/usePlace';
 import { ScrollProvider } from '#hooks/useScrollListener';
 import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch, useSelector, useStore } from '#redux';
 
 import { UserAccessPage } from './admin/UserAccess/UserAccessPage';
 import { UserDirectoryPage } from './admin/UserDirectory/UserDirectoryPage';
-import { AppBottomNav } from './appshell/AppBottomNav';
 import { AppShell } from './appshell/AppShell';
-import { V2FrameTheme } from './appshell/V2FrameTheme';
+import { BankSync } from './banksync';
 import { BankSyncStatus } from './BankSyncStatus';
 import { V2RealBudget } from './budget/v2real/V2RealBudget';
 import { CommandBar } from './CommandBar';
@@ -34,6 +34,8 @@ import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
+import { KitStyle } from './kit/KitStyle';
+import { PLACE_COLORS } from './kit/places';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileTagTransactionsPage } from './mobile/tags/MobileTagTransactionsPage';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
@@ -42,8 +44,7 @@ import { Notifications } from './Notifications';
 import { MobilePageHeaderProvider, MobilePageHeaderSlot } from './Page';
 import { RecurringPage } from './recurring/RecurringPage';
 import { Reports } from './reports';
-import { V2MobileReports } from './reports/v2real/V2MobileReports';
-import { V2RealReports } from './reports/v2real/V2RealReports';
+import { ReportsPage } from './reports/ReportsPage';
 import { NarrowAlternate, WideComponent } from './responsive';
 import { ReviewPage } from './review/ReviewPage';
 import { useMultiuserEnabled } from './ServerContext';
@@ -53,26 +54,8 @@ import { TodayPage } from './today/TodayPage';
 import { Tour } from './tour/Tour';
 import { TourAutoOffer } from './tour/TourAutoOffer';
 import { TourProvider } from './tour/TourProvider';
+import { CardsPage } from './wallet/CardsPage';
 import { WalletPage } from './wallet/WalletPage';
-
-/** Where the phone's bar is shown; a form or a register uses the whole screen. */
-const PAGES_WITH_NAV = [
-  '/home',
-  '/spending',
-  '/accounts',
-  '/subscriptions',
-  '/more',
-  '/review',
-  '/budget',
-  '/reports',
-  '/reports/:dashboardId',
-  '/schedules',
-  '/bank-sync',
-  '/settings',
-  '/payees',
-  '/rules',
-  '/tags',
-] as const;
 
 /**
  * `/budget` on the desktop is the approved Budget reading real cells; the
@@ -82,19 +65,6 @@ function BudgetRoute() {
   const { isNarrowWidth } = useResponsive();
 
   return isNarrowWidth ? <NarrowAlternate name="Budget" /> : <V2RealBudget />;
-}
-
-/**
- * `/reports` is the V2 Reports on both layouts: the approved composition on
- * the desktop, and the same panels arranged in one column on a phone. Both
- * read the month from the address and the same queries. Every other
- * `/reports/*` path still reaches the dashboard router — the detailed reports,
- * and the dashboard of widgets under its own id.
- */
-function ReportsRoute() {
-  const { isNarrowWidth } = useResponsive();
-
-  return isNarrowWidth ? <V2MobileReports /> : <V2RealReports />;
 }
 
 function NarrowNotSupported({
@@ -162,9 +132,13 @@ function RouterBehaviors() {
 
 export function FinancesApp() {
   const { isNarrowWidth } = useResponsive();
-  // The mobile header is now the same ground as the page, so the iOS status
-  // bar follows the page rather than the old coloured header slab.
-  useMetaThemeColor(theme.mobilePageBackground);
+  // The status bar of a phone goes on from the page's own bar.
+  const place = usePlace();
+  useMetaThemeColor(
+    isNarrowWidth && place
+      ? PLACE_COLORS[place].top
+      : theme.mobilePageBackground,
+  );
 
   const location = useLocation();
   const dispatch = useDispatch();
@@ -282,7 +256,7 @@ export function FinancesApp() {
     <TourProvider>
       <View style={{ height: '100%' }}>
         <RouterBehaviors />
-        <V2FrameTheme />
+        <KitStyle />
         <GlobalKeys />
         <CommandBar />
         <ContextMenu />
@@ -315,10 +289,14 @@ export function FinancesApp() {
                     [
                       ['/home', <TodayPage />],
                       ['/spending', <SpendingPage />],
+                      ['/cards', <CardsPage />],
                       ['/accounts', <WalletPage />],
                       ['/subscriptions', <RecurringPage />],
+                      ['/reports', <ReportsPage />],
                       ['/review', <ReviewPage />],
                       ['/more', <MorePage />],
+                      ['/bank-sync', <BankSync />],
+                      ['/settings', <Settings />],
                     ] as const
                   ).map(([path, page]) => (
                     <Route
@@ -335,7 +313,6 @@ export function FinancesApp() {
                     />
                   ))}
 
-                  <Route path="/reports" element={<ReportsRoute />} />
                   <Route path="/reports/*" element={<Reports />} />
 
                   <Route
@@ -421,17 +398,6 @@ export function FinancesApp() {
                     }
                   />
                   <Route
-                    path="/bank-sync"
-                    element={
-                      <ErrorBoundary
-                        FallbackComponent={FeatureErrorFallback}
-                        resetKeys={[location.pathname]}
-                      >
-                        <NarrowAlternate name="BankSync" />
-                      </ErrorBoundary>
-                    }
-                  />
-                  <Route
                     path="/bank-sync/account/:accountId/edit"
                     element={
                       <ErrorBoundary
@@ -468,8 +434,6 @@ export function FinancesApp() {
                       </ErrorBoundary>
                     }
                   />
-                  <Route path="/settings" element={<Settings />} />
-
                   <Route
                     path="/gocardless/link"
                     element={
@@ -548,13 +512,6 @@ export function FinancesApp() {
                   <Route path="/*" element={<Navigate to="/home" replace />} />
                 </Routes>
               </View>
-
-              <Routes>
-                {PAGES_WITH_NAV.map(path => (
-                  <Route key={path} path={path} element={<AppBottomNav />} />
-                ))}
-                <Route path="*" element={null} />
-              </Routes>
             </MobilePageHeaderProvider>
           </ScrollProvider>
         </AppShell>

@@ -24,50 +24,12 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // The catalog spells this "Sincronizacão Bancária" (missing cedilla).
     'Bank Sync': 'Sincronização bancária',
 
-    // The words of a month's money. These strings exist only in this fork.
-    Available: 'Disponível',
-    // The month under the shared counting rules (`@actual-app/core/shared/month-indicators`):
-    // the income the month is judged by, the spending with and without a
-    // category, and what the first left after the second — a result for the
-    // month, not the growth of a net worth.
-    'Classified receipts': 'Receitas',
     Spending: 'Gastos',
-    // The tile's own title is short because the tile gives it one line; the
-    // strip under the four tiles is where the figure is defined.
-    Result: 'Resultado',
-    'Extraordinary inflows, outside the classified receipts':
-      'Entradas extraordinárias, fora das receitas',
-    'Result including extraordinary inflows':
-      'Resultado incluindo entradas extraordinárias',
-    'Inflows awaiting a category, counted nowhere':
-      'Entradas a revisar (sem categoria), fora dos totais',
-    'Uncategorized, already included in spending':
-      'Sem categoria, já incluído nos gastos',
-    'Refunds, already deducted from spending':
-      'Estornos, já abatidos dos gastos',
-    // The composition of the month's spending, when a category gave back more
-    // than it took: the list has to show the subtraction or its rows would add
-    // up to more than the figure above them.
-    'Outflows listed by category': 'Saídas listadas por categoria',
-    'Provisional result while inflows await a category':
-      'Resultado provisório: há entradas a revisar',
-    // What each figure of Início and Relatórios opens: its own transactions,
-    // under the same rules (`month-indicator-transactions.ts`). "Gastos" is
-    // the one name for the spending, wherever it is printed.
-    'Uncategorized spending': 'Gastos sem categoria',
-    'Inflows to review': 'Entradas a revisar',
-    'to review': 'a revisar',
-    'Review the spending without a category this month':
-      'Revisar os gastos sem categoria do mês',
-    'See the transactions of {{name}} this month':
-      'Ver as transações de {{name}} no mês',
-    // The reckoning behind a summary, folded on a phone.
-    'How we count': 'Como calculamos',
 
     // Budget on a phone — the switch that decides which of a category's two
     // plan figures its row prints. These strings exist only in this fork.
     'Show spent per category': 'Mostrar gasto por categoria',
-    'Show budgeted per category': 'Mostrar orçado por categoria',
+    'Show budgeted per category': 'Mostrar planejado por categoria',
     // What a new category or group is told when it is given no name.
     'Name is required.': 'O nome é obrigatório.',
 
@@ -89,9 +51,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Last {{count}} months_one': 'Último {{count}} mês',
     'Last {{count}} months_other': 'Últimos {{count}} meses',
     YTD: 'Acumulado no ano',
-    'Spent Average ({{rangeLabel}}):': 'Média de gastos ({{rangeLabel}}):',
-    'Spent Average MTD ({{rangeLabel}}):':
-      'Média de gastos no mês até o momento ({{rangeLabel}}):',
 
     // Schedules — edit form.
     'Upcoming length': 'Antecedência',
@@ -137,10 +96,13 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       'O uso de modelos está obsoleto e será removido em uma versão futura. Troque esta ação por uma fórmula.',
 
     // Rules — the catalog reads these as the wrong part of speech.
-    // "Filter rules" is the mobile search placeholder (a verb); the catalog
-    // renders it as the noun phrase "Regras de filtro". The desktop sibling
-    // key "Filter rules..." is already correct.
+    // "Filter rules" is what the search field does (a verb); the catalog
+    // renders it as the noun phrase "Regras de filtro".
     'Filter rules…': 'Filtrar regras…',
+    'Create new rule': 'Criar regra',
+    'Delete {{count}} rules_one': 'Apagar {{count}} regra',
+    'Delete {{count}} rules_many': 'Apagar {{count}} regras',
+    'Delete {{count}} rules_other': 'Apagar {{count}} regras',
     // Fills "Se {{allOrAny}} dessas condições corresponderem:"; "tudo" does not
     // agree with "condições".
     all: 'todas',
@@ -161,9 +123,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     '{{provider}} menu': 'Menu do {{provider}}',
 
     // Bank Sync — providers panel.
-    Providers: 'Provedores',
-    'Set up a bank sync provider, then link new accounts or connect an existing Actual account.':
-      'Configure um provedor de sincronização bancária e depois conecte novas contas ou vincule uma conta existente do Actual.',
     'this budget only': 'somente este orçamento',
     'Not configured': 'Não configurado',
     'Set up': 'Configurar',
@@ -196,12 +155,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Link a European bank account via Enable Banking, a free alternative to GoCardless for PSD2-supported banks.':
       'Conecte uma conta bancária europeia via Enable Banking, uma alternativa gratuita ao GoCardless para bancos com suporte a PSD2.',
 
-    // Bank Sync — empty states.
-    'No accounts yet. Once a provider is set up, use <2>Link bank account</2> to connect your bank and create your accounts automatically. You can also add accounts manually and connect them here later.':
-      'Nenhuma conta ainda. Depois de configurar um provedor, use <2>Conectar conta bancária</2> para conectar seu banco e criar suas contas automaticamente. Você também pode adicionar contas manualmente e conectá-las aqui depois.',
-    'Linked accounts will appear here. Use a provider above to link your bank, or create an account from the Accounts tab and connect it here later.':
-      'As contas conectadas aparecerão aqui. Use um provedor acima para conectar seu banco, ou crie uma conta na aba Contas e conecte-a aqui depois.',
-
     // Bank Sync — Enable Banking OAuth callback.
     'Missing authorization parameters.': 'Parâmetros de autorização ausentes.',
     'Failed to complete authorization.':
@@ -217,12 +170,9 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Create tag': 'Criar etiqueta',
     'New tag': 'Nova etiqueta',
     'Tag description': 'Descrição da etiqueta',
-    'No Tags': 'Sem etiquetas',
     'Discover new tags': 'Descobrir novas etiquetas',
     'Filter tags...': 'Filtrar etiquetas...',
     "Don't show hidden tags": 'Não mostrar etiquetas ocultas',
-    'User defined tags with color and description.':
-      'Etiquetas com cor e descrição definidas pelo usuário.',
 
     // Tags — missing from the catalog.
     'Add tag': 'Adicionar etiqueta',
@@ -393,7 +343,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // Guided tour. The whole feature reached the app after the last catalog
     // sync, so none of its strings had a pt-BR translation.
     'Welcome to {{appName}}!': 'Bem-vindo(a) ao {{appName}}!',
-    Categories: 'Categorias',
     'Getting Help': 'Onde buscar ajuda',
     'New to {{appName}}? Take a short tour to learn how budgeting works and find your way around.':
       'Novo no {{appName}}? Faça um tour rápido para aprender como funciona o orçamento e se localizar no app.',
@@ -412,8 +361,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       'Arquivo local, não conectado a um servidor',
     'Syncing disabled for this file':
       'Sincronização desativada para este arquivo',
-    'Sync with your server to back up this file and access it on other devices':
-      'Sincronize com seu servidor para fazer backup deste arquivo e acessá-lo em outros dispositivos',
 
     // Transactions table — status-icon legend. "Confirmado" / "Não
     // confirmado" / "Reconciliado" are the words the catalog already uses for
@@ -575,7 +522,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Budget: 'Orçamento',
     Accounts: 'Contas',
     Reports: 'Relatórios',
-    More: 'Mais',
     Schedules: 'Agendamentos',
     Payees: 'Favorecidos',
     Rules: 'Regras',
@@ -597,18 +543,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Close: 'Fechar',
     'Modal dialog': 'Caixa de diálogo modal',
 
-    // Budget — the line under the band, which says what the engine's figures
-    // are and names the spending they leave out.
-    'Envelope figures: income here includes starting balances and extraordinary inflows, and spending only what has a category. Uncategorized spending this month, not in these figures: {{uncategorizedAmount}}.':
-      'Números do orçamento por envelopes: as receitas aqui incluem saldos iniciais e entradas extraordinárias, e o gasto só o que tem categoria. Gasto sem categoria neste mês, fora destes números: {{uncategorizedAmount}}.',
-    'Envelope figures: income here includes starting balances and extraordinary inflows, and spending only what has a category. Nothing is uncategorized this month.':
-      'Números do orçamento por envelopes: as receitas aqui incluem saldos iniciais e entradas extraordinárias, e o gasto só o que tem categoria. Nada está sem categoria neste mês.',
-    // The planning figure, said for what it is: it is read as a balance when
-    // nothing says otherwise, and it exceeds the accounts by everything the
-    // month spent and everything still without a category.
-    'A planejar is the income not yet given an envelope, added up month after month. It is not a bank balance and not money to spare: the spending of this month is only taken out of it next month, and entries without a category do not count until they are classified.':
-      'A planejar é a receita que ainda não foi destinada a nenhum envelope, acumulada mês a mês. Não é saldo bancário nem dinheiro livre: o gasto deste mês só é descontado no mês seguinte, e os lançamentos sem categoria não entram enquanto não forem classificados.',
-
     // The period a report opens on.
     'This month': 'Este mês',
     'Off budget': 'Fora do orçamento',
@@ -623,45 +557,8 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // Reports.
     Income: 'Receitas',
     Expenses: 'Despesas',
-    'Savings Rate': 'Taxa de poupança',
-    'vs {{previousPeriodLabel}}': 'vs. {{previousPeriodLabel}}',
-    // The Reports under the shared counting rules. "Taxa de poupança" keeps
-    // its name; the strip under the tiles says it is taken on the regular
-    // income.
-    'Classified receipts, spending and result': 'Receitas, gastos e resultado',
-    'How this page counts: transfers between your own accounts and starting balances are neither income nor spending; a refund lowers the spending it undoes, and a category refunded more than it was spent lowers the total; spending without a category is counted and shown as such; an inflow without a category is listed for review and counted nowhere; income in a category or group whose note carries the #extraordinária tag stays outside the classified receipts. "Resultado" is the classified receipts less the spending: neither the extraordinary inflows nor the inflows awaiting a category are in it, and it is not the growth of your net worth.':
-      'Como esta página conta: transferências entre as suas contas e saldos iniciais não são receita nem gasto; um estorno abate o gasto que desfaz, e categoria que devolveu mais do que gastou abate o total; gasto sem categoria é contado e mostrado como tal; entrada sem categoria fica listada para revisão e não entra em nenhum total; receita em categoria ou grupo cuja nota traz a tag #extraordinária fica fora das receitas. O "Resultado" é as receitas menos os gastos: nem as entradas extraordinárias nem as entradas a revisar entram nele, e ele não é o crescimento do seu patrimônio.',
-    '{{month}} may be incomplete': '{{month}} pode estar incompleto',
-    '{{month}} may be incomplete and is still in progress':
-      '{{month}} pode estar incompleto e ainda está em andamento',
-    '{{month}} still in progress': '{{month}} ainda em andamento',
-    'Partial months: {{parts}}.': 'Meses parciais: {{parts}}.',
     Category: 'Categoria',
     Amount: 'Valor',
-    'Expenses by category': 'Gastos por categoria',
-    'View all categories': 'Ver todas as categorias',
-    'Monthly comparison': 'Comparativo mensal',
-    'Classified receipts (avg)': 'Receitas (média)',
-    'Spending (avg)': 'Gastos (média)',
-    'Result (avg)': 'Resultado (média)',
-    'View full comparison': 'Ver comparativo completo',
-    'No transactions in this period.': 'Nenhuma transação neste período.',
-    'No spending recorded in this period.':
-      'Nenhuma despesa registrada neste período.',
-    'No spending to break down.': 'Nenhuma despesa para detalhar.',
-    // Reports — the period's menu, the links that open the rest of a list or
-    // lead to a detailed report, and the phone's arrangement of the page.
-    'Period: {{period}}': 'Período: {{period}}',
-    'Show fewer': 'Ver menos',
-    'Running totals for the period, day by day, in on-budget accounts. Transfers between accounts are not counted.':
-      'Acumulado do período, dia a dia, nas contas no orçamento. Transferências entre contas não entram.',
-    'Cash flow report': 'Relatório de fluxo de caixa',
-    'Net worth report': 'Relatório de patrimônio líquido',
-    'Spending report': 'Relatório de despesas',
-    'Custom dashboard': 'Painel personalizado',
-    'Detailed reports': 'Relatórios detalhados',
-    'Open a report with its own filters':
-      'Abra um relatório com filtros próprios',
 
     // Budget — what the actions of a category and of a month open, on the
     // desktop and on a phone. "Rollover" was "Rolar gasto excedente" in the
@@ -675,7 +572,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Rollover overspending': 'Levar o gasto excedente para o próximo mês',
     'Remove overspending rollover':
       'Não levar o gasto excedente para o próximo mês',
-    Budgeted: 'Orçado',
+    Budgeted: 'Planejado',
     Balance: 'Saldo',
     Actions: 'Ações',
     'No notes': 'Sem notas',
@@ -694,7 +591,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     '{{categoryGroupName}} expense group categories':
       'Categorias do grupo de despesas {{categoryGroupName}}',
     'Income categories': 'Categorias de receitas',
-    'Overspent banner': 'Aviso de categorias que passaram do orçado',
+    'Overspent banner': 'Aviso de categorias que passaram do planejado',
     'Uncategorized transactions banner': 'Aviso de transações sem categoria',
     'Overbudgeted banner': 'Aviso de orçamento acima do disponível',
 
@@ -740,7 +637,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Starting Balance': 'Saldo inicial',
 
     // Shell and what any screen may show.
-    'All Accounts': 'Todas as contas',
     'On Budget': 'No orçamento',
     'Command Bar': 'Barra de comandos',
     Navigation: 'Navegação',
@@ -863,7 +759,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Manage payees': 'Gerenciar favorecidos',
     'More payees are available, search to find them':
       'Há mais favorecidos; busque para encontrá-los',
-    forget: 'Esquecer',
+    Forget: 'Esquecer',
     // What a screen reader is told as a list changes. These replace the fixed
     // English of the list's library; see `Autocomplete`.
     'No results are available.': 'Nenhum resultado disponível.',
@@ -925,7 +821,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Negative amount: {{amount}}': 'Valor negativo: {{amount}}',
     'Compare {{formattedStartDate}} to {{typeOrFormattedEndDate}}':
       'Comparar {{formattedStartDate}} com {{typeOrFormattedEndDate}}',
-    budgeted: 'orçado',
+    budgeted: 'planejado',
 
     // The detailed reports the V2 Reports page leads to. "Receitas" and
     // "Despesas" as on that page, where the catalog has "Receita" and
@@ -942,12 +838,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Balance:': 'Saldo:',
     'Change:': 'Variação:',
     'Hide balance': 'Ocultar saldo',
-    '<0><0>How is cash flow calculated?</0></0><1>Cash flow shows the balance of your budgeted accounts over time, and the amount of expenses/income each day or month. Your budgeted accounts are considered to be "cash on hand," so this gives you a picture of how available money fluctuates.</1>':
-      '<0><0>Como o fluxo de caixa é calculado?</0></0><1>O fluxo de caixa mostra o saldo das suas contas no orçamento ao longo do tempo e o valor das despesas e receitas de cada dia ou mês. As contas no orçamento são tratadas como "dinheiro em mãos", então isto mostra como o dinheiro disponível varia.</1>',
     'Net Worth': 'Patrimônio líquido',
-    'How is net worth calculated?': 'Como o patrimônio líquido é calculado?',
-    'Net worth shows the balance of all accounts over time, including all of your investments. Your "net worth" is considered to be the amount you\'d have if you sold all your assets and paid off as much debt as possible. If you hover over the graph, you can also see the amount of assets and debt individually.':
-      'O patrimônio líquido mostra o saldo de todas as contas ao longo do tempo, incluindo todos os seus investimentos. Seu "patrimônio líquido" é o valor que você teria se vendesse todos os seus ativos e quitasse o máximo possível de dívidas. Passando o cursor sobre o gráfico, você também vê o valor dos ativos e das dívidas separadamente.',
     'Change interval': 'Alterar intervalo',
     'Change mode': 'Alterar modo',
     Trend: 'Tendência',
@@ -957,12 +848,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Compare: 'Comparar',
     'Single month': 'Um único mês',
     Average: 'Média',
-    'Budgeted MTD': 'Orçado no mês até o momento',
-    'Spent {{monthYearFormatted}} MTD':
-      'Gasto em {{monthYearFormatted}} até o momento',
-    'Spent {{monthYearFormatted}}:': 'Gasto em {{monthYearFormatted}}:',
-    '<0><0>How are "Average" and "Spent Average MTD" calculated?</0></0><1>They are both the average cumulative spending by day for the selected average range before the selected "compare" month.</1>':
-      '<0><0>Como são calculados "Média" e "Média de gastos no mês até o momento"?</0></0><1>Ambos são a média do gasto acumulado por dia no período de média escolhido, anterior ao mês selecionado em "Comparar".</1>',
     Summary: 'Resumo',
     'Show as': 'Exibir como',
     Sum: 'Soma',
@@ -1024,7 +909,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Automation: 'Automação',
 
     // The register — the rest of what its header, its table and its menus say.
-    'Filtered balance:': 'Saldo filtrado:',
     'Selected transactions': 'Transações selecionadas',
     'Export transactions': 'Exportar transações',
     'Financial files': 'Arquivos financeiros',
@@ -1186,18 +1070,18 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       '{{count}} transações desvinculadas dos seus agendamentos.',
     'Successfully merged transactions': 'Transações mescladas com sucesso',
     'View rules': 'Ver regras',
-    '{{count}} associated rules_one': '{{count}} regra associada',
-    '{{count}} associated rules_many': '{{count}} regras associadas',
-    '{{count}} associated rules_other': '{{count}} regras associadas',
+    '{{count}} associated rules_one': '{{count}} regra',
+    '{{count}} associated rules_many': '{{count}} regras',
+    '{{count}} associated rules_other': '{{count}} regras',
 
-    // Budget on a phone — covering, and the notices of a month. "Orçado a
-    // mais" and "passou do orçado" are what its page already says.
-    'Cover overbudgeted': 'Cobrir o orçado a mais',
+    // Budget on a phone — covering, and the notices of a month. "Planejado a
+    // mais" and "passou do planejado" are what its page already says.
+    'Cover overbudgeted': 'Cobrir o planejado a mais',
     'Covered {{toCategoryName}} overspending from {{fromCategoryName}}.':
       'O gasto excedente de {{toCategoryName}} foi coberto por {{fromCategoryName}}.',
     'Covered overbudgeted from {{categoryName}}':
-      'O orçado a mais foi coberto por {{categoryName}}',
-    'Overspent categories': 'Categorias que passaram do orçado',
+      'O planejado a mais foi coberto por {{categoryName}}',
+    'Overspent categories': 'Categorias que passaram do planejado',
     'Budget automations': 'Automações do orçamento',
     'budget templates have been applied.':
       'modelos de orçamento foram aplicados.',
@@ -1264,9 +1148,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       'Remova os filtros de categoria ativos para exibir o seletor de categorias.',
     'Save compare and filter options':
       'Salvar opções de comparação e de filtro',
-    'Spent {{monthYearFormatted}}': 'Gasto em {{monthYearFormatted}}',
-    'Spent {{monthYearFormatted}} MTD:':
-      'Gasto em {{monthYearFormatted}} até o momento:',
     'All time divisor': 'Divisor para todo o período',
     'number of months': 'número de meses',
     'number of transactions': 'número de transações',
@@ -1423,8 +1304,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Name {{ newAccountName }} already exists.':
       'O nome {{ newAccountName }} já existe.',
     'Name cannot be blank.': 'O nome não pode ficar em branco.',
-    'A file with id "{{id}}" already exists with the name "{{name}}". This file will be replaced. This probably happened because files were manually moved around outside of Actual.':
-      'Já existe um arquivo com o id "{{id}}" e o nome "{{name}}". Ele será substituído. Isso provavelmente aconteceu porque arquivos foram movidos manualmente, fora do Actual.',
     'Closing...': 'Fechando…',
     'Downloading...': 'Baixando…',
     'Duplicating: {{oldName}} to: {{newName}}':
@@ -1482,7 +1361,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // The header and its menus — the rest.
     'Server Sync': 'Sincronização com o servidor',
     Disabled: 'Desativado',
-    'Load Backup…': 'Carregar backup…',
     'Goal templates': 'Modelos de metas',
     Undo: 'Desfazer',
     Redo: 'Refazer',
@@ -1490,20 +1368,22 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Notes: {{name}}': 'Notas: {{name}}',
     'Save notes': 'Salvar notas',
 
-    // Budget — the menus and notices of a month and of a category. "Orçado"
+    // Budget — the menus and notices of a month and of a category. "Planejado"
     // for the amount planned, "guardar" for what is held for next month and
-    // "orçado a mais" for more planned than there is, as the V2 pages say.
-    "Copy last month's budget": 'Copiar o orçado do mês passado',
+    // "planejado a mais" for more planned than there is, as the V2 pages say.
+    "Copy last month's budget": 'Copiar o planejado do mês passado',
     'Set to 3 month average': 'Definir pela média de 3 meses',
     'Set to 6 month average': 'Definir pela média de 6 meses',
     'Set to yearly average': 'Definir pela média anual',
     'Overwrite with template': 'Sobrescrever com o modelo',
     'Copy until year end': 'Copiar até o fim do ano',
-    'Set budgets to zero': 'Zerar o orçado de todas as categorias',
-    'Set budgets to 3 month average': 'Definir o orçado pela média de 3 meses',
-    'Set budgets to 6 month average': 'Definir o orçado pela média de 6 meses',
+    'Set budgets to zero': 'Zerar o planejado de todas as categorias',
+    'Set budgets to 3 month average':
+      'Definir o planejado pela média de 3 meses',
+    'Set budgets to 6 month average':
+      'Definir o planejado pela média de 6 meses',
     'Set budgets to 12 month average':
-      'Definir o orçado pela média de 12 meses',
+      'Definir o planejado pela média de 12 meses',
     'Check templates': 'Verificar modelos',
     'Apply budget template': 'Aplicar modelo de orçamento',
     'Overwrite with budget template': 'Sobrescrever com o modelo de orçamento',
@@ -1511,9 +1391,9 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Collapse month summary': 'Recolher o resumo do mês',
     'Expand month summary': 'Expandir o resumo do mês',
     '{{displayMonth}} budgets have all been set to zero.':
-      'O orçado de {{displayMonth}} foi zerado.',
+      'O planejado de {{displayMonth}} foi zerado.',
     "{{displayMonth}} budgets have all been set to last month's budgeted amounts.":
-      'O orçado de {{displayMonth}} foi definido com os valores do mês passado.',
+      'O planejado de {{displayMonth}} foi definido com os valores do mês passado.',
     '{{displayMonth}} budget templates have been applied.':
       'Os modelos de orçamento de {{displayMonth}} foram aplicados.',
     '{{displayMonth}} budget templates have been overwritten.':
@@ -1521,14 +1401,14 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     '{{displayMonth}} end-of-month cleanup templates have been applied.':
       'A limpeza de fim de mês de {{displayMonth}} foi aplicada.',
     "Budget set to last month's budget.":
-      'Orçado definido com o valor do mês passado.',
+      'Planejado definido com o valor do mês passado.',
     'Budget set to {{numberOfMonths}}-month average.':
-      'Orçado definido pela média de {{numberOfMonths}} meses.',
+      'Planejado definido pela média de {{numberOfMonths}} meses.',
     'Budget template applied.': 'Modelo de orçamento aplicado.',
-    'Budget copied until year end.': 'Orçado copiado até o fim do ano.',
+    'Budget copied until year end.': 'Planejado copiado até o fim do ano.',
     '{{categoryName}} budget copied until year end.':
-      'O orçado de {{categoryName}} foi copiado até o fim do ano.',
-    'Overbudgeted:': 'Orçado a mais:',
+      'O planejado de {{categoryName}} foi copiado até o fim do ano.',
+    'Overbudgeted:': 'Planejado a mais:',
     'Move to a category': 'Mover para uma categoria',
     'Cover from a category': 'Cobrir com uma categoria',
     'Hold for next month': 'Guardar para o próximo mês',
@@ -1554,7 +1434,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Fully Expand': 'Expandir totalmente',
     'Toggle hidden categories': 'Exibir ou ocultar as categorias ocultas',
     '<0>Balance:</0><1>{{amount}}</1>': '<0>Saldo:</0><1>{{amount}}</1>',
-    '<0>Budgeted:</0><1>{{amount}}</1>': '<0>Orçado:</0><1>{{amount}}</1>',
+    '<0>Budgeted:</0><1>{{amount}}</1>': '<0>Planejado:</0><1>{{amount}}</1>',
     '<0>Goal:</0><1>{{amount}}</1>': '<0>Meta:</0><1>{{amount}}</1>',
     '<0>Goal Type:</0><1>{{type}}</1>': '<0>Tipo de meta:</0><1>{{type}}</1>',
     'Fully funded': 'Meta atingida',
@@ -1744,7 +1624,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'AVERAGE DEPOSIT': 'ENTRADA MÉDIA',
     'AVERAGE BUDGETED': 'MÉDIA ORÇADA',
     'AVERAGE NET': 'SALDO MÉDIO',
-    'Budgeted:': 'Orçado:',
+    'Budgeted:': 'Planejado:',
     'Debts:': 'Dívidas:',
     'Net:': 'Saldo:',
     'Net Assets:': 'Ativos líquidos:',
@@ -1876,7 +1756,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       'Falha ao excluir favorecido. Tente novamente.',
     'Failed to update payee. Please try again.':
       'Falha ao atualizar o favorecido. Tente novamente.',
-    'Filter payees...': 'Filtrar favorecidos...',
     'Filter payees…': 'Filtrar favorecidos…',
     'Fixed {{count}} splits with a blank payee._many':
       '{{count}} transações divididas com favorecido em branco foram corrigidas.',
@@ -1893,7 +1772,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
       'A mesclagem removerá o favorecido e transferirá quaisquer regras existentes para o novo favorecido.',
     'No payees': 'Sem favorecidos',
     'No payees found.': 'Nenhum favorecido encontrado.',
-    'No payees selected': 'Nenhum favorecido selecionado',
     'Payee "{{name}}" deleted successfully':
       'Favorecido "{{name}}" excluído com sucesso',
     'Payee name': 'Nome do favorecido',
@@ -1935,11 +1813,8 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     '(after weekend)': '(após o fim de semana)',
     '<0>Actual</0> is a super fast privacy-focused app for managing your finances.':
       '<0>Actual</0> é um app super rápido e focado em privacidade para gerenciar suas finanças.',
-    '<0>Formatting</0> does not affect how budget data is stored, and can be changed at any time.':
-      '<0>Formatação</0> não afeta como os dados do orçamento são armazenados e pode ser alterada a qualquer momento.',
     '<0>Themes</0> change the user interface colors.':
       '<0>Temas</0> alteram as cores da interface.',
-    'Account:': 'Conta:',
     'Add new rule': 'Adicionar nova regra',
     'Add new schedule': 'Adicionar novo agendamento',
     'Amount:': 'Valor:',
@@ -1947,14 +1822,12 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Client version: {{version}}': 'Versão do app: {{version}}',
     'Server version: {{version}}': 'Versão do servidor: {{version}}',
     'Custom theme': 'Tema personalizado',
-    DEFAULT: 'PADRÃO',
     'Dark theme': 'Tema escuro',
     'Light theme': 'Tema claro',
     Dates: 'Datas',
     Description: 'Descrição',
     'Every month on the {{dateFormatted}}':
       'Todo mês, no dia {{dateFormatted}}',
-    'Filter accounts…': 'Filtrar contas…',
     'Filter schedules…': 'Filtrar agendamentos…',
     'First day of the week': 'Primeiro dia da semana',
     Sunday: 'Domingo',
@@ -1966,19 +1839,15 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Saturday: 'Sábado',
     'Hide decimal places': 'Ocultar casas decimais',
     IF: 'SE',
-    THEN: 'ENTÃO',
-    'Next:': 'Próximo:',
     'No description': 'Sem descrição',
     Numbers: 'Números',
     'Release Notes': 'Notas de versão',
     'Rule {{id}}': 'Regra {{id}}',
     'Select language': 'Selecionar idioma',
-    'Show completed schedules': 'Mostrar agendamentos concluídos',
     'System default': 'Padrão do sistema',
     Theme: 'Tema',
     Unlinked: 'Não vinculada',
     'View Transactions': 'Ver transações',
-    'Show advanced settings': 'Mostrar configurações avançadas',
     'Export data': 'Exportar dados',
     'Loading…': 'Carregando…',
     Color: 'Cor',
@@ -1998,7 +1867,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     'Unhide tag': 'Reexibir etiqueta',
     'Delete tag': 'Excluir etiqueta',
     Hidden: 'Oculta',
-    'No tags': 'Nenhuma etiqueta',
     'No tags match your filter.': 'Nenhuma etiqueta corresponde ao filtro.',
     "Write #name in a transaction's notes to tag it.":
       'Escreva #nome nas notas de uma transação para etiquetá-la.',
@@ -2020,8 +1888,6 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     // Etapa 16 — fork switches (see `app/forkConfig.ts`).
     'A new version of the app is ready': 'Uma nova versão do app está pronta',
     'Default: {{language}}': 'Padrão: {{language}}',
-    '<0>Language</0> is the display language of all text. Please note that no warranty is provided for the accuracy or completeness of non-English translations. If you encounter a translation error, feel free to make a suggestion on <3>Weblate</3>.':
-      '<0>Idioma</0> é o idioma de exibição de todo o texto. Não há garantia de precisão ou completude das traduções para outros idiomas além do inglês. Se encontrar um erro de tradução, sugira uma correção no <3>Weblate</3>.',
 
     // Etapa 16 — the rest of Settings on the phone (encryption, budget type,
     // export), which had no Portuguese without the catalog.
@@ -2039,9 +1905,7 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     '<0>End-to-end encryption</0> is not available when running without a server. Budget files are always kept unencrypted locally, and encryption is only applied when sending data to a server.':
       '<0>Criptografia de ponta a ponta</0> não está disponível sem um servidor. Os arquivos de orçamento ficam sempre sem criptografia no aparelho, e a criptografia só é aplicada ao enviar dados para um servidor.',
     "<0>Envelope budgeting</0> (recommended) digitally mimics physical envelope budgeting system by allocating funds into virtual envelopes for different expenses. It helps track spending and ensure you don't overspend in any category.":
-      '<0>Orçamento por envelopes</0> (recomendado) imita digitalmente o sistema de envelopes físicos, distribuindo o dinheiro em envelopes virtuais para cada despesa. Ajuda a acompanhar os gastos e a não gastar além do orçado em nenhuma categoria.',
-    '<0>Export</0> your data as a zip file containing <3>db.sqlite</3> and <5>metadata.json</5> files. It can be imported into another Actual instance by closing an open file (if any), then clicking the "Import file" button, then choosing "Actual."':
-      '<0>Exporte</0> seus dados como um arquivo zip com os arquivos <3>db.sqlite</3> e <5>metadata.json</5>. Para importá-los em outra instalação do Actual, feche o arquivo aberto (se houver), clique em "Importar arquivo" e escolha "Actual".',
+      '<0>Orçamento por envelopes</0> (recomendado) imita digitalmente o sistema de envelopes físicos, distribuindo o dinheiro em envelopes virtuais para cada despesa. Ajuda a acompanhar os gastos e a não gastar além do planejado em nenhuma categoria.',
     'Enable encryption': 'Ativar criptografia',
     'Learn more': 'Saiba mais',
     'Switch to tracking budgeting': 'Mudar para orçamento de acompanhamento',

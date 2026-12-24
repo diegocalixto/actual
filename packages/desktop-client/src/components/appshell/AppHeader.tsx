@@ -4,18 +4,12 @@ import { View } from '@actual-app/components/view';
 
 import { ShellHeaderActions, ShellRouteControls } from '#components/Titlebar';
 
-import { BrandWordmark } from './BrandMark';
 import { shellColors, shellLayout } from './shellTheme';
 
 /**
- * The desktop header.
- *
- * Actual had no header — it had a 36px transparent strip floated over the top
- * of the scrolling content, holding only utility icons. This is a real header
- * that sits outside the scroll container: it names the product and carries the
- * same route-specific controls and utilities the old strip did. Which file is
- * open, its name and the way to another are in the settings: there is one file
- * in daily use, and its name beside the product's said the same thing twice.
+ * The strip above every page of the desktop: the way back, where there is one,
+ * and the few marks that belong to the app rather than to a page. Which app
+ * this is, the rail beside it says already.
  */
 export function AppHeader() {
   return (
@@ -26,8 +20,7 @@ export function AppHeader() {
         alignItems: 'center',
         gap: 14,
         height: shellLayout.headerHeight,
-        padding: `0 ${shellLayout.desktopGutter}px`,
-        borderBottom: `1px solid ${shellColors.railBorder}`,
+        padding: '0 24px',
         backgroundColor: shellColors.canvas,
         // Electron: the empty parts of the header drag the window; every
         // control inside opts back out (the Button primitive already does).
@@ -35,14 +28,8 @@ export function AppHeader() {
         '& button, & a, & input': { WebkitAppRegion: 'no-drag' },
       }}
     >
-      <BrandWordmark />
-
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <ShellRouteControls />
-      </View>
-
+      <ShellRouteControls />
       <View style={{ flex: 1 }} />
-
       <ShellHeaderActions />
     </View>
   );

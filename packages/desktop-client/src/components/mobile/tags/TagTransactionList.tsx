@@ -97,7 +97,6 @@ export function TagTransactionList({ tag, filters }: TagTransactionListProps) {
           onOpenTransaction={transaction =>
             void navigate(`/transactions/${transaction.id}`)
           }
-          showAccount
           showMakeTransfer
         />
       </SelectedProvider>

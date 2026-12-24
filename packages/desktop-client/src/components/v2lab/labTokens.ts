@@ -1,25 +1,7 @@
 /**
- * Visual tokens for the V2 laboratory.
- *
- * Everything lives under a single `.df-v2lab` class that is applied to the app
- * root only while a `/v2-lab/*` route is active. Nothing here touches the
- * global theme, so leaving the laboratory restores the application's current
- * appearance exactly — this round has to stay reversible while earlier,
- * uncommitted work is still awaiting review.
- *
- * The language is "dark metal + cold blue light + premium grey": a very dark,
- * smooth ground; surfaces that read as machined metal rather than as coloured
- * panels; one controlled cold-blue light; violet reserved for navigation.
- */
-export const LAB_ROOT_CLASS = 'df-v2lab';
-
-/**
- * The token declarations themselves, without a selector.
- *
- * Extracted so the production Overview can mount the same values under its own
- * class instead of copying them: two lists of hex codes drifting apart is a
- * worse outcome than one shared string. Only the wrapper moved — no value here
- * changed, and `labTokensCss` below still renders exactly what it always did.
+ * The values every current screen is painted with, as custom properties: a
+ * near-black ground, surfaces close to it, one set of hues, and money's two
+ * colours, which nothing else borrows.
  */
 export const DF_TOKEN_DECLARATIONS = `
   /* Ground: deep, smooth, faintly cold. No texture, no pattern. */
@@ -86,12 +68,3 @@ export const DF_TOKEN_DECLARATIONS = `
   --dfl-shadow-hero: 0 40px 80px -44px rgba(0, 0, 0, 1),
     0 2px 8px -4px rgba(0, 0, 0, 0.8);
 `;
-
-/** Wraps the declarations in a rule for a given class. */
-export function tokensCssFor(className: string): string {
-  return `
-.${className} {${DF_TOKEN_DECLARATIONS}}
-`;
-}
-
-export const labTokensCss = tokensCssFor(LAB_ROOT_CLASS);

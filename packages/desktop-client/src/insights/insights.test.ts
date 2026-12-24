@@ -1,4 +1,5 @@
 import { chargeKey } from '@actual-app/core/shared/autopilot/journal';
+import type { AutopilotQuestion } from '@actual-app/core/shared/autopilot/types';
 import { indicatorCategories } from '@actual-app/core/shared/month-indicators';
 import { describe, expect, it } from 'vitest';
 
@@ -6,8 +7,10 @@ import { firstBusinessDay, isBusinessDay } from './businessDays';
 import { readCardBill } from './cardBill';
 import { readInstallment, withoutPixOnCredit } from './entries';
 import type { Entry } from './entries';
+import { monthFlow } from './monthFlow';
 import { recentNotices } from './notices';
 import { nextPayday, sameDayNextMonth } from './payday';
+import { sortQuestions } from './questions';
 import { findCommitments, upcomingCharges } from './recurring';
 import {
   firstWholeMonth,
@@ -93,6 +96,59 @@ describe('gastos do mês', () => {
       [...list, ...credits].reduce((sum, { amount }) => sum + amount, 0),
     ).toBe(totals.spending);
     expect(totals.classifiedIncome).toBe(500000);
+  });
+});
+
+describe('o mês dia a dia', () => {
+  const lines = [
+    entry('2026-05-02', -30000, 'mercado', 'Mercado'),
+    entry('2026-05-04', 500000, 'salario', 'Empresa'),
+    entry('2026-05-04', 5000, 'mercado', 'Mercado'),
+    entry('2026-05-06', -7000, 'viagens', 'Companhia aérea'),
+    entry('2026-04-30', -99900, 'mercado', 'Mercado'),
+  ];
+
+  it('soma até cada dia, e o último é o mês inteiro', () => {
+    const flow = monthFlow(lines, '2026-05', '2026-05-05', categories);
+    expect(flow.map(({ day }) => day)).toEqual([
+      '2026-05-01',
+      '2026-05-02',
+      '2026-05-03',
+      '2026-05-04',
+      '2026-05-05',
+    ]);
+    expect(flow[0]).toMatchObject({ income: 0, spending: 0, result: 0 });
+    expect(flow[2]).toMatchObject({ spending: 30000, result: -30000 });
+    expect(flow[4]).toMatchObject({
+      income: 500000,
+      spending: 25000,
+      result: 475000,
+    });
+  });
+
+  it('um mês que acabou vai até o fim e fecha com o total', () => {
+    const flow = monthFlow(lines, '2026-05', '2026-07-10', categories);
+    const { totals } = spendingOfMonth(lines, '2026-05', categories);
+    expect(flow).toHaveLength(31);
+    expect(flow.at(-1)).toMatchObject({
+      spending: totals.spending,
+      result: totals.classifiedResult,
+    });
+  });
+});
+
+describe('perguntas', () => {
+  it('só o que não foi arquivado espera por uma resposta', () => {
+    const question = (id: string, isApplied: boolean) =>
+      ({ id, isApplied }) as unknown as AutopilotQuestion;
+    const { open, guessed } = sortQuestions([
+      question('a', true),
+      question('b', false),
+      question('c', true),
+    ]);
+    expect(open).toEqual([question('b', false)]);
+    expect(guessed).toEqual([question('a', true), question('c', true)]);
+    expect(sortQuestions(undefined)).toEqual({ open: [], guessed: [] });
   });
 });
 

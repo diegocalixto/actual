@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useInRouterContext } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { styles } from '@actual-app/components/styles';
@@ -10,6 +11,9 @@ import { View } from '@actual-app/components/view';
 
 import { HeaderLeading } from '#components/appshell/HeaderLeading';
 import { shellColors } from '#components/appshell/shellTheme';
+import { PLACE_COLORS } from '#components/kit/places';
+import type { PlaceId } from '#components/kit/places';
+import { usePlace } from '#hooks/usePlace';
 
 const HEADER_HEIGHT = 50;
 
@@ -22,32 +26,6 @@ const HEADER_HEIGHT = 50;
 // Safari tab).
 const SAFE_AREA_TOP = 'env(safe-area-inset-top, 0px)';
 const HEADER_BOX_HEIGHT = `calc(${HEADER_HEIGHT}px + ${SAFE_AREA_TOP})`;
-
-// Header buttons drew a ~30px box, well under a comfortable touch target.
-// Growing the box to 44px while shrinking the margin by the same amount keeps
-// the icon's centre exactly where it was inside a HEADER_HEIGHT-tall header —
-// the hit area grows, nothing moves.
-const HEADER_BUTTON_SIZE = 44;
-const HEADER_BUTTON_MARGIN = (HEADER_HEIGHT - HEADER_BUTTON_SIZE) / 2;
-
-/** Icon-only header buttons: a square target, icon centre unchanged. */
-export const mobileHeaderIconButtonStyle: CSSProperties = {
-  margin: HEADER_BUTTON_MARGIN,
-  minWidth: HEADER_BUTTON_SIZE,
-  minHeight: HEADER_BUTTON_SIZE,
-};
-
-/**
- * Header buttons that carry a label, or sit against the leading edge, keep
- * their horizontal margin so the content does not shift; only the height grows.
- */
-export const mobileHeaderLabelButtonStyle: CSSProperties = {
-  marginTop: HEADER_BUTTON_MARGIN,
-  marginBottom: HEADER_BUTTON_MARGIN,
-  marginLeft: 10,
-  marginRight: 10,
-  minHeight: HEADER_BUTTON_SIZE,
-};
 
 type PageHeaderProps = {
   title: ReactNode;
@@ -81,83 +59,75 @@ export function PageHeader({ title, style }: PageHeaderProps) {
 type MobilePageHeaderProps = {
   title: ReactNode;
   style?: CSSProperties;
-  /**
-   * The colour the bar's title and controls are drawn in. Absent ⇒ the
-   * shell's own ink, which is right on the shell's own ground. A page that
-   * paints the bar on a ground of its own, through `style`, has to bring the
-   * ink that reads on it: the theme cannot know what that ground is.
-   */
-  ink?: string;
   leftContent?: ReactNode;
   rightContent?: ReactNode;
 };
 
-export function MobilePageHeader({
+/**
+ * The phone's bar: the way back, where one is, and what can be done here, in
+ * the colour of the place the page belongs to.
+ */
+export function MobilePageHeader(props: MobilePageHeaderProps) {
+  // Outside the router there is no place to tell: tests, the file manager.
+  return useInRouterContext() ? (
+    <PlacedHeader {...props} />
+  ) : (
+    <HeaderBar {...props} place={null} />
+  );
+}
+
+function PlacedHeader(props: MobilePageHeaderProps) {
+  return <HeaderBar {...props} place={usePlace()} />;
+}
+
+function HeaderBar({
   title,
   style,
-  ink = shellColors.textPrimary,
   leftContent,
   rightContent,
-}: MobilePageHeaderProps) {
+  place,
+}: MobilePageHeaderProps & { place: PlaceId | null }) {
   return (
     <View
       style={{
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,
+        gap: 2,
         height: HEADER_BOX_HEIGHT,
-        paddingTop: SAFE_AREA_TOP,
-        // The V2 header is chrome that belongs to the page, not a coloured slab
-        // sitting on top of it: same ground as the canvas, separated by a
-        // hairline. It is what stops the phone reading as the upstream app the
-        // moment the screen lights up.
-        backgroundColor: shellColors.canvas,
-        borderBottom: `1px solid ${shellColors.railBorder}`,
+        padding: `${SAFE_AREA_TOP} 6px 0`,
+        backgroundColor: place ? PLACE_COLORS[place].top : shellColors.canvas,
         '& *': {
-          color: ink,
+          color: place ? '#ffffff' : shellColors.textPrimary,
         },
         '& button[data-pressed]': {
-          backgroundColor: shellColors.surfaceSunken,
+          backgroundColor: place
+            ? 'rgba(255, 255, 255, 0.16)'
+            : shellColors.surfaceSunken,
         },
         ...style,
       }}
     >
-      <View
-        style={{
-          flexBasis: '25%',
-          justifyContent: 'flex-start',
-          alignItems: 'center',
-          flexDirection: 'row',
-        }}
-      >
-        {/* Pages that bring their own leading control (a back button, a month
-            picker) keep it. */}
-        {leftContent ?? <HeaderLeading />}
-      </View>
+      {/* Pages that bring their own leading control keep it. */}
+      {leftContent ?? <HeaderLeading />}
       <h1
         style={{
-          textAlign: 'center',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'row',
-          flexBasis: '50%',
-          fontSize: 17,
-          fontWeight: 500,
-          overflowY: 'auto',
           display: 'flex',
+          flex: 1,
+          minWidth: 0,
+          alignItems: 'center',
+          fontSize: 18,
+          fontWeight: 650,
+          letterSpacing: -0.2,
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
           margin: 0,
           padding: 0,
         }}
       >
         {title}
       </h1>
-      <View
-        style={{
-          flexBasis: '25%',
-          justifyContent: 'flex-end',
-          flexDirection: 'row',
-        }}
-      >
+      <View style={{ flexShrink: 0, flexDirection: 'row' }}>
         {rightContent}
       </View>
     </View>

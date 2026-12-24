@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
-import { SvgDelete } from '@actual-app/components/icons/v0';
 import { Input } from '@actual-app/components/input';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
@@ -30,6 +29,7 @@ import { AutoTextSize } from 'auto-text-size';
 
 import { BrandMark } from '#components/appshell/BrandMark';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
+import { LineIcon } from '#components/kit/LineIcon';
 import { useModalState } from '#hooks/useModalState';
 
 export const MODAL_Z_INDEX = 3000;
@@ -126,14 +126,13 @@ export const Modal = ({
                   {...containerProps}
                   style={{
                     flex: 1,
-                    padding: 10,
+                    padding: isNarrowWidth ? 14 : 16,
                     willChange: 'opacity, transform',
                     maxWidth: '90vw',
                     minWidth: '90vw',
                     maxHeight: 'calc(var(--visual-viewport-height) * 0.9)',
                     minHeight: 0,
-                    borderRadius: 6,
-                    //border: '1px solid ' + theme.modalBorder,
+                    borderRadius: 24,
                     color: theme.pageText,
                     backgroundColor: theme.modalBackground,
                     opacity: isHidden ? 0 : 1,
@@ -324,7 +323,7 @@ export function ModalHeader({
         justifyContent: 'center',
         alignItems: 'center',
         position: 'relative',
-        height: 60,
+        height: 54,
         flex: 'none',
         display: 'flex',
         margin: 0,
@@ -346,7 +345,7 @@ export function ModalHeader({
             textAlign: 'center',
             // We need to force a width for the text-overflow
             // ellipses to work because we are aligning center.
-            width: 'calc(100% - 60px)',
+            width: 'calc(100% - 84px)',
           }}
         >
           {showLogo && (
@@ -376,6 +375,13 @@ export function ModalHeader({
     </h1>
   );
 }
+
+const titleStyle = {
+  fontSize: 20,
+  fontWeight: 700,
+  letterSpacing: -0.3,
+  textAlign: 'center',
+} as const;
 
 type ModalTitleProps = {
   title: string;
@@ -423,9 +429,7 @@ export function ModalTitle({
     <Input
       ref={inputRef}
       style={{
-        fontSize: 25,
-        fontWeight: 700,
-        textAlign: 'center',
+        ...titleStyle,
         ...style,
       }}
       defaultValue={title}
@@ -447,12 +451,10 @@ export function ModalTitle({
         <AutoTextSize
           as={Text}
           minFontSizePx={15}
-          maxFontSizePx={25}
+          maxFontSizePx={titleStyle.fontSize}
           onClick={onTitleClick}
           style={{
-            fontSize: 25,
-            fontWeight: 700,
-            textAlign: 'center',
+            ...titleStyle,
             ...(isEditable && styles.underlinedText),
             ...style,
           }}
@@ -463,9 +465,7 @@ export function ModalTitle({
         <TextOneLine
           onClick={onTitleClick}
           style={{
-            fontSize: 25,
-            fontWeight: 700,
-            textAlign: 'center',
+            ...titleStyle,
             ...(isEditable && styles.underlinedText),
             ...style,
           }}
@@ -484,18 +484,21 @@ type ModalCloseButtonProps = {
 
 export function ModalCloseButton({ onPress, style }: ModalCloseButtonProps) {
   const { t } = useTranslation();
-  const { isNarrowWidth } = useResponsive();
   return (
     <Button
       variant="bare"
       onPress={onPress}
-      // On a phone the cross is hit with a finger: 44px a side, where the
-      // 30px it is drawn in were easy to miss. The margin takes back what the
-      // padding adds, so the cross stays where it was.
-      style={isNarrowWidth ? { padding: 17, margin: -7 } : { padding: 10 }}
+      style={{
+        width: 44,
+        height: 44,
+        padding: 0,
+        borderRadius: 999,
+        color: theme.pageTextSubdued,
+        ...style,
+      }}
       aria-label={t('Close')}
     >
-      <SvgDelete width={10} style={style} />
+      <LineIcon name="close" size={22} weight={2.4} />
     </Button>
   );
 }

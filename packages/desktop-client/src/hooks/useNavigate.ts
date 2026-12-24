@@ -19,18 +19,20 @@ export function useNavigate(): NavigateFunction {
       if (typeof to === 'number') {
         void navigate(to);
       } else {
-        const optionsWithPrevLocation: NavigateOptions = {
-          replace:
-            options.replace || isSamePath(to, location) ? true : undefined,
-          ...options,
-          state: {
-            ...options?.state,
-            previousLocation: location,
-          },
-        };
-
         const { previousLocation, ...previousOriginalState } =
           location.state || {};
+
+        const isReplacing = options.replace ?? isSamePath(to, location);
+        const optionsWithPrevLocation: NavigateOptions = {
+          ...options,
+          replace: isReplacing || undefined,
+          state: {
+            ...options?.state,
+            // What the new page has behind it in the history: this one, or
+            // what this one has, when the new page takes its place.
+            previousLocation: isReplacing ? previousLocation : location,
+          },
+        };
 
         if (
           previousLocation == null ||

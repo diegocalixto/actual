@@ -118,13 +118,6 @@ export function FormatSettings() {
           </Column>
         </View>
       }
-    >
-      <Text>
-        <Trans>
-          <strong>Formatting</strong> does not affect how budget data is stored,
-          and can be changed at any time.
-        </Trans>
-      </Text>
-    </Setting>
+    />
   );
 }

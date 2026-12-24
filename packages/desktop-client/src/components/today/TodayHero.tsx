@@ -1,134 +1,68 @@
 import React from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
-import { FinancialText } from '#components/FinancialText';
 import { Amount } from '#components/kit/Amount';
-import { PrivacyFilter } from '#components/PrivacyFilter';
-import {
-  currencySymbol,
-  fittedFontSize,
-  formatDigits,
-} from '#components/v2lab/LabStyle';
-import { formatDay, formatWeekday } from '#insights/format';
+import { LineIcon } from '#components/kit/LineIcon';
+import { HeadFigure } from '#components/kit/PlaceHead';
+import { formatDay } from '#insights/format';
 import type { Payday } from '#insights/payday';
-import type { Wallet } from '#insights/useInsights';
-
-import { FreshnessLine } from './FreshnessLine';
 
 type TodayHeroProps = {
-  wallet: Wallet;
+  /** What is in the accounts once the cards are paid; `null` until known. */
+  total: number | null;
   payday: Payday | null;
   /** What should still be charged before that salary, positive. */
   expected: number;
+  /** At the end of the line, on the desktop. */
+  trailing?: ReactNode;
 };
 
 /**
- * How much there is, once what is already owed on the cards is paid.
- *
- * One figure and the subtraction that makes it, then what it means until the
- * next salary: what is left a day once the charges on their way are set aside,
- * or that they come to more than there is.
+ * How much there is, once what is already owed on the cards is paid, and what
+ * that means until the next salary: so much a day, or that more is on its way
+ * than there is. The two parts of the sum are on the buttons right below.
  */
-export function TodayHero({ wallet, payday, expected }: TodayHeroProps) {
-  const { total, inAccounts, owed, freshness } = wallet;
-  const isShort = total !== null && total < 0;
+export function TodayHero({
+  total,
+  payday,
+  expected,
+  trailing,
+}: TodayHeroProps) {
+  const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
   // Below zero there is nothing to spread over the days that are left.
   const hasForecast = payday !== null && total !== null && total > 0;
-  const digits = total === null ? '—' : formatDigits(Math.abs(total));
-  const color = isShort ? 'var(--dfl-negative)' : '#ffffff';
 
   return (
     <View
+      role="group"
+      aria-label={t('Seu dinheiro, já sem os cartões')}
       style={{
         flexShrink: 0,
-        overflow: 'hidden',
-        borderRadius: 22,
-        border: '1px solid var(--dfl-hero-line)',
-        backgroundImage:
-          'radial-gradient(120% 140% at 100% 0%, #1c3a66 0%, rgba(20, 40, 74, 0.55) 34%, transparent 66%), linear-gradient(140deg, #0c1526 0%, #0a1322 100%)',
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: 24,
+        padding: isNarrowWidth ? '10px 4px 8px' : '8px 6px 2px',
       }}
     >
       <View
-        style={{
-          padding: '20px 20px 16px',
-          gap: 8,
-          containerType: 'inline-size',
-        }}
+        style={{ flex: 1, minWidth: 0, gap: 11, containerType: 'inline-size' }}
       >
-        <Text style={{ fontSize: 13.5, fontWeight: 550, color: '#b9c6d9' }}>
-          <Trans>Seu dinheiro, já sem os cartões</Trans>
-        </Text>
-
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          {total !== null && (
-            <Text style={{ fontSize: 21, fontWeight: 600, color }}>
-              {isShort ? `−${currencySymbol()}` : currencySymbol()}
-            </Text>
-          )}
-          <FinancialText
-            style={{
-              fontSize: fittedFontSize({
-                designSize: '42px',
-                room: '100cqi - 52px',
-                floor: '22px',
-                letterSpacing: -1.4,
-                figures: [digits],
-              }),
-              fontWeight: 720,
-              letterSpacing: -1.4,
-              lineHeight: 1.05,
-              whiteSpace: 'nowrap',
-              color,
-            }}
-          >
-            {total === null ? digits : <PrivacyFilter>{digits}</PrivacyFilter>}
-          </FinancialText>
-        </View>
-
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'baseline',
-            flexWrap: 'wrap',
-            gap: '4px 7px',
-            fontSize: 13.5,
-            color: '#b9c6d9',
-          }}
-        >
-          <Amount value={inAccounts} style={{ fontWeight: 600 }} />
-          <Text>
-            <Trans>nas contas</Trans>
-          </Text>
-          {owed !== null && owed !== 0 && (
-            <>
-              <Text>{owed > 0 ? '−' : '+'}</Text>
-              <Amount value={Math.abs(owed)} style={{ fontWeight: 600 }} />
-              <Text>
-                <Trans>nos cartões</Trans>
-              </Text>
-            </>
-          )}
-        </View>
+        <HeadFigure
+          value={total}
+          size={isNarrowWidth ? 54 : 60}
+          color={total !== null && total < 0 ? '#ff8f84' : '#ffffff'}
+        />
+        {hasForecast && (
+          <UntilPayday total={total} expected={expected} payday={payday} />
+        )}
       </View>
-
-      {(hasForecast || freshness.linked.length > 0) && (
-        <View
-          style={{
-            gap: 5,
-            padding: '12px 20px 14px',
-            borderTop: '1px solid rgba(122, 168, 224, 0.14)',
-            backgroundColor: 'rgba(5, 9, 17, 0.38)',
-          }}
-        >
-          {hasForecast && (
-            <UntilPayday total={total} expected={expected} payday={payday} />
-          )}
-          <FreshnessLine freshness={freshness} />
-        </View>
-      )}
+      {trailing}
     </View>
   );
 }
@@ -143,51 +77,43 @@ function UntilPayday({
   payday: Payday;
 }) {
   const { t } = useTranslation();
-  const day = {
-    weekday: formatWeekday(payday.date),
-    day: formatDay(payday.date),
-  };
   const free = total - expected;
+  const isShort = free <= 0;
+  const day = formatDay(payday.date);
+  const isCounted = !payday.isLate && payday.daysLeft > 1;
 
-  if (free <= 0) {
-    return (
-      <Text style={{ fontSize: 14, lineHeight: 1.45 }}>
-        {payday.isLate
-          ? t('O salário ainda não apareceu, e devem vir')
-          : t('Até o salário, {{weekday}}, {{day}}, ainda devem vir', day)}{' '}
-        <Amount
-          value={expected}
-          isShort
-          tone="warn"
-          style={{ fontWeight: 700 }}
-        />{' '}
-        <Trans>em cobranças, mais do que você tem</Trans>
-      </Text>
-    );
-  }
   return (
-    <>
-      <Text style={{ fontSize: 14, lineHeight: 1.45 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 9,
+        fontSize: 15.5,
+        fontWeight: 550,
+        color: isShort ? 'var(--kit-warn)' : '#b9c4d6',
+      }}
+    >
+      <LineIcon name="calendar" size={20} />
+      <Text>
         <Amount
-          value={Math.floor(free / Math.max(1, payday.daysLeft))}
+          value={
+            isShort ? expected : Math.floor(free / Math.max(1, payday.daysLeft))
+          }
           isShort
-          style={{ fontWeight: 700 }}
+          style={{ color: isShort ? 'inherit' : '#ffffff', fontWeight: 700 }}
         />{' '}
-        {payday.isLate
-          ? t('livres; o salário ainda não apareceu')
-          : payday.daysLeft === 0
-            ? t('livres; o salário cai hoje')
-            : payday.daysLeft === 1
-              ? t('livres para hoje; o salário cai amanhã')
-              : t('livres por dia até o salário, {{weekday}}, {{day}}', day)}
+        {isShort
+          ? payday.isLate
+            ? t('a pagar, e o salário atrasou')
+            : t('a pagar até {{day}}', { day })
+          : isCounted
+            ? t('por dia até {{day}}', { day })
+            : payday.isLate
+              ? t('livres, e o salário atrasou')
+              : payday.daysLeft === 0
+                ? t('livres, e o salário cai hoje')
+                : t('livres, e o salário cai amanhã')}
       </Text>
-      {expected > 0 && (
-        <Text style={{ fontSize: 12.5, color: '#93a1b6' }}>
-          <Trans>Já guardando</Trans>{' '}
-          <Amount value={expected} isShort tone="soft" />{' '}
-          <Trans>para as cobranças que faltam</Trans>
-        </Text>
-      )}
-    </>
+    </View>
   );
 }

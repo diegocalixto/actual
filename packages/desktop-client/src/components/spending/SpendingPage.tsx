@@ -1,216 +1,242 @@
-import React, { useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
 import { Amount } from '#components/kit/Amount';
-import { Card, CardBody } from '#components/kit/Card';
+import { Card } from '#components/kit/Card';
+import { CategoryTile } from '#components/kit/IconTile';
 import { KitColumns, KitPage } from '#components/kit/KitPage';
+import { ListRow } from '#components/kit/ListRow';
 import { MonthBars } from '#components/kit/MonthBars';
-import { Segmented } from '#components/kit/Segmented';
+import { HeadChip, HeadFigure } from '#components/kit/PlaceHead';
 import { EmptyMonthNote } from '#components/today/EmptyMonthNote';
-import { VersusUsual } from '#components/today/VersusUsual';
-import { formatMonth, sentence } from '#insights/format';
 import {
   firstWholeMonth,
   monthsAvailable,
   spendingOfMonth,
   usualSpending,
 } from '#insights/spending';
-import { useLedger } from '#insights/useInsights';
+import type { CategorySpending } from '#insights/spending';
+import { MONTHS_LOADED, useLedger } from '#insights/useInsights';
 
+import { CategoryRings } from './CategoryRings';
 import { IncomeCard } from './IncomeCard';
-import { SpendingList } from './SpendingList';
-
-/** Half a year side by side still leaves each bar wide enough for a thumb. */
-const MONTHS_SHOWN = 6;
-
-type Grouping = 'categories' | 'places';
+import { PlaceRows } from './PlaceRows';
+import { UsualChip } from './UsualChip';
 
 /**
  * Gastos: where the money of a month went.
  *
- * One list that opens in place — a category into its shops, a shop into its
- * purchases — instead of a chain of pages, and the months above it as the way
- * to go back in time. Which month and which category are open live in the
- * address, so a tap on Início lands on the right line and "back" works.
+ * A drawing for each category, and one tap into it: the same screen again,
+ * about that category alone, down to the shops and each purchase. Which month
+ * and which category are open live in the address, so a tap on Início lands on
+ * the right one and the way back is the way one came. The desktop has room for
+ * both at once, side by side.
  */
 export function SpendingPage() {
   const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
   const [params, setParams] = useSearchParams();
-  const [grouping, setGrouping] = useState<Grouping>('categories');
   const { entries, categories, today, known, isLoading } = useLedger();
 
   const current = today.slice(0, 7);
-  const months = monthsAvailable(entries, today, MONTHS_SHOWN);
+  const months = monthsAvailable(entries, today, MONTHS_LOADED);
   const asked = params.get('month');
   const month = asked && months.includes(asked) ? asked : current;
-  const spending = spendingOfMonth(entries, month, categories);
+  const byMonth = months.map(each =>
+    spendingOfMonth(entries, each, categories),
+  );
+  const spending =
+    byMonth.find(each => each.month === month) ??
+    spendingOfMonth(entries, month, categories);
   const usual = usualSpending(entries, month, known, categories);
   const until = known < today ? known : null;
   const { totals } = spending;
-  const income = totals.classifiedIncome + totals.extraordinaryIncome;
-  const left = income - totals.spending;
+  const left = totals.classifiedResult;
   const isPartial = month < (firstWholeMonth(entries) ?? month);
-  const incomeCard = (
-    <IncomeCard entries={entries} month={month} categories={categories} />
-  );
 
-  function select(changes: { month?: string; category?: string | null }) {
+  const openId = params.get('category');
+  const amountIn = (of: (typeof byMonth)[number]) =>
+    of.categories.find(({ id }) => id === openId)?.amount ?? 0;
+  const open: CategorySpending | null =
+    openId === null || isLoading
+      ? null
+      : (spending.categories.find(({ id }) => id === openId) ?? {
+          id: openId,
+          name: categories.nameOf(openId),
+          amount: 0,
+          entries: [],
+          places: [],
+        });
+  // The desktop keeps the month in place and opens the category beside it.
+  const alone = isNarrowWidth ? open : null;
+
+  function select(next: { month?: string; category?: string | null }) {
+    const isGoingIn = Boolean(next.category);
     setParams(
       previous => {
-        const next = new URLSearchParams(previous);
-        for (const [key, value] of Object.entries(changes)) {
+        const changed = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(next)) {
           if (value === null || value === undefined) {
-            next.delete(key);
+            changed.delete(key);
           } else {
-            next.set(key, value);
+            changed.set(key, value);
           }
         }
-        return next;
+        return changed;
       },
-      { replace: true },
+      // Going into a category is a step to come back from; a month is not.
+      { replace: !(isGoingIn && isNarrowWidth) },
     );
   }
+
+  const bars = months.length > 1 && (
+    <MonthBars
+      months={byMonth.map(each => ({
+        month: each.month,
+        amount: alone ? amountIn(each) : each.totals.spending,
+      }))}
+      selected={month}
+      onSelect={each => select({ month: each })}
+    />
+  );
+  const placesOf = (of: { places: CategorySpending['places'] }) => (
+    <PlaceRows
+      key={`${month}-${openId ?? 'all'}`}
+      places={of.places}
+      today={today}
+      nameOf={categories.nameOf}
+    />
+  );
+
+  if (alone) {
+    return (
+      <KitPage
+        title={alone.name ?? t('Sem categoria')}
+        place="spending"
+        head={
+          <>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}
+            >
+              <CategoryTile id={alone.id} name={alone.name} size={62} isRound />
+              <View
+                style={{ flex: 1, minWidth: 0, containerType: 'inline-size' }}
+              >
+                <HeadFigure value={alone.amount} size={40} />
+              </View>
+            </View>
+            <UsualChip
+              spent={alone.amount}
+              usual={usual ? (usual.byCategory.get(alone.id) ?? 0) : null}
+            />
+          </>
+        }
+        headAside={bars}
+      >
+        {alone.places.length === 0 ? (
+          <EmptyMonthNote month={month} until={until} />
+        ) : (
+          <View>{placesOf(alone)}</View>
+        )}
+      </KitPage>
+    );
+  }
+
+  const isEmpty = spending.isEmpty || spending.categories.length === 0;
+  const others = (
+    <>
+      {spending.credits.length > 0 && (
+        <Card title={t('Voltou')}>
+          {spending.credits.map(credit => (
+            <ListRow
+              key={credit.id}
+              leading={<CategoryTile id={credit.id} name={credit.name} />}
+              title={credit.name ?? t('Sem categoria')}
+              value={
+                <Amount value={-credit.amount} tone="good" isBare isSigned />
+              }
+            />
+          ))}
+        </Card>
+      )}
+      <IncomeCard entries={entries} month={month} categories={categories} />
+    </>
+  );
 
   return (
     <KitPage
       title={t('Gastos')}
-      subtitle={t('Para onde o dinheiro foi, mês a mês')}
-    >
-      {!isLoading && (
-        <KitColumns
-          weights={[5, 7]}
-          left={
-            <>
-              <Card>
-                <CardBody style={{ padding: '16px 16px 14px', gap: 16 }}>
-                  <View style={{ gap: 4 }}>
-                    <Text
-                      style={{ fontSize: 13.5, color: 'var(--dfl-text-2)' }}
-                    >
-                      {sentence(formatMonth(month))}
-                    </Text>
-                    <Amount
-                      value={totals.spending}
-                      style={{
-                        fontSize: 32,
-                        fontWeight: 700,
-                        letterSpacing: -0.9,
-                        lineHeight: 1.15,
-                      }}
-                    />
-                    <VersusUsual
-                      spent={totals.spending}
-                      usual={usual?.total ?? null}
-                      until={until}
-                      isWholeMonth={month < known.slice(0, 7)}
-                    />
-                    {isPartial && (
-                      <Text
-                        style={{ fontSize: 13.5, color: 'var(--dfl-text-2)' }}
-                      >
-                        <Trans>Os bancos só entregaram parte deste mês</Trans>
-                      </Text>
-                    )}
-                  </View>
-                  <MonthBars
-                    months={months.map(each => ({
-                      month: each,
-                      amount: spendingOfMonth(entries, each, categories).totals
-                        .spending,
-                    }))}
-                    selected={month}
-                    current={current}
-                    onSelect={each => select({ month: each, category: null })}
-                  />
-                </CardBody>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    borderTop: '1px solid var(--dfl-line)',
-                  }}
-                >
-                  <Fact label={t('Entrou')} value={income} />
-                  <View
-                    style={{ width: 1, backgroundColor: 'var(--dfl-line)' }}
-                  />
-                  <Fact
-                    label={left < 0 ? t('Faltou') : t('Sobrou')}
+      place="spending"
+      head={
+        <>
+          <HeadFigure value={isLoading ? null : totals.spending} />
+          {!isLoading && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <UsualChip spent={totals.spending} usual={usual?.total ?? null} />
+              {isPartial && (
+                <HeadChip icon="alert">{t('Mês incompleto')}</HeadChip>
+              )}
+              {!isNarrowWidth && left !== 0 && (
+                <HeadChip>
+                  {left > 0 ? t('Sobrou') : t('Faltou')}{' '}
+                  <Amount
                     value={Math.abs(left)}
-                    tone={left < 0 ? 'bad' : 'good'}
+                    isShort
+                    style={{ color: 'inherit' }}
                   />
-                </View>
-              </Card>
-              {!isNarrowWidth && incomeCard}
-            </>
-          }
-          right={
-            <>
+                </HeadChip>
+              )}
+            </View>
+          )}
+        </>
+      }
+      headAside={!isLoading && bars}
+    >
+      {!isLoading &&
+        (isEmpty ? (
+          <EmptyMonthNote month={month} until={until} />
+        ) : isNarrowWidth ? (
+          <>
+            <CategoryRings
+              categories={spending.categories}
+              total={totals.spending}
+              onOpen={category => select({ category })}
+            />
+            <Card title={t('Onde')}>{placesOf(spending)}</Card>
+            {others}
+          </>
+        ) : (
+          <KitColumns
+            left={
+              <>
+                <CategoryRings
+                  categories={spending.categories}
+                  total={totals.spending}
+                  selected={openId}
+                  onOpen={category =>
+                    select({ category: category === openId ? null : category })
+                  }
+                />
+                {others}
+              </>
+            }
+            right={
               <Card
-                title={
-                  grouping === 'categories'
-                    ? t('Por categoria')
-                    : t('Por lugar')
-                }
-                trailing={
-                  <Segmented
-                    label={t('Agrupar gastos')}
-                    options={[
-                      { id: 'categories', label: t('Categorias') },
-                      { id: 'places', label: t('Lugares') },
-                    ]}
-                    value={grouping}
-                    onChange={setGrouping}
-                  />
-                }
+                title={open ? (open.name ?? t('Sem categoria')) : t('Onde')}
               >
-                {spending.isEmpty || spending.categories.length === 0 ? (
+                {open && open.places.length === 0 ? (
                   <EmptyMonthNote month={month} until={until} />
                 ) : (
-                  <SpendingList
-                    key={`${month}-${grouping}`}
-                    spending={spending}
-                    usual={usual}
-                    grouping={grouping}
-                    today={today}
-                    openCategory={params.get('category')}
-                    onOpenCategory={category => select({ category })}
-                  />
+                  placesOf(open ?? spending)
                 )}
               </Card>
-              {isNarrowWidth && incomeCard}
-            </>
-          }
-        />
-      )}
+            }
+          />
+        ))}
     </KitPage>
-  );
-}
-
-function Fact({
-  label,
-  value,
-  tone = 'plain',
-}: {
-  label: string;
-  value: number;
-  tone?: 'plain' | 'good' | 'bad';
-}) {
-  return (
-    <View style={{ flex: 1, minWidth: 0, gap: 3, padding: '12px 16px 14px' }}>
-      <Text style={{ fontSize: 12.5, color: 'var(--dfl-text-2)' }}>
-        {label}
-      </Text>
-      <Amount
-        value={value}
-        tone={tone}
-        style={{ fontSize: 16.5, fontWeight: 650 }}
-      />
-    </View>
   );
 }

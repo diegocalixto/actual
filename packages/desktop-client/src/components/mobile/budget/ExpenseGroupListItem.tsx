@@ -3,7 +3,6 @@ import type { ComponentPropsWithoutRef } from 'react';
 import { GridListItem } from 'react-aria-components';
 import { Trans } from 'react-i18next';
 
-import { SvgLayers } from '@actual-app/components/icons/v1';
 import type {
   CategoryEntity,
   CategoryGroupEntity,
@@ -70,7 +69,6 @@ export function ExpenseGroupListItem({
       <BudgetMobileGroupCard>
         <ExpenseGroupHeader
           categoryGroup={categoryGroup}
-          showHiddenCategories={showHiddenCategories}
           onEditCategoryGroup={onEditCategoryGroup}
           isCollapsed={isCollapsed}
           onToggleCollapse={onToggleCollapse}
@@ -92,7 +90,6 @@ export function ExpenseGroupListItem({
 
 type ExpenseGroupHeaderProps = {
   categoryGroup: CategoryGroupEntity;
-  showHiddenCategories: boolean;
   onEditCategoryGroup: (id: CategoryGroupEntity['id']) => void;
   isCollapsed: (id: CategoryGroupEntity['id']) => boolean;
   onToggleCollapse: (id: CategoryGroupEntity['id']) => void;
@@ -100,20 +97,11 @@ type ExpenseGroupHeaderProps = {
 };
 
 /**
- * A group's own line.
- *
- * The two figures are the engine's `group-budget` and `group-leftover` cells,
- * not a sum of the rows below: a group stays right while one of its categories
- * is still resolving, and a collapsed group still tells the truth about itself.
- *
- * Every expense group is drawn in the same violet, with the same glyph. The
- * name is what distinguishes one from another; giving each a colour of its own
- * would spend the screen's one semantic channel on identity, which is exactly
- * what the category rows need it for.
+ * A group's own line. Its figures are the engine's cells for the group and
+ * never a sum of the rows, so a folded group still tells the truth.
  */
 export function ExpenseGroupHeader({
   categoryGroup,
-  showHiddenCategories,
   onEditCategoryGroup,
   isCollapsed,
   onToggleCollapse,
@@ -151,26 +139,13 @@ export function ExpenseGroupHeader({
   // As in its rows: without a limit there is only what was spent.
   const hasNoLimit = isTracking && budgeted === 0;
 
-  // Counted from the group itself rather than from the rendered rows, which are
-  // empty while the group is folded.
-  const count =
-    categoryGroup.categories?.filter(
-      category => !category.hidden || showHiddenCategories,
-    ).length ?? 0;
-
   return (
     <BudgetMobileGroupHeader
       name={categoryGroup.name}
-      Icon={SvgLayers}
-      hue="var(--dfl-hue-violet)"
-      count={count}
       primary={
         hasNoLimit
-          ? {
-              value: spent === null ? null : asMagnitude(spent),
-              caption: <Trans>Gasto</Trans>,
-            }
-          : { value: budgeted, caption: <Trans>Orçado</Trans> }
+          ? { value: spent === null ? null : asMagnitude(spent) }
+          : { value: budgeted, caption: <Trans>Planejado</Trans> }
       }
       secondary={
         hasNoLimit

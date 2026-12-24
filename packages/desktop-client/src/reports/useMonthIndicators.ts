@@ -4,13 +4,10 @@ import type {
   IndicatorCategories,
   IndicatorQueryRow,
   IndicatorTotals,
-  MonthWindow,
   SpendingComposition,
 } from '@actual-app/core/shared/month-indicators';
 import {
-  comparisonWindow,
   computeTotals,
-  earliestIndicatorDateQuery,
   indicatorCategories,
   indicatorNotesQuery,
   monthIndicatorRowsQuery,
@@ -18,9 +15,7 @@ import {
   spendingComposition,
   toIndicatorRows,
   totalsByKey,
-  windowIndicatorRowsQuery,
 } from '@actual-app/core/shared/month-indicators';
-import * as monthUtils from '@actual-app/core/shared/months';
 
 import { useCategories } from '#hooks/useCategories';
 import { useQuery } from '#hooks/useQuery';
@@ -110,54 +105,4 @@ export function useMonthIndicators(
       isLoading,
     };
   }, [outflows, inflows, categories, isLoading, lastDay]);
-}
-
-export type MonthlyIndicatorWindow = {
-  window: MonthWindow;
-  /** One set of totals per month in the window; a month with nothing is absent. */
-  byMonth: Map<string, IndicatorTotals>;
-  isLoading: boolean;
-};
-
-/**
- * The months up to `month`, for the comparison panel: at most `maxMonths` of
- * them, and never one before the file's oldest transaction, which is the only
- * honest start for an average.
- */
-export function useMonthlyIndicatorWindow(
-  month: string,
-  maxMonths: number,
-): MonthlyIndicatorWindow {
-  const { data: earliest, isLoading: loadingEarliest } = useQuery<{
-    date: string;
-  }>(() => earliestIndicatorDateQuery(), []);
-  const earliestDate = earliest?.[0]?.date ?? null;
-
-  const window = useMemo(
-    () =>
-      comparisonWindow(month, maxMonths, earliestDate, monthUtils.currentDay()),
-    [month, maxMonths, earliestDate],
-  );
-  const windowStart = window.months[0];
-
-  const { data: outflows, isLoading: loadingOutflows } =
-    useQuery<IndicatorQueryRow>(
-      () => windowIndicatorRowsQuery(windowStart, month, 'outflow'),
-      [windowStart, month],
-    );
-  const { data: inflows, isLoading: loadingInflows } =
-    useQuery<IndicatorQueryRow>(
-      () => windowIndicatorRowsQuery(windowStart, month, 'inflow'),
-      [windowStart, month],
-    );
-  const { categories, isLoading: loadingCategories } = useIndicatorCategories();
-
-  const isLoading =
-    loadingEarliest || loadingOutflows || loadingInflows || loadingCategories;
-
-  return useMemo(() => {
-    const rows = isLoading ? [] : toIndicatorRows(outflows, inflows);
-
-    return { window, byMonth: totalsByKey(rows, categories), isLoading };
-  }, [window, outflows, inflows, categories, isLoading]);
 }

@@ -4,7 +4,6 @@ import {
   indicatorRegisterConditions,
 } from '@actual-app/core/shared/month-indicator-transactions';
 import type { IndicatorSlice } from '@actual-app/core/shared/month-indicator-transactions';
-import { UNCATEGORIZED_ID } from '@actual-app/core/shared/month-indicators';
 import * as monthUtils from '@actual-app/core/shared/months';
 
 import { useLocale } from '#hooks/useLocale';
@@ -35,13 +34,6 @@ export function indicatorPhonePath(month: string, slice: IndicatorSlice) {
     default:
       throw new Error(`Unknown indicator slice: ${JSON.stringify(slice)}`);
   }
-}
-
-/** The slice behind one row of a spending list: a category, or "Sem categoria". */
-export function sliceForSpendingEntry(id: string): IndicatorSlice {
-  return id === UNCATEGORIZED_ID
-    ? { kind: 'uncategorizedSpending' }
-    : { kind: 'category', categoryId: id };
 }
 
 /** Reads the phone path back. `null` when the page is the budget's own view. */

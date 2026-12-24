@@ -175,42 +175,6 @@ export function formatDigits(minorUnits: number): string {
 }
 
 /**
- * A plain number with at most this many decimals: "3.750", "12,5".
- *
- * For what is derived from amounts rather than being one — an axis tick in
- * thousands, the whole units inside a ring. Trailing zeros are dropped, so a
- * tick at a round value is not printed as "4,0".
- */
-export function formatNumber(
-  value: number,
-  maximumFractionDigits: number,
-): string {
-  const text = formatterFor(maximumFractionDigits).format(value);
-  const mark = decimalSeparator();
-  const markAt = maximumFractionDigits > 0 ? text.lastIndexOf(mark) : -1;
-
-  if (markAt === -1) {
-    return text;
-  }
-
-  const whole = text.slice(0, markAt);
-  const fraction = text.slice(markAt + 1).replace(/0+$/, '');
-
-  return fraction === '' ? whole : `${whole}${mark}${fraction}`;
-}
-
-/**
- * A percentage's digits: "57,0", "4,16".
- *
- * Only the decimal mark follows the file. The digits are not grouped, which is
- * how these pages have always written a share and what keeps a four-digit
- * change the width the layout expects.
- */
-export function formatDecimal(value: number, fractionDigits: number): string {
-  return value.toFixed(fractionDigits).replace('.', decimalSeparator());
-}
-
-/**
  * What a person typed into a money field, as minor units — `null` when it is
  * not a number.
  *

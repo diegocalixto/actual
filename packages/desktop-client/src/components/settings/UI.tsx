@@ -1,102 +1,81 @@
 import React, { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Trans } from 'react-i18next';
-import { useLocation } from 'react-router';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import type { CSSProperties } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
-import { tokens } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
-import { css } from '@emotion/css';
 
-import { Link } from '#components/common/Link';
+import { Card } from '#components/kit/Card';
+import { IconTile } from '#components/kit/IconTile';
+import { ListRow } from '#components/kit/ListRow';
+import type { Look } from '#components/kit/looks';
 
 type SettingProps = {
+  /** The control: what is chosen, or the button that does it. */
   primaryAction?: ReactNode;
   style?: CSSProperties;
-  children: ReactNode;
+  /** What it does, where the control alone would not say. */
+  children?: ReactNode;
 };
 
-export const Setting = ({ primaryAction, style, children }: SettingProps) => {
-  return (
-    <View
-      className={css([
-        {
-          backgroundColor: theme.pillBackground,
-          alignSelf: 'flex-start',
-          alignItems: 'flex-start',
-          padding: 15,
-          borderRadius: 4,
-          border: '1px solid ' + theme.pillBorderDark,
-          width: '100%',
-        },
-        style,
-      ])}
-    >
+export const Setting = ({ primaryAction, style, children }: SettingProps) => (
+  <View style={{ width: '100%', alignItems: 'flex-start', gap: 12, ...style }}>
+    {children && (
       <View
         style={{
-          marginBottom: primaryAction ? 10 : 0,
-          lineHeight: 1.5,
           gap: 10,
+          fontSize: 14.5,
+          lineHeight: 1.5,
+          color: 'var(--dfl-text-2)',
         }}
       >
         {children}
       </View>
-      {primaryAction || null}
-    </View>
-  );
-};
+    )}
+    {primaryAction}
+  </View>
+);
 
-type AdvancedToggleProps = {
+/** Settings of one kind, behind their drawing and their name. */
+export function SettingGroup({
+  look,
+  title,
+  isOpenAtFirst = false,
+  'data-testid': testId,
+  children,
+}: {
+  look: Look;
+  title: string;
+  isOpenAtFirst?: boolean;
+  'data-testid'?: string;
   children: ReactNode;
-};
-
-export const AdvancedToggle = ({ children }: AdvancedToggleProps) => {
-  const location = useLocation();
-  const [expanded, setExpanded] = useState(location.hash === '#advanced');
-
-  return expanded ? (
-    <View
-      id="advanced"
-      style={{
-        gap: 20,
-        alignItems: 'flex-start',
-        marginBottom: 25,
-        width: '100%',
-      }}
-      className={css({
-        [`@media (min-width: ${tokens.breakpoint_small})`]: {
-          width: 'auto',
-        },
-      })}
-      innerRef={el => {
-        if (el && location.hash === '#advanced') {
-          el.scrollIntoView(true);
-        }
-      }}
-    >
-      <View style={{ fontSize: 20, fontWeight: 500, flexShrink: 0 }}>
-        <Trans>Advanced Settings</Trans>
+}) {
+  const { isNarrowWidth } = useResponsive();
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst);
+  return (
+    <Card>
+      <View data-testid={testId}>
+        <ListRow
+          leading={<IconTile look={look} />}
+          title={title}
+          isExpanded={isOpen}
+          onPress={() => setIsOpen(!isOpen)}
+        />
       </View>
-      {children}
-    </View>
-  ) : (
-    <Link
-      variant="text"
-      onClick={() => setExpanded(true)}
-      data-testid="advanced-settings"
-      style={{
-        flexShrink: 0,
-        alignSelf: 'flex-start',
-        color: theme.pageTextPositive,
-        marginBottom: 25,
-      }}
-    >
-      <Trans>Show advanced settings</Trans>
-    </Link>
+      {isOpen && (
+        <View
+          style={{
+            gap: 30,
+            padding: isNarrowWidth ? '14px 4px 18px' : '14px 14px 20px 76px',
+          }}
+        >
+          {children}
+        </View>
+      )}
+    </Card>
   );
-};
+}
 
 export function Column({
   title,

@@ -16,9 +16,19 @@ export function formatMoney(cents: number): string {
 
 /** Without the cents, for a figure read at a glance: "R$ 1.235". */
 export function formatMoneyShort(cents: number): string {
-  const whole = formatDigits(Math.round(Math.abs(cents) / 100) * 100);
   const sign = cents < 0 ? '−' : '';
-  return `${sign}${currencySymbol()} ${whole.replace(/\D\d{2}$/, '')}`;
+  return `${sign}${currencySymbol()} ${wholeDigits(cents)}`;
+}
+
+/** The figure alone, for a list under a total: "1.234,56", or "1.235". */
+export function formatPlain(cents: number, isShort = false): string {
+  const sign = cents < 0 ? '−' : '';
+  return `${sign}${isShort ? wholeDigits(cents) : formatDigits(Math.abs(cents))}`;
+}
+
+function wholeDigits(cents: number): string {
+  const digits = formatDigits(Math.round(Math.abs(cents) / 100) * 100);
+  return digits.replace(/\D\d{2}$/, '');
 }
 
 function toDate(day: string): Date {
@@ -29,7 +39,6 @@ const DAY = new Intl.DateTimeFormat('pt-BR', {
   day: 'numeric',
   month: 'short',
 });
-const WEEKDAY = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 const MONTH = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
 const SHORT_MONTH = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
 const TIME = new Intl.DateTimeFormat('pt-BR', {
@@ -60,11 +69,6 @@ export function formatNearDay(
     default:
       return formatDay(day);
   }
-}
-
-/** "seg". */
-export function formatWeekday(day: string): string {
-  return WEEKDAY.format(toDate(day)).replace('.', '');
 }
 
 /** "dezembro". */

@@ -1,9 +1,7 @@
 import {
   currencySymbol,
   decimalSeparator,
-  formatDecimal,
   formatDigits,
-  formatNumber,
   parseDigits,
   regionalSignature,
   setRegionalPrefsSource,
@@ -131,39 +129,6 @@ describe('regional format of the V2 pages', () => {
       prefs.currencyCode = undefined;
       expect(formatDigits(123456)).toBe('1.234,56');
       expect(currencySymbol()).toBe('R$');
-    });
-  });
-
-  describe('formatNumber', () => {
-    it('drops the decimals a round value does not need', () => {
-      expect(formatNumber(3750, 2)).toBe('3.750');
-      expect(formatNumber(12.5, 1)).toBe('12,5');
-      expect(formatNumber(12.25, 2)).toBe('12,25');
-      expect(formatNumber(12.5, 2)).toBe('12,5');
-      expect(formatNumber(4, 1)).toBe('4');
-      expect(formatNumber(2104.24, 0)).toBe('2.104');
-    });
-
-    it('follows the chosen format', () => {
-      givenPrefs({ numberFormat: 'comma-dot' });
-
-      expect(formatNumber(3750, 2)).toBe('3,750');
-      expect(formatNumber(12.5, 1)).toBe('12.5');
-    });
-  });
-
-  describe('formatDecimal', () => {
-    it('keeps every decimal and does not group the digits', () => {
-      expect(formatDecimal(57, 1)).toBe('57,0');
-      expect(formatDecimal(4.156, 2)).toBe('4,16');
-      expect(formatDecimal(2876.14, 1)).toBe('2876,1');
-      expect(formatDecimal(-18.84, 1)).toBe('-18,8');
-    });
-
-    it('follows the chosen decimal mark', () => {
-      givenPrefs({ numberFormat: 'comma-dot' });
-
-      expect(formatDecimal(57, 1)).toBe('57.0');
     });
   });
 

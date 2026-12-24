@@ -39,17 +39,17 @@ import type {
   TransactionEntity,
 } from '@actual-app/core/types/models';
 
-import { KIT_CLASS, KitStyle } from '#components/kit/KitStyle';
+import { KIT_CLASS } from '#components/kit/KitStyle';
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
-import { useLanguage } from '#hooks/useLocale';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
 import { useScrollListener } from '#hooks/useScrollListener';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { useTransactionBatchActions } from '#hooks/useTransactionBatchActions';
 import { useUndo } from '#hooks/useUndo';
+import { formatNearDay, sentence } from '#insights/format';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
@@ -58,23 +58,23 @@ import { ROW_HEIGHT, TransactionListItem } from './TransactionListItem';
 
 const NOTIFICATION_BOTTOM_INSET = 75;
 
-/**
- * "domingo, 20 de dezembro", and the year only when it is another one: every
- * line below is read against the calendar, and the weekday is what places it.
- */
-function formatSectionDate(
-  date: TransactionEntity['date'],
-  language: string,
-): string {
-  const isThisYear =
-    monthUtils.getYear(date) === monthUtils.getYear(monthUtils.currentDay());
-  const text = new Intl.DateTimeFormat(language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    ...(isThisYear ? {} : { year: 'numeric' }),
-  }).format(monthUtils.parseDate(date));
-  return text.charAt(0).toUpperCase() + text.slice(1);
+/** "Hoje", "Ontem", "21 dez", and the year only when it is another one. */
+function useSectionDate() {
+  const { t } = useTranslation();
+  const today = monthUtils.currentDay();
+  const words = {
+    today: t('hoje'),
+    yesterday: t('ontem'),
+    tomorrow: t('amanhã'),
+  };
+  return (date: TransactionEntity['date']) => {
+    const year = monthUtils.getYear(date);
+    const day = sentence(formatNearDay(date, today, words));
+    return year === monthUtils.getYear(today) ||
+      Math.abs(monthUtils.differenceInCalendarDays(date, today)) < 60
+      ? day
+      : `${day} ${year}`;
+  };
 }
 
 type LoadingProps = {
@@ -88,7 +88,6 @@ function Loading({ style, 'aria-label': ariaLabel }: LoadingProps) {
     <View
       aria-label={ariaLabel || t('Loading...')}
       style={{
-        backgroundColor: theme.mobilePageBackground,
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
@@ -106,7 +105,6 @@ type TransactionListProps = {
   showRunningBalances?: boolean;
   runningBalances?: Map<TransactionEntity['id'], IntegerAmount>;
   /** See `TransactionListItem`. */
-  showAccount?: boolean;
   showCategory?: boolean;
   onOpenTransaction?: (transaction: TransactionEntity) => void;
   isLoadingMore: boolean;
@@ -121,7 +119,6 @@ export function TransactionList({
   transactions,
   showRunningBalances,
   runningBalances,
-  showAccount,
   showCategory,
   onOpenTransaction,
   isLoadingMore,
@@ -130,8 +127,8 @@ export function TransactionList({
   isReconciling = false,
   onToggleTransactionCleared,
 }: TransactionListProps) {
-  const language = useLanguage();
   const { t } = useTranslation();
+  const formatSectionDate = useSectionDate();
   const sections = useMemo(() => groupByDay(transactions), [transactions]);
 
   const dispatchSelected = useSelectedDispatch();
@@ -164,11 +161,13 @@ export function TransactionList({
   );
 
   return (
-    <View className={KIT_CLASS} style={{ flex: 1 }}>
-      <KitStyle />
+    <View
+      className={KIT_CLASS}
+      style={{ flex: 1, backgroundColor: 'var(--dfl-canvas)' }}
+    >
       {isLoading && (
         <Loading
-          style={{ flex: 'none', paddingBottom: 8 }}
+          style={{ flex: 'none', padding: '24px 0 8px' }}
           aria-label={t('Loading transactions...')}
         />
       )}
@@ -189,11 +188,9 @@ export function TransactionList({
             selectedKeys={selectedTransactions}
             dependencies={[
               selectedTransactions,
-              language,
               onTransactionPress,
               runningBalances,
               showRunningBalances,
-              showAccount,
               showCategory,
               isReconciling,
               onToggleTransactionCleared,
@@ -201,17 +198,17 @@ export function TransactionList({
             ]}
             renderEmptyState={() =>
               !isLoading && (
-                <View
+                <Text
                   style={{
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: theme.mobilePageBackground,
+                    display: 'block',
+                    padding: '40px 20px',
+                    fontSize: 15.5,
+                    textAlign: 'center',
+                    color: 'var(--dfl-text-2)',
                   }}
                 >
-                  <Text style={{ fontSize: 15 }}>
-                    <Trans>No transactions</Trans>
-                  </Text>
-                </View>
+                  <Trans>No transactions</Trans>
+                </Text>
               )
             }
             items={sections}
@@ -220,18 +217,18 @@ export function TransactionList({
               <ListBoxSection>
                 <Header
                   style={{
-                    backgroundColor: theme.mobilePageBackground,
-                    color: theme.pageTextLight,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    padding: '14px 16px 7px',
+                    backgroundColor: 'var(--dfl-canvas)',
+                    color: 'var(--dfl-text-2)',
+                    fontSize: 14,
+                    fontWeight: 650,
+                    padding: '16px 20px 6px',
                     position: 'sticky',
                     top: '0',
                     width: '100%',
                     zIndex: 10,
                   }}
                 >
-                  {formatSectionDate(section.date, language)}
+                  {formatSectionDate(section.date)}
                 </Header>
                 <Collection
                   items={section.transactions.filter(
@@ -245,7 +242,6 @@ export function TransactionList({
                           {...itemProps}
                           showRunningBalance={showRunningBalances}
                           runningBalance={runningBalances?.get(transaction.id)}
-                          showAccount={showAccount}
                           showCategory={showCategory}
                           transaction={transaction}
                           isReconciling={isReconciling}
@@ -463,8 +459,11 @@ function SelectedTransactionsFloatingActionBar({
             <SvgDelete width={10} height={10} />
           </Button>
           <Text style={styles.mediumText}>
-            {selectedTransactions.size}{' '}
-            {isMoreThanOne ? 'transactions' : 'transaction'} selected
+            {isMoreThanOne
+              ? t('{{number}} escolhidos', {
+                  number: selectedTransactions.size,
+                })
+              : t('1 escolhido')}
           </Text>
         </View>
         <View

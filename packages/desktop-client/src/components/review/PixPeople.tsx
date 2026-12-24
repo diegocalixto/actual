@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
-import { SvgUser } from '@actual-app/components/icons/v1';
 import { send } from '@actual-app/core/platform/client/connection';
 import { hintResolver } from '@actual-app/core/shared/autopilot/category-hints';
 import { readMerchant } from '@actual-app/core/shared/autopilot/merchants';
 
 import { Amount } from '#components/kit/Amount';
-import { Card, CardNote } from '#components/kit/Card';
+import { Card } from '#components/kit/Card';
 import { IconTile } from '#components/kit/IconTile';
 import { ListRow } from '#components/kit/ListRow';
+import { LOOK } from '#components/kit/looks';
 import { useCategories } from '#hooks/useCategories';
 import type { Entry } from '#insights/entries';
 import type { Ledger } from '#insights/useInsights';
@@ -95,25 +95,14 @@ export function PixPeople({
 
   const shown = isComplete ? listed : listed.slice(0, SHOWN);
   return (
-    <Card title={t('Pix que se repetem')}>
-      <CardNote style={{ paddingBottom: 12 }}>
-        <Trans>
-          Se quiser, diga o que são: eu passo a separar esses gastos do resto
-          dos Pix.
-        </Trans>
-      </CardNote>
+    <Card title={t('Pix que se repetem: o que são?')}>
       {shown.map(person => (
         <ListRow
           key={person.key}
-          leading={<IconTile Icon={SvgUser} hue="var(--dfl-hue-cyan)" />}
+          leading={<IconTile look={LOOK.person} />}
           title={person.name}
           subtitle={t('{{times}} vezes', { times: person.entries.length })}
-          value={
-            <Amount
-              value={person.total}
-              style={{ fontSize: 15, fontWeight: 600 }}
-            />
-          }
+          value={<Amount value={person.total} isBare />}
           aria-label={t('Dizer o que são os Pix para {{name}}', {
             name: person.name,
           })}
@@ -124,6 +113,7 @@ export function PixPeople({
       ))}
       {shown.length < listed.length && (
         <ListRow
+          isNested
           title={t('Ver os outros {{others}}', {
             others: listed.length - shown.length,
           })}

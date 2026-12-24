@@ -31,7 +31,7 @@ import type { Entry } from './entries';
  */
 
 /** A year to look back on, and the month it starts in whole. */
-const MONTHS_LOADED = 13;
+export const MONTHS_LOADED = 13;
 
 export type Ledger = {
   entries: readonly Entry[];

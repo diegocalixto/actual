@@ -13,11 +13,11 @@ import {
 } from '#budget/mutations';
 import { renamedRow } from '#budget/renamedRow';
 import { BalanceMovementMenu } from '#components/budget/envelope/BalanceMovementMenu';
-import type { EnvelopeActionsIntent } from '#components/v2lab/budget/BudgetView';
 import { useCategory } from '#hooks/useCategory';
 import { useCategoryGroup } from '#hooks/useCategoryGroup';
 import { SheetNameProvider } from '#hooks/useSheetName';
 
+import type { EnvelopeActionsIntent } from './envelope';
 import { RenameEnvelopeForm } from './RenameEnvelopeForm';
 
 type EnvelopeActionsPopoverProps = {

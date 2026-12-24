@@ -2,12 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
-import { AlignedText } from '@actual-app/components/aligned-text';
-import { Block } from '@actual-app/components/block';
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { ModeButton } from '@actual-app/components/mode-button';
-import { Paragraph } from '@actual-app/components/paragraph';
 import { Select } from '@actual-app/components/select';
 import { SpaceBetween } from '@actual-app/components/space-between';
 import { styles } from '@actual-app/components/styles';
@@ -26,6 +23,7 @@ import * as d from 'date-fns';
 import { EditablePageHeaderTitle } from '#components/EditablePageHeaderTitle';
 import { AppliedFilters } from '#components/filters/AppliedFilters';
 import { FilterButton } from '#components/filters/FiltersMenu';
+import { FinancialText } from '#components/FinancialText';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MobilePageHeader, Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
@@ -37,7 +35,6 @@ import { calculateSpendingReportTimeRange } from '#components/reports/reportRang
 import {
   getSpendingAverageRangeLabel,
   getSpendingAverageRangeOptions,
-  getSpendingAverageSummaryLabel,
   normalizeSpendingAverageRange,
   spendingAverageRangeFromKey,
   spendingAverageRangeToKey,
@@ -230,6 +227,33 @@ function SpendingInternal({ widget }: SpendingInternalProps) {
     compare === monthUtils.currentMonth() ||
     Math.abs(data.intervalData[27].compare) > 0;
   const averageRangeLabel = getSpendingAverageRangeLabel(averageRange, t);
+  const soFar = data.intervalData[todayDay];
+  const nameOf = (month: string) =>
+    monthUtils.format(month, 'MMM yyyy', locale);
+  // The line each figure is on the graph, where it is on it.
+  const figures: { color: string | null; label: string; amount: number }[] = [
+    showCompare && {
+      color: theme.reportsGreen,
+      label: nameOf(compare),
+      amount: soFar.compare,
+    },
+    reportMode === 'single-month' &&
+      showCompareTo && {
+        color: theme.reportsGray,
+        label: nameOf(compareTo),
+        amount: soFar.compareTo,
+      },
+    Math.abs(soFar.budget) > 0 && {
+      color: reportMode === 'budget' ? theme.reportsGray : null,
+      label: t('Budgeted'),
+      amount: soFar.budget,
+    },
+    showAverage && {
+      color: reportMode === 'average' ? theme.reportsGray : null,
+      label: averageRangeLabel,
+      amount: soFar.average,
+    },
+  ].filter(figure => !!figure);
   const averageRangeOptions = getSpendingAverageRangeOptions(t);
   const comparisonValue =
     reportMode === 'single-month'
@@ -502,160 +526,30 @@ function SpendingInternal({ widget }: SpendingInternalProps) {
                 paddingTop: 10,
               }}
             >
-              <View
-                style={{
-                  alignItems: 'center',
-                  flexDirection: 'row',
-                }}
-              >
-                <View>
-                  <LegendItem
-                    color={theme.reportsGreen}
-                    label={monthUtils.format(compare, 'MMM yyyy', locale)}
-                    style={{ padding: 0, paddingBottom: 10 }}
-                  />
-                  <LegendItem
-                    color={theme.reportsGray}
-                    label={
-                      reportMode === 'single-month'
-                        ? monthUtils.format(compareTo, 'MMM yyyy', locale)
-                        : reportMode === 'budget'
-                          ? t('Budgeted')
-                          : averageRangeLabel
-                    }
-                    style={{ padding: 0, paddingBottom: 10 }}
-                  />
-                </View>
-                <View style={{ flex: 1 }} />
-                <View
-                  style={{
-                    alignItems: 'flex-end',
-                    color: theme.pageText,
-                  }}
-                >
-                  <View>
-                    {showCompare && (
-                      <AlignedText
-                        style={{ marginBottom: 5, minWidth: 210 }}
-                        left={
-                          <Block>
-                            {compare === monthUtils.currentMonth()
-                              ? t('Spent {{monthYearFormatted}} MTD', {
-                                  monthYearFormatted: monthUtils.format(
-                                    compare,
-                                    'MMM yyyy',
-                                    locale,
-                                  ),
-                                })
-                              : t('Spent {{monthYearFormatted}}', {
-                                  monthYearFormatted: monthUtils.format(
-                                    compare,
-                                    'MMM yyyy',
-                                    locale,
-                                  ),
-                                })}
-                            :
-                          </Block>
-                        }
-                        right={
-                          <Text style={{ fontWeight: 600 }}>
-                            <PrivacyFilter>
-                              {format(
-                                Math.abs(data.intervalData[todayDay].compare),
-                                'financial',
-                              )}
-                            </PrivacyFilter>
-                          </Text>
-                        }
+              <View style={{ gap: 10, paddingBottom: 18, maxWidth: 460 }}>
+                {figures.map(({ color, label, amount }) => (
+                  <View
+                    key={label}
+                    style={{ flexDirection: 'row', alignItems: 'center' }}
+                  >
+                    {color ? (
+                      <LegendItem
+                        color={color}
+                        label={label}
+                        style={{ flex: 1, padding: 0 }}
                       />
+                    ) : (
+                      <Text style={{ flex: 1, paddingLeft: 19 }}>{label}</Text>
                     )}
-                    {reportMode === 'single-month' && showCompareTo && (
-                      <AlignedText
-                        style={{ marginBottom: 5, minWidth: 210 }}
-                        left={
-                          <Block>
-                            {compareTo === monthUtils.currentMonth()
-                              ? t('Spent {{monthYearFormatted}} MTD:', {
-                                  monthYearFormatted: monthUtils.format(
-                                    compareTo,
-                                    'MMM yyyy',
-                                    locale,
-                                  ),
-                                })
-                              : t('Spent {{monthYearFormatted}}:', {
-                                  monthYearFormatted: monthUtils.format(
-                                    compareTo,
-                                    'MMM yyyy',
-                                    locale,
-                                  ),
-                                })}
-                          </Block>
-                        }
-                        right={
-                          <Text style={{ fontWeight: 600 }}>
-                            <PrivacyFilter>
-                              {format(
-                                Math.abs(data.intervalData[todayDay].compareTo),
-                                'financial',
-                              )}
-                            </PrivacyFilter>
-                          </Text>
-                        }
-                      />
-                    )}
+                    <FinancialText style={{ fontSize: 16, fontWeight: 600 }}>
+                      <PrivacyFilter>
+                        {/* A plan and an average are taken day by day, and
+                            come out in fractions of a cent. */}
+                        {format(Math.round(Math.abs(amount)), 'financial')}
+                      </PrivacyFilter>
+                    </FinancialText>
                   </View>
-                  {Math.abs(data.intervalData[todayDay].budget) > 0 && (
-                    <AlignedText
-                      style={{ marginBottom: 5, minWidth: 210 }}
-                      left={
-                        <Block>
-                          {compare === monthUtils.currentMonth() ? (
-                            <Trans>Budgeted MTD</Trans>
-                          ) : (
-                            <Trans>Budgeted</Trans>
-                          )}
-                        </Block>
-                      }
-                      right={
-                        <Text style={{ fontWeight: 600 }}>
-                          <PrivacyFilter>
-                            {format(
-                              Math.round(
-                                Math.abs(data.intervalData[todayDay].budget),
-                              ),
-                              'financial',
-                            )}
-                          </PrivacyFilter>
-                        </Text>
-                      }
-                    />
-                  )}
-                  {showAverage && (
-                    <AlignedText
-                      style={{ marginBottom: 5, minWidth: 210 }}
-                      left={
-                        <Block>
-                          {getSpendingAverageSummaryLabel({
-                            averageRange,
-                            isCurrentMonth:
-                              compare === monthUtils.currentMonth(),
-                            t,
-                          })}
-                        </Block>
-                      }
-                      right={
-                        <Text style={{ fontWeight: 600 }}>
-                          <PrivacyFilter>
-                            {format(
-                              Math.abs(data.intervalData[todayDay].average),
-                              'financial',
-                            )}
-                          </PrivacyFilter>
-                        </Text>
-                      }
-                    />
-                  )}
-                </View>
+                ))}
               </View>
               {data ? (
                 <SpendingGraph
@@ -668,22 +562,6 @@ function SpendingInternal({ widget }: SpendingInternalProps) {
                 />
               ) : (
                 <LoadingIndicator message={t('Loading report...')} />
-              )}
-              {showAverage && (
-                <View style={{ marginTop: 30 }}>
-                  <Trans>
-                    <Paragraph>
-                      <strong>
-                        How are "Average" and "Spent Average MTD" calculated?
-                      </strong>
-                    </Paragraph>
-                    <Paragraph>
-                      They are both the average cumulative spending by day for
-                      the selected average range before the selected "compare"
-                      month.
-                    </Paragraph>
-                  </Trans>
-                </View>
               )}
             </View>
           </View>

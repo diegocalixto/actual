@@ -1,79 +1,37 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { ReactNode } from 'react';
 
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
 import type { TransactionEntity } from '@actual-app/core/types/models';
 
-import { Search } from '#components/common/Search';
 import { KIT_CLASS } from '#components/kit/KitStyle';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { DisplayPayeeProvider } from '#hooks/useDisplayPayee';
 import { SelectedProvider, useSelected } from '#hooks/useSelected';
 
-import { ListBalance } from './ListBalance';
+import { ListHead } from './ListHead';
 import type {
   BalanceBinding,
   ClearedBinding,
   UnclearedBinding,
-} from './ListBalance';
+} from './ListHead';
 import { TransactionList } from './TransactionList';
-
-type TransactionSearchInputProps = {
-  placeholder: string;
-  onSearch: TransactionListWithBalancesProps['onSearch'];
-};
-
-function TransactionSearchInput({
-  placeholder,
-  onSearch,
-}: TransactionSearchInputProps) {
-  const [text, setText] = useState('');
-
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: theme.mobilePageBackground,
-        padding: '10px 16px 4px',
-        width: '100%',
-      }}
-    >
-      <Search
-        value={text}
-        onChange={text => {
-          setText(text);
-          onSearch(text);
-        }}
-        placeholder={placeholder}
-        width="100%"
-        height={styles.mobileMinHeight}
-        style={{
-          backgroundColor: theme.tableBackground,
-          borderColor: theme.formInputBorder,
-          borderRadius: 12,
-        }}
-      />
-    </View>
-  );
-}
 
 type TransactionListWithBalancesProps = {
   isLoading: boolean;
   transactions: readonly TransactionEntity[];
-  balance: BalanceBinding;
+  /** See `ListHead`. */
+  balance?: BalanceBinding;
   balanceCleared?: ClearedBinding;
   balanceUncleared?: UnclearedBinding;
-  /** See `ListBalance`. */
-  isCard?: boolean;
-  balanceCaption?: ReactNode;
+  isOwed?: boolean;
+  chips?: ReactNode;
+  /** Between the figure and the lines: what is being done to them. */
+  banner?: ReactNode;
   showRunningBalances?: boolean;
   runningBalances?: Map<TransactionEntity['id'], IntegerAmount>;
   /** See `TransactionListItem`. */
-  showAccount?: boolean;
   showCategory?: boolean;
   searchPlaceholder: string;
   onSearch: (searchText: string) => void;
@@ -92,13 +50,13 @@ export function TransactionListWithBalances({
   balance,
   balanceCleared,
   balanceUncleared,
-  isCard,
-  balanceCaption,
+  isOwed,
+  chips,
+  banner,
   showRunningBalances,
   runningBalances,
-  showAccount,
   showCategory,
-  searchPlaceholder = 'Search...',
+  searchPlaceholder,
   onSearch,
   isLoadingMore,
   onLoadMore,
@@ -114,7 +72,7 @@ export function TransactionListWithBalances({
     <DisplayPayeeProvider transactions={transactions}>
       <SelectedProvider instance={selectedInst}>
         <View className={KIT_CLASS} style={{ flexShrink: 0 }}>
-          <ListBalance
+          <ListHead
             balance={balance}
             cleared={
               balanceCleared && balanceUncleared
@@ -122,13 +80,12 @@ export function TransactionListWithBalances({
                 : undefined
             }
             alwaysShowCleared={isReconciling}
-            isCard={isCard}
-            caption={balanceCaption}
-          />
-          <TransactionSearchInput
-            placeholder={searchPlaceholder}
+            isOwed={isOwed}
+            chips={chips}
+            searchLabel={searchPlaceholder}
             onSearch={onSearch}
           />
+          {banner}
         </View>
         <PullToRefresh
           isPullable={!isLoading && !!onRefresh}
@@ -144,7 +101,6 @@ export function TransactionListWithBalances({
             transactions={transactions}
             showRunningBalances={showRunningBalances}
             runningBalances={runningBalances}
-            showAccount={showAccount}
             showCategory={showCategory}
             isLoadingMore={isLoadingMore}
             onLoadMore={onLoadMore}

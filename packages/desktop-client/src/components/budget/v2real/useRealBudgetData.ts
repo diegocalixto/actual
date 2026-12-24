@@ -6,15 +6,13 @@ import type { CategoryEntity } from '@actual-app/core/types/models';
 import { ptBR } from 'date-fns/locale';
 
 import { useBudgetActions } from '#budget/mutations';
-import type { LabEnvelope } from '#components/v2lab/budget/BudgetView';
-import { iconForCategory } from '#components/v2lab/LabStyle';
 import { useCategories } from '#hooks/useCategories';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
-import { hueForId } from './budgetPresentation';
+import type { Envelope } from './envelope';
 
 /**
  * Everything the real Budget shows, read from the application's own sources.
@@ -125,15 +123,11 @@ export function useRealBudgetData() {
     bindings.catBalance,
   );
 
-  const envelopes: LabEnvelope[] = useMemo(
+  const envelopes: Envelope[] = useMemo(
     () =>
       expenseCategories.map(category => ({
         id: category.id,
         name: category.name,
-        // Chosen from the name, and only as presentation: the model carries no
-        // icon, and an unrecognised name falls back to a plain tag.
-        Icon: iconForCategory(category.name),
-        hue: hueForId(category.id),
         budgeted: budgetedByCategory[category.id] ?? 0,
         // Cells report spending as negative; the approved row reads it as an
         // amount consumed, so the sign is flipped once, here.
@@ -215,10 +209,6 @@ export function useRealBudgetData() {
     totalSpent,
     month,
     sheetName,
-    // Which engine the cells above came from, so the page can word its notes
-    // for the right one rather than inferring it from a cell that is also
-    // `null` while loading.
-    budgetType: isTracking ? ('tracking' as const) : ('envelope' as const),
     onBudgetAction,
     envelopes,
     monthLabel: capitalise(monthUtils.format(month, "MMMM 'de' yyyy", ptBR)),

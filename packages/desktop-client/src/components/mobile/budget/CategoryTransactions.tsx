@@ -142,11 +142,11 @@ function TransactionListWithPreviews({
       searchPlaceholder={t('Search {{categoryName}}', {
         categoryName: category.name,
       })}
+      isOwed
       onSearch={onSearch}
       isLoadingMore={isLoadingMoreTransactions}
       onLoadMore={fetchMoreTransactions}
       onOpenTransaction={onOpenTransaction}
-      showAccount
       showCategory={false}
     />
   );

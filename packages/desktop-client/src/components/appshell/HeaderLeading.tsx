@@ -1,19 +1,19 @@
 import React from 'react';
-import { Trans } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useLocation } from 'react-router';
 
 import { View } from '@actual-app/components/view';
 
-import { useNavigate } from '#hooks/useNavigate';
+import { useGoBack } from '#hooks/useGoBack';
 
 import { BackButton } from './BackButton';
 import { BrandMark } from './BrandMark';
-import { isBehindMore } from './navigation';
+import { placeOfPage } from './navigation';
 
 /**
  * What opens the phone's header when the page brings nothing of its own: the
- * product's mark on the main destinations, and the way back to "Mais" on the
- * pages it leads to. An installed app has no browser button to go back with.
+ * product's mark on Início, and the way back everywhere else. There is no bar
+ * at the foot of the screen, and an installed app has no browser button.
  */
 export function HeaderLeading() {
   return useInRouterContext() ? <ForThisPage /> : <Mark />;
@@ -21,22 +21,26 @@ export function HeaderLeading() {
 
 function ForThisPage() {
   const { pathname } = useLocation();
-  return isBehindMore(pathname) ? <BackToMore /> : <Mark />;
+  const place = placeOfPage(pathname);
+  if (place === null) {
+    return <Mark />;
+  }
+  return (
+    <GoBack
+      parent={place === 'more' && pathname !== '/more' ? '/more' : '/home'}
+    />
+  );
+}
+
+function GoBack({ parent }: { parent: string }) {
+  const { t } = useTranslation();
+  return <BackButton label={t('Back')} onPress={useGoBack(parent)} />;
 }
 
 function Mark() {
   return (
     <View style={{ paddingLeft: 14 }}>
-      <BrandMark size={26} />
+      <BrandMark size={27} />
     </View>
-  );
-}
-
-function BackToMore() {
-  const navigate = useNavigate();
-  return (
-    <BackButton onPress={() => void navigate('/more')}>
-      <Trans>Mais</Trans>
-    </BackButton>
   );
 }

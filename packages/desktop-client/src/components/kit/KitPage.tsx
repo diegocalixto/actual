@@ -1,98 +1,123 @@
 import React from 'react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { Text } from '@actual-app/components/text';
 import { View, viewStyles } from '@actual-app/components/view';
 import { css, cx } from '@emotion/css';
 
 import { useSyncAndDownloadMutation } from '#accounts/mutations';
-import { shellLayout } from '#components/appshell/shellTheme';
-import { MOBILE_NAV_SPACER } from '#components/mobile/MobileNavTabs';
+import { PAGE_FOOT, shellLayout } from '#components/appshell/shellTheme';
 import { MobilePrivacyToggle } from '#components/mobile/MobilePrivacyToggle';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
-import {
-  mobileHeaderIconButtonStyle,
-  MobilePageHeader,
-  Page,
-} from '#components/Page';
+import { MobilePageHeader, Page } from '#components/Page';
 import { useRegionalFormatKey } from '#components/v2lab/LabStyle';
+import { useNavigate } from '#hooks/useNavigate';
 
-import { KIT_CLASS, kitChrome, KitStyle } from './KitStyle';
+import { KIT_CLASS, kitChrome } from './KitStyle';
+import { IconButton, PlaceHead } from './PlaceHead';
+import { PLACE_COLORS } from './places';
+import type { PlaceId } from './places';
 
 type KitPageProps = {
   title: string;
-  /** One line under the title, on the desktop. */
-  subtitle?: ReactNode;
-  /** Controls beside the title: under it on a phone, where the bar is full. */
+  /** Whose colour the page takes; Início has none. */
+  place: PlaceId | null;
+  /** On the colour, under the title: the figure the screen is about. */
+  head?: ReactNode;
+  /** Beside it on the desktop, under it on a phone. */
+  headAside?: ReactNode;
+  /** Marks in the phone's bar, before the eye. */
   actions?: ReactNode;
-  /** Replaces the product's mark at the start of the phone's bar. */
-  leading?: ReactNode;
   children: ReactNode;
 };
 
 /**
  * The frame every current screen shares: the phone's bar and safe areas, the
- * desktop's centred column and heading, one ground and one set of tokens.
+ * desktop's centred column, the coloured top, one ground and one set of tokens.
  */
 export function KitPage({
   title,
-  subtitle,
+  place,
+  head,
+  headAside,
   actions,
-  leading,
   children,
 }: KitPageProps) {
+  const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
+  const navigate = useNavigate();
   // Redrawn whole when the file's number format or currency changes.
   const regionalFormat = useRegionalFormatKey();
   const syncAndDownload = useSyncAndDownloadMutation();
   // The pull ends at once and the reading goes on: it has a notice of its own,
   // and holding the page down for the banks to answer would hold the reader.
   const readBanks = async () => syncAndDownload.mutate({});
+  const top = place && (
+    <PlaceHead place={place} title={title} aside={headAside}>
+      {head}
+    </PlaceHead>
+  );
 
   if (isNarrowWidth) {
+    const barColor = place ? PLACE_COLORS[place].top : kitChrome.canvas;
     return (
       <Page
         header={
           <MobilePageHeader
-            title={title}
-            leftContent={leading}
-            // Drawn in the shell's slot, outside this page's class: painted
-            // with the scope's literals rather than its tokens.
-            style={{
-              backgroundColor: kitChrome.canvas,
-              borderBottom: `1px solid ${kitChrome.line}`,
-            }}
-            ink={kitChrome.ink}
+            title={
+              place ? title : <span className={spokenOnlyClass}>{title}</span>
+            }
             rightContent={
-              <MobilePrivacyToggle
-                style={mobileHeaderIconButtonStyle}
-                accent={kitChrome.accent}
-              />
+              <>
+                {actions}
+                <MobilePrivacyToggle />
+                {place === null && (
+                  <IconButton
+                    icon="more"
+                    label={t('Mais')}
+                    onPress={() => void navigate('/more')}
+                  />
+                )}
+              </>
             }
           />
         }
         padding={0}
-        style={{ backgroundColor: kitChrome.canvas }}
+        // Shows above the page while it is pulled down.
+        style={{ backgroundColor: barColor }}
       >
-        <PullToRefresh onRefresh={readBanks}>
+        <PullToRefresh
+          onRefresh={readBanks}
+          style={{
+            '& .ptr__children': {
+              overflow: 'hidden auto',
+              backgroundColor: kitChrome.canvas,
+            },
+          }}
+        >
           <View
             key={regionalFormat}
             className={KIT_CLASS}
             style={{
               width: '100%',
+              minHeight: '100%',
               flexShrink: 0,
-              gap: 'var(--kit-gap)',
-              padding: '14px 16px',
-              // The bar is fixed over the page: clear it, and the home indicator.
-              paddingBottom: `calc(${MOBILE_NAV_SPACER} + 20px)`,
               backgroundColor: 'var(--dfl-canvas)',
               color: 'var(--dfl-text)',
             }}
           >
-            <KitStyle />
-            {actions}
-            {children}
+            {top}
+            <View
+              style={{
+                flex: '1 0 auto',
+                gap: 'var(--kit-gap)',
+                padding: place ? '18px 16px' : '0 16px',
+                paddingBottom: `calc(${PAGE_FOOT} + ${place ? 28 : 12}px)`,
+              }}
+            >
+              {children}
+            </View>
           </View>
         </PullToRefresh>
       </Page>
@@ -112,54 +137,38 @@ export function KitPage({
         }),
       )}
     >
-      <KitStyle />
       <View
         style={{
           width: '100%',
           maxWidth: shellLayout.maxContentWidth,
           alignSelf: 'center',
           flexShrink: 0,
-          gap: 18,
-          padding: `26px ${shellLayout.desktopGutter}px 48px`,
+          gap: 24,
+          padding: `24px ${shellLayout.desktopGutter}px 48px`,
         }}
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            gap: 16,
-            minHeight: 40,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 24,
-                fontWeight: 700,
-                letterSpacing: -0.4,
-                lineHeight: 1.2,
-              }}
-            >
-              {title}
-            </h1>
-            {subtitle && (
-              <Text style={{ fontSize: 13.5, color: 'var(--dfl-text-2)' }}>
-                {subtitle}
-              </Text>
-            )}
-          </View>
-          {actions}
-        </View>
+        {top ?? <h1 className={spokenOnlyClass}>{title}</h1>}
         {children}
       </View>
     </main>
   );
 }
 
+/** Heard and never seen: the figure at the top of Início needs no title. */
+const spokenOnlyClass = css({
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+});
+
 /**
  * Two independent columns on the desktop, one after the other on a phone. Each
- * stacks at its own rhythm, so a tall card never opens a hole beside a short
+ * stacks at its own rhythm, so a tall one never opens a hole beside a short
  * one.
  */
 export function KitColumns({
@@ -181,12 +190,12 @@ export function KitColumns({
     );
   }
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 18 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 32 }}>
       {[left, right].map((column, index) => (
         <View
           // Two fixed slots: the position is the identity.
           key={index === 0 ? 'left' : 'right'}
-          style={{ flex: `${weights[index]} 1 0`, minWidth: 0, gap: 18 }}
+          style={{ flex: `${weights[index]} 1 0`, minWidth: 0, gap: 24 }}
         >
           {column}
         </View>

@@ -90,23 +90,3 @@ const WORDMARK_STACKED = {
   textTransform: 'uppercase',
   color: shellColors.textSecondary,
 } as const;
-
-/**
- * The product name on its own, for places that already sit next to the app
- * mark — the desktop header, which the rail's tile is directly above.
- */
-export function BrandWordmark() {
-  return (
-    <Text
-      style={{
-        fontSize: 15.5,
-        fontWeight: 700,
-        letterSpacing: -0.2,
-        color: shellColors.textPrimary,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {PRODUCT_NAME}
-    </Text>
-  );
-}

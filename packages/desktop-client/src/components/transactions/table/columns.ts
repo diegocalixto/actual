@@ -69,10 +69,20 @@ export function useTransactionTableColumnLabels(): Record<
   };
 }
 
+/**
+ * Opt-in, from the table's own menu. The notes of an account the bank feeds
+ * repeat the name in the bank's words, and the tick is for whoever checks an
+ * account by hand, which reconciling brings back by itself.
+ */
+const HIDDEN_BY_DEFAULT: ReadonlySet<TransactionTableColumnId> = new Set([
+  'notes',
+  'group',
+  'balance',
+  'cleared',
+]);
+
 function isColumnHiddenByDefault(id: TransactionTableColumnId): boolean {
-  // The running balance and category group columns are opt-in, matching the
-  // app's historical default of not showing them
-  return id === 'balance' || id === 'group';
+  return HIDDEN_BY_DEFAULT.has(id);
 }
 
 export function getDefaultTransactionTableColumns(): TransactionTableColumn[] {

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { View } from '@actual-app/components/view';
@@ -8,8 +8,8 @@ import type {
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
 
+import { PAGE_FOOT } from '#components/appshell/shellTheme';
 import { PlanNudge } from '#components/budget/PlanNudge';
-import { MOBILE_NAV_SPACER } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { SchedulesProvider } from '#hooks/useCachedSchedules';
 import { useLocalPref } from '#hooks/useLocalPref';
@@ -111,22 +111,10 @@ type BudgetTableProps = {
 };
 
 /**
- * The Budget, on a phone.
- *
- * One scroll area holding the whole page, in the order the approved
- * composition argues for: what the budget still has to decide, then the
- * month's headline figure and its three totals, then where the plan actually
- * sits, envelope by envelope, with income closing the page.
- *
- * The alerts and the summary scroll with the list rather than sitting above it
- * in a fixed strip. That is what makes the pull-to-refresh gesture start at the
- * top of the page instead of halfway down it, and it is what gives the
- * envelopes the room the composition gives them once the reader has scrolled
- * past the summary.
- *
- * Composition only: no figure is computed here. The summary reads the month's
- * cells, each group header reads its own group cells, and each row reads its
- * category's — all of them the same cells the desktop Budget reads.
+ * The Budget, on a phone: the month's figure, what the plan needs a decision
+ * about, then the envelopes, with income closing the page. All of it scrolls,
+ * so pulling down to refresh starts at the top. No figure is computed here:
+ * each part reads the budget engine's own cells.
  */
 export function BudgetTable({
   categoryGroups,
@@ -146,53 +134,47 @@ export function BudgetTable({
   const budgetType = budgetTypePref === 'tracking' ? 'tracking' : 'envelope';
 
   const { planned } = useBudgetMobileTotals(month, budgetType);
+  const hasPlan = planned !== 0;
+  // A month nobody planned would be a list of zeros: it is there on request.
+  const [monthByHand, setMonthByHand] = useState<string | null>(null);
+  const isListed = hasPlan || monthByHand === month;
 
   const schedulesQuery = useMemo(() => q('schedules').select('*'), []);
 
   return (
     <PullToRefresh onRefresh={onRefresh}>
-      <View
-        data-testid="budget-table"
-        style={{
-          padding: `12px ${budgetLayout.gutter}px 0`,
-          // The bar is fixed and overlays the page, so the bottom padding has
-          // to clear it — and, on an iPhone, the home indicator under it. The
-          // extra room is what the last group card's own bottom margin does not
-          // cover once the bar is in front of it.
-          paddingBottom: `calc(${MOBILE_NAV_SPACER} + 14px)`,
-        }}
-      >
-        {/* Without a plan there is nothing to be over, nor a summary to
-            read: one card says so instead of three alarms. */}
-        {planned === 0 ? (
-          <View style={{ marginBottom: budgetLayout.stackGap }}>
+      <View data-testid="budget-table" style={{ paddingBottom: PAGE_FOOT }}>
+        <BudgetMobileSummary
+          month={month}
+          budgetType={budgetType}
+          onShowBudgetSummary={onShowBudgetSummary}
+        />
+        <View style={{ padding: `18px ${budgetLayout.gutter}px 14px` }}>
+          {/* Without a plan there is nothing to be over: one card says so
+              instead of three alarms. */}
+          {hasPlan ? (
+            banners
+          ) : (
             <PlanNudge
               month={month}
               onUseAverage={() => onBudgetAction(month, 'set-3-avg', undefined)}
+              onPlanByHand={isListed ? undefined : () => setMonthByHand(month)}
             />
-          </View>
-        ) : (
-          <>
-            {banners}
+          )}
 
-            <BudgetMobileSummary
-              month={month}
-              budgetType={budgetType}
-              onShowBudgetSummary={onShowBudgetSummary}
-            />
-          </>
-        )}
-
-        <SchedulesProvider query={schedulesQuery}>
-          <BudgetGroups
-            categoryGroups={categoryGroups}
-            showHiddenCategories={showHiddenCategories}
-            month={month}
-            onEditCategoryGroup={onEditCategoryGroup}
-            onEditCategory={onEditCategory}
-            onBudgetAction={onBudgetAction}
-          />
-        </SchedulesProvider>
+          {isListed && (
+            <SchedulesProvider query={schedulesQuery}>
+              <BudgetGroups
+                categoryGroups={categoryGroups}
+                showHiddenCategories={showHiddenCategories}
+                month={month}
+                onEditCategoryGroup={onEditCategoryGroup}
+                onEditCategory={onEditCategory}
+                onBudgetAction={onBudgetAction}
+              />
+            </SchedulesProvider>
+          )}
+        </View>
       </View>
     </PullToRefresh>
   );

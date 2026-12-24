@@ -1,27 +1,11 @@
-import type { ComponentType, SVGProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  SvgChartPie,
-  SvgCheckmark,
-  SvgCog,
-  SvgCreditCard,
-  SvgDotsHorizontalTriple,
-  SvgHome,
-  SvgPiggyBank,
-  SvgRefresh,
-  SvgReports,
-  SvgStoreFront,
-  SvgTag,
-  SvgTuning,
-  SvgWallet,
-} from '@actual-app/components/icons/v1';
-import { SvgCalendar3 } from '@actual-app/components/icons/v2';
-
+import { LOOK } from '#components/kit/looks';
+import type { Look } from '#components/kit/looks';
+import { PLACE_COLORS } from '#components/kit/places';
+import type { PlaceId } from '#components/kit/places';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
-
-export type NavIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 export type NavItem = {
   /** Stable key, also used as the React key. */
@@ -29,68 +13,85 @@ export type NavItem = {
   label: string;
   /** An existing route. Nothing here is a placeholder. */
   to: string;
-  Icon: NavIcon;
-  /** What it is for, in a few words. */
-  description?: string;
-  /** Other addresses this entry stands for. */
-  holds?: readonly string[];
+  look: Look;
 };
 
-export type NavGroup = {
-  id: string;
-  label: string;
-  /** A hue token of the screens' own scope. */
-  hue: string;
-  items: NavItem[];
-};
+export type PlaceItem = NavItem & { id: PlaceId };
 
-/** Everything reached through "Mais". */
-const BEHIND_MORE = [
-  '/review',
-  '/reports',
-  '/budget',
-  '/categories',
-  '/schedules',
-  '/bank-sync',
-  '/settings',
-  '/rules',
-  '/payees',
-  '/tags',
-] as const;
+const paint = (id: PlaceId, glyph: Look['glyph']): Look => ({
+  glyph,
+  color: PLACE_COLORS[id].top,
+});
 
 /**
- * The product's navigation model, the same on the phone and on the desktop.
- *
- * Four questions a person opens the app with — how am I doing, where did it
- * go, what is where, what repeats — and one entry for everything else. A
- * budget, a rule or a payee is not on that list any more: the app files and
- * reconciles by itself, so those are tools for someone who goes looking.
+ * The six buttons of Início: where the money went, what the cards owe, what is
+ * in each account, what is charged by itself, what just happened and how the
+ * months compare. Everything a person opens the app for is one tap away, and a
+ * budget, a rule or a payee is not on the list: the app files and reconciles
+ * by itself, so those are tools for someone who goes looking.
  */
-export function usePrimaryNav(): NavItem[] {
+export function usePlaces(): PlaceItem[] {
   const { t } = useTranslation();
 
   return [
-    { id: 'overview', label: t('Início'), to: '/home', Icon: SvgHome },
-    { id: 'spending', label: t('Gastos'), to: '/spending', Icon: SvgChartPie },
-    { id: 'accounts', label: t('Contas'), to: '/accounts', Icon: SvgWallet },
+    {
+      id: 'spending',
+      label: t('Gastos'),
+      to: '/spending',
+      look: paint('spending', 'donut'),
+    },
+    {
+      id: 'cards',
+      label: t('Cartões'),
+      to: '/cards',
+      look: paint('cards', 'card'),
+    },
+    {
+      id: 'accounts',
+      label: t('Contas'),
+      to: '/accounts',
+      look: paint('accounts', 'wallet'),
+    },
     {
       id: 'subscriptions',
       label: t('Assinaturas'),
       to: '/subscriptions',
-      Icon: SvgRefresh,
+      look: paint('subscriptions', 'loop'),
     },
     {
-      id: 'more',
-      label: t('Mais'),
-      to: '/more',
-      Icon: SvgDotsHorizontalTriple,
-      holds: BEHIND_MORE,
+      id: 'entries',
+      label: t('Extrato'),
+      to: '/accounts/all',
+      look: paint('entries', 'receipt'),
+    },
+    {
+      id: 'reports',
+      label: t('Relatórios'),
+      to: '/reports',
+      look: paint('reports', 'bars'),
     },
   ];
 }
 
-/** What "Mais" opens, grouped by what it is for. */
-export function useMoreGroups(): NavGroup[] {
+/** The desktop's rail: Início, its six buttons, and the rest at the foot. */
+export function usePrimaryNav(): NavItem[] {
+  const { t } = useTranslation();
+  const places = usePlaces();
+
+  return [
+    {
+      id: 'home',
+      label: t('Início'),
+      to: '/home',
+      look: { glyph: 'home', color: '#5a30c2' },
+    },
+    ...places,
+    { id: 'more', label: t('Mais'), to: '/more', look: paint('more', 'grid') },
+  ];
+}
+
+/** What "Mais" opens: tools, by the name each goes by. */
+export function useMoreItems(): NavItem[] {
   const { t } = useTranslation();
   const syncServerStatus = useSyncServerStatus();
   const isTestEnv = useIsTestEnv();
@@ -98,116 +99,97 @@ export function useMoreGroups(): NavGroup[] {
 
   return [
     {
-      id: 'follow',
-      label: t('Acompanhar'),
-      hue: 'var(--dfl-hue-violet)',
-      items: [
-        {
-          id: 'review',
-          label: t('Revisar'),
-          description: t('O que foi feito sozinho e o que falta confirmar'),
-          to: '/review',
-          Icon: SvgCheckmark,
-        },
-        {
-          id: 'reports',
-          label: t('Relatórios'),
-          description: t('Gráficos de meses, patrimônio e categorias'),
-          to: '/reports',
-          Icon: SvgReports,
-        },
-      ],
+      id: 'review',
+      label: t('Revisar'),
+      to: '/review',
+      look: { glyph: 'check', color: '#a8620e' },
     },
     {
-      id: 'plan',
-      label: t('Planejar'),
-      hue: 'var(--dfl-hue-blue)',
-      items: [
-        {
-          id: 'budget',
-          label: t('Orçamento'),
-          description: t('Separar um valor para cada categoria'),
-          to: '/budget',
-          Icon: SvgPiggyBank,
-        },
-        {
-          id: 'schedules',
-          label: t('Agendamentos'),
-          description: t('Contas que você quer anotar antes da hora'),
-          to: '/schedules',
-          Icon: SvgCalendar3,
-        },
-      ],
+      id: 'budget',
+      label: t('Orçamento'),
+      to: '/budget',
+      look: { glyph: 'envelope', color: '#23925a' },
     },
     {
-      id: 'app',
-      label: t('Aplicativo'),
-      hue: 'var(--dfl-hue-cyan)',
-      items: [
-        ...(isUsingServer
-          ? [
-              {
-                id: 'bank-sync',
-                label: t('Sincronização bancária'),
-                description: t('De quais bancos os lançamentos vêm'),
-                to: '/bank-sync',
-                Icon: SvgCreditCard,
-              },
-            ]
-          : []),
-        {
-          id: 'settings',
-          label: t('Configurações'),
-          description: t('Aparência, formatos e cópia dos dados'),
-          to: '/settings',
-          Icon: SvgCog,
-        },
-      ],
+      id: 'schedules',
+      label: t('Agendamentos'),
+      to: '/schedules',
+      look: { glyph: 'calendar', color: '#2e7bd1' },
+    },
+    ...(isUsingServer
+      ? [
+          {
+            id: 'bank-sync',
+            label: t('Bancos'),
+            to: '/bank-sync',
+            look: { ...LOOK.bank, color: '#2a69cc' },
+          },
+        ]
+      : []),
+    {
+      id: 'payees',
+      label: t('Favorecidos'),
+      to: '/payees',
+      look: { ...LOOK.store, color: '#0e8f83' },
     },
     {
-      id: 'advanced',
-      label: t('Avançado'),
-      hue: 'var(--dfl-hue-neutral)',
-      items: [
-        {
-          id: 'payees',
-          label: t('Favorecidos'),
-          description: t('Os nomes de quem você paga ou de quem te paga'),
-          to: '/payees',
-          Icon: SvgStoreFront,
-        },
-        {
-          id: 'rules',
-          label: t('Regras'),
-          description: t('Exceções suas à classificação automática'),
-          to: '/rules',
-          Icon: SvgTuning,
-        },
-        {
-          id: 'tags',
-          label: t('Etiquetas'),
-          description: t('Marcas nas anotações, como #viagem'),
-          to: '/tags',
-          Icon: SvgTag,
-        },
-      ],
+      id: 'rules',
+      label: t('Regras'),
+      to: '/rules',
+      look: { glyph: 'sliders', color: '#7a6aa8' },
+    },
+    {
+      id: 'tags',
+      label: t('Etiquetas'),
+      to: '/tags',
+      look: { glyph: 'tag', color: '#a8527f' },
+    },
+    {
+      id: 'settings',
+      label: t('Configurações'),
+      to: '/settings',
+      look: { glyph: 'gear', color: '#5c6b82' },
     },
   ];
 }
 
-const isUnder = (path: string, pathname: string) =>
-  pathname === path || pathname.startsWith(`${path}/`);
-
-/** Whether a page is one of those "Mais" leads to. */
-export function isBehindMore(pathname: string): boolean {
-  return BEHIND_MORE.some(path => isUnder(path, pathname));
-}
+/** Groups of accounts that have an address of their own. */
+const ACCOUNT_GROUPS = ['onbudget', 'offbudget', 'closed'];
 
 /**
- * Whether a nav entry owns the current location. Prefix matching so that
- * `/accounts/:id` keeps Contas lit, and "Mais" stays lit on every page it
- * holds, which is what an indicator is for.
+ * The place a page belongs to, whose colour it takes: `null` is Início, the
+ * only one on the bare ground. A card's own page is under Cartões, which the
+ * address does not say, so whoever knows the cards tells.
  */
-export function isNavItemActive(item: NavItem, pathname: string): boolean {
-  return [item.to, ...(item.holds ?? [])].some(path => isUnder(path, pathname));
+export function placeOfPage(
+  pathname: string,
+  cardIds: readonly string[] = [],
+): PlaceId | null {
+  const [, section, id] = pathname.split('/');
+  switch (section) {
+    case '':
+    case undefined:
+    case 'home':
+      return null;
+    case 'accounts':
+      if (!id || ACCOUNT_GROUPS.includes(id)) {
+        return 'accounts';
+      }
+      if (id === 'all' || id === 'uncategorized') {
+        return 'entries';
+      }
+      return cardIds.includes(id) ? 'cards' : 'accounts';
+    case 'categories':
+      return 'spending';
+    case 'review':
+    case 'transactions':
+      return 'entries';
+    case 'spending':
+    case 'cards':
+    case 'subscriptions':
+    case 'reports':
+      return section;
+    default:
+      return 'more';
+  }
 }

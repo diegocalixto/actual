@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ComponentType, ReactNode, SVGProps } from 'react';
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import {
-  SvgLibrary,
-  SvgPiggyBank,
-  SvgReports,
-} from '@actual-app/components/icons/v1';
-import { SvgHelp, SvgNotesPaperText } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
@@ -28,10 +22,18 @@ import {
   onBudgetAccountBalance,
 } from '#spreadsheet/bindings';
 
-import { useMoreGroups, usePrimaryNav } from './appshell/navigation';
+import { useMoreItems, usePrimaryNav } from './appshell/navigation';
+import { BankTile, IconTile } from './kit/IconTile';
+import { LOOK } from './kit/looks';
+import type { Look } from './kit/looks';
+import { PLACE_COLORS } from './kit/places';
 import { localizeDefaultDashboardPageName } from './reports/defaultDashboardText';
 import { CellValue, CellValueText } from './spreadsheet/CellValue';
 import { useTour } from './tour/TourProvider';
+
+const ICON_SIZE = 28;
+const REPORT: Look = { glyph: 'bars', color: PLACE_COLORS.reports.top };
+const HELP: Look = { glyph: 'question', color: PLACE_COLORS.more.top };
 
 type SearchableItem = {
   id: string;
@@ -43,7 +45,7 @@ type SearchableItem = {
    * Meant for complex items that want to display more than just static text.
    */
   content?: ReactNode;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  icon: ReactNode;
 };
 
 type SearchSection = {
@@ -99,8 +101,13 @@ export function CommandBar() {
   const primary = usePrimaryNav();
   const navigationItems = [
     ...primary.filter(({ id }) => id !== 'more'),
-    ...useMoreGroups().flatMap(({ items }) => items),
-  ].map(({ id, label, to, Icon }) => ({ id, name: label, path: to, Icon }));
+    ...useMoreItems(),
+  ].map(({ id, label, to, look }) => ({
+    id,
+    name: label,
+    path: to,
+    icon: <IconTile look={look} size={ICON_SIZE} />,
+  }));
 
   useEffect(() => {
     // Reset search when closing
@@ -161,7 +168,7 @@ export function CommandBar() {
               binding={onBudgetAccountBalance()}
             />
           ),
-          Icon: SvgLibrary,
+          icon: <IconTile look={LOOK.bank} size={ICON_SIZE} />,
         },
         {
           id: 'offbudget',
@@ -172,7 +179,7 @@ export function CommandBar() {
               binding={offBudgetAccountBalance()}
             />
           ),
-          Icon: SvgLibrary,
+          icon: <IconTile look={LOOK.bank} size={ICON_SIZE} />,
         },
         ...accounts.map(account => ({
           ...account,
@@ -182,7 +189,7 @@ export function CommandBar() {
               binding={accountBalance(account.id)}
             />
           ),
-          Icon: SvgPiggyBank,
+          icon: <BankTile name={account.name} size={ICON_SIZE} />,
         })),
       ],
       onSelect: ({ id }) => handleNavigate(`/accounts/${id}`),
@@ -193,7 +200,7 @@ export function CommandBar() {
       items: dashboardPages.map(dashboardPage => ({
         ...dashboardPage,
         name: localizeDefaultDashboardPageName(dashboardPage.name, t),
-        Icon: SvgReports,
+        icon: <IconTile look={REPORT} size={ICON_SIZE} />,
       })),
       onSelect: ({ id }) => handleNavigate(`/reports/${id}`),
     },
@@ -202,7 +209,7 @@ export function CommandBar() {
       heading: t('Custom Reports'),
       items: customReports.map(report => ({
         ...report,
-        Icon: SvgNotesPaperText,
+        icon: <IconTile look={REPORT} size={ICON_SIZE} />,
       })),
       onSelect: ({ id }) => handleNavigate(`/reports/custom/${id}`),
     },
@@ -213,7 +220,7 @@ export function CommandBar() {
         {
           id: 'start-tour',
           name: t('Take a tour'),
-          Icon: SvgHelp,
+          icon: <IconTile look={HELP} size={ICON_SIZE} />,
         },
       ],
       onSelect: () => {
@@ -307,7 +314,7 @@ export function CommandBar() {
                   },
                 })}
               >
-                {section.items.map(({ id, name, Icon, content }) => (
+                {section.items.map(({ id, name, icon, content }) => (
                   <Command.Item
                     key={id}
                     onSelect={() => section.onSelect({ id })}
@@ -335,7 +342,7 @@ export function CommandBar() {
                       },
                     })}
                   >
-                    <Icon width={16} height={16} />
+                    {icon}
                     {content || name}
                   </Command.Item>
                 ))}

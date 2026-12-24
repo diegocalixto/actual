@@ -1,33 +1,38 @@
 import React, { useId } from 'react';
 import type { ReactNode } from 'react';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import type { CSSProperties } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
 type CardProps = {
   title?: ReactNode;
-  /** At the end of the title's line: a figure or a link. */
+  /** At the end of the title's line: a figure or a switch. */
   trailing?: ReactNode;
   children: ReactNode;
-  style?: CSSProperties;
 };
 
-/** A surface with a title. Rows go to the edges; anything else brings `CardBody`. */
-export function Card({ title, trailing, children, style }: CardProps) {
+/**
+ * A group of rows under a title. On a phone the ground is the frame: a box
+ * around every list would be one more thing to look at, and takes the width
+ * the names need. The desktop, with several side by side, gives each a surface.
+ */
+export function Card({ title, trailing, children }: CardProps) {
+  const { isNarrowWidth } = useResponsive();
   const titleId = useId();
   return (
     <View
       // Under its title's name, so what is inside can be told from the rest
-      // without seeing the frame around it.
+      // without seeing where it starts.
       {...(title && { role: 'group', 'aria-labelledby': titleId })}
       style={{
         flexShrink: 0,
-        overflow: 'hidden',
-        borderRadius: 'var(--kit-radius)',
-        border: '1px solid var(--dfl-line)',
-        backgroundColor: 'var(--kit-card)',
-        ...style,
+        ...(!isNarrowWidth && {
+          padding: title ? '18px 10px 12px' : '10px',
+          borderRadius: 'var(--kit-radius)',
+          backgroundColor: 'var(--kit-card)',
+        }),
       }}
     >
       {title && (
@@ -36,7 +41,8 @@ export function Card({ title, trailing, children, style }: CardProps) {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
-            padding: '15px 16px 11px',
+            minHeight: 34,
+            padding: isNarrowWidth ? '0 4px 4px' : '0 12px 6px',
           }}
         >
           <h2
@@ -48,7 +54,7 @@ export function Card({ title, trailing, children, style }: CardProps) {
               fontSize: 15,
               fontWeight: 650,
               letterSpacing: -0.1,
-              color: 'var(--dfl-text)',
+              color: 'var(--dfl-text-2)',
             }}
           >
             {title}
@@ -61,21 +67,7 @@ export function Card({ title, trailing, children, style }: CardProps) {
   );
 }
 
-export function CardBody({
-  children,
-  style,
-}: {
-  children: ReactNode;
-  style?: CSSProperties;
-}) {
-  return (
-    <View style={{ padding: '4px 16px 16px', gap: 12, ...style }}>
-      {children}
-    </View>
-  );
-}
-
-/** A sentence about what is above it, or what is missing. */
+/** A sentence where there is nothing to list. */
 export function CardNote({
   children,
   style,
@@ -87,8 +79,8 @@ export function CardNote({
     <Text
       style={{
         display: 'block',
-        padding: '2px 16px 16px',
-        fontSize: 13,
+        padding: '6px 12px 14px',
+        fontSize: 14.5,
         lineHeight: 1.45,
         color: 'var(--dfl-text-2)',
         ...style,

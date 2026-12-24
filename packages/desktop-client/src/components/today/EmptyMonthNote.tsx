@@ -10,7 +10,7 @@ export function EmptyMonthNote({
   until,
 }: {
   month: string;
-  /** See `VersusUsual`. */
+  /** The last day the banks were read, when it is not today. */
   until: string | null;
 }) {
   const { t } = useTranslation();

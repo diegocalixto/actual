@@ -22,13 +22,9 @@ import type {
   MarkdownWidget,
 } from '@actual-app/core/types/models';
 
-import { MOBILE_NAV_SPACER } from '#components/mobile/MobileNavTabs';
+import { PAGE_FOOT } from '#components/appshell/shellTheme';
 import { MobilePrivacyToggle } from '#components/mobile/MobilePrivacyToggle';
-import {
-  mobileHeaderIconButtonStyle,
-  MobilePageHeader,
-  Page,
-} from '#components/Page';
+import { MobilePageHeader, Page } from '#components/Page';
 import { useAccounts } from '#hooks/useAccounts';
 import {
   useDashboardPages,
@@ -496,9 +492,7 @@ export function Overview({ dashboard }: OverviewProps) {
                   {localizeDefaultDashboardPageName(dashboard.name, t)}
                 </View>
               }
-              rightContent={
-                <MobilePrivacyToggle style={mobileHeaderIconButtonStyle} />
-              }
+              rightContent={<MobilePrivacyToggle />}
             />
             <View
               style={{
@@ -771,7 +765,7 @@ export function Overview({ dashboard }: OverviewProps) {
           <View
             data-testid="reports-overview"
             innerRef={containerRef}
-            style={{ userSelect: 'none', paddingBottom: MOBILE_NAV_SPACER }}
+            style={{ userSelect: 'none', paddingBottom: PAGE_FOOT }}
           >
             {isMounted && (
               <ReactGridLayout

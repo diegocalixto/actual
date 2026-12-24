@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Trans } from 'react-i18next';
 
-import { SvgArrowThinDown } from '@actual-app/components/icons/v1';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryGroupEntity } from '@actual-app/core/types/models';
 
@@ -26,16 +25,8 @@ type IncomeGroupProps = {
 };
 
 /**
- * Where the month's money came from.
- *
- * It closes the page rather than opening it: on a budget screen money already
- * received is the context the plan is read against, not the subject. Green is
- * used here and nowhere else on this screen, because a positive figure in this
- * section has one unambiguous meaning.
- *
- * A tracking budget budgets its income as well as receiving it, so the header
- * carries the plan alongside the total; an envelope budget has no such cell and
- * the header shows one figure rather than an invented second one.
+ * Where the month's money came from. It closes the page: money already
+ * received is what the plan is read against, not the subject.
  */
 export function IncomeGroup({
   categoryGroup,
@@ -85,22 +76,18 @@ export function IncomeGroup({
     isTracking ? trackingBudget.groupBudgeted(categoryGroup.id) : null,
   );
 
-  const count =
-    categoryGroup.categories?.filter(
-      category => !category.hidden || showHiddenCategories,
-    ).length ?? 0;
-
   return (
     <BudgetMobileGroupCard>
       <BudgetMobileGroupHeader
         name={categoryGroup.name}
-        Icon={SvgArrowThinDown}
-        hue="var(--dfl-hue-green)"
-        count={count}
-        primary={{ value: received, caption: <Trans>Total recebido</Trans> }}
+        primary={
+          budgeted
+            ? { value: budgeted, caption: <Trans>Planejado</Trans> }
+            : { value: received }
+        }
         secondary={
-          isTracking
-            ? { value: budgeted, caption: <Trans>Orçado</Trans> }
+          budgeted
+            ? { value: received, caption: <Trans>Recebido</Trans> }
             : undefined
         }
         isCollapsed={isCollapsed(categoryGroup.id)}

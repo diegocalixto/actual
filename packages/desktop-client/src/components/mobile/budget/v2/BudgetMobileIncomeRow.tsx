@@ -1,9 +1,7 @@
 import React from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgCheveronRight } from '@actual-app/components/icons/v1';
-import { Text } from '@actual-app/components/text';
 import { TextOneLine } from '@actual-app/components/text-one-line';
 import { View } from '@actual-app/components/view';
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -11,58 +9,42 @@ import type { CategoryEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
 import { FinancialText } from '#components/FinancialText';
-import { iconForCategory } from '#components/v2lab/LabStyle';
-import { MOBILE_TYPE } from '#components/v2lab/typeScale';
 import { useSheetCell } from '#hooks/useSheetCell';
 import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 import { BudgetMobileAmount } from './BudgetMobileAmount';
-import { BudgetMobileIconTile } from './BudgetMobileIconTile';
+import { ActivityButton } from './BudgetMobileCategoryRow';
+import { usedPercent } from './budgetMobileMoney';
+import { BudgetMobileProgress } from './BudgetMobileProgress';
+import { BudgetMobileTile } from './BudgetMobileTile';
 import { useCategoryBudgetMenu } from './useCategoryBudgetMenu';
 
-/** The row's own padding, which the controls on it reach across. */
-const ROW_PADDING_Y = 10;
-const ROW_PADDING_X = 12;
-const ROW_GAP = 10;
-/** The smallest target a finger gets. */
-const TARGET = 44;
 /** What a control answers a press with. Touch has no hover to do it. */
 const PRESSED = 'rgba(150, 180, 215, 0.1)';
 
 type BudgetMobileIncomeRowProps = {
   category: CategoryEntity;
   month: string;
-  isLast: boolean;
   isHidden: boolean;
   onEditCategory: (id: CategoryEntity['id']) => void;
   onBudgetAction: (month: string, action: string, args: unknown) => void;
   /**
-   * What the amount opens. Envelope budgets raise the income balance menu, which
-   * is where an income category's carryover lives; tracking budgets go straight
-   * to the register, exactly as the upstream row did.
+   * What the amount opens: under an envelope budget the income's balance menu,
+   * where its carryover lives; under a tracking one, its transactions.
    */
   onPressAmount: () => void;
   onShowActivity: () => void;
 };
 
 /**
- * One source of income.
- *
- * Simpler than an expense row on purpose: under an envelope budget income has
- * no plan to be measured against, so there is no percentage and no bar —
- * inventing a progress track here would imply a target the budget does not
- * hold. A tracking budget *does* budget its income, so that row gains the one
- * extra line the plan needs, and the control that edits it.
- *
- * Green is used only in this section, where a positive figure has an
- * unambiguous meaning: money that arrived.
+ * One source of income. Only a tracking budget plans its income, so only there
+ * does the row have a bar, and the control that edits what is expected.
  */
 export function BudgetMobileIncomeRow({
   category,
   month,
-  isLast,
   isHidden,
   onEditCategory,
   onBudgetAction,
@@ -81,10 +63,7 @@ export function BudgetMobileIncomeRow({
       ? trackingBudget.catSumAmount(category.id)
       : envelopeBudget.catSumAmount(category.id),
   );
-  // Only a tracking budget budgets its income; an envelope budget creates no
-  // `budget` cell for an income category at all. `useSheetCell` takes
-  // `null` for "read nothing", so under an envelope budget no subscription is
-  // opened rather than one pointed at a cell that does not exist.
+  // An envelope budget has no such cell for income, and `null` asks for none.
   const budgeted = useSheetCell(
     monthUtils.sheetForMonth(month),
     isTracking ? trackingBudget.catBudgeted(category.id) : null,
@@ -96,25 +75,20 @@ export function BudgetMobileIncomeRow({
     onBudgetAction,
   });
 
-  const Icon = iconForCategory(category.name);
-
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: ROW_GAP,
-        padding: `${ROW_PADDING_Y}px ${ROW_PADDING_X}px`,
-        borderBottom: isLast ? 'none' : '1px solid var(--dfl-line)',
+        gap: 12,
+        minHeight: 66,
+        padding: '0 4px',
         opacity: isHidden ? 0.5 : undefined,
       }}
     >
-      {/* Hidden drag button, kept so the row matches its expense counterpart if
-          the income list ever gains reordering. */}
       <Button
         slot="drag"
-        // Kept exactly as the upstream rows had it: react-aria's drag hooks
-        // look for this handle, and its pointer behaviour is what shipped.
+        // The handle react-aria's drag hooks look for.
         style={{
           opacity: 0,
           width: 1,
@@ -124,9 +98,9 @@ export function BudgetMobileIncomeRow({
         }}
       />
 
-      <BudgetMobileIconTile Icon={Icon} hue="var(--dfl-hue-green)" />
+      <BudgetMobileTile category={category} />
 
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Button
           variant="bare"
           onPress={() => onEditCategory(category.id)}
@@ -135,12 +109,10 @@ export function BudgetMobileIncomeRow({
           })}
           className={css({
             width: '100%',
-            // A finger's height at the least: all of the row under an
-            // envelope budget, the upper band when a plan sits underneath.
-            minHeight: TARGET,
+            minHeight: isTracking ? 46 : 66,
             justifyContent: 'flex-start',
-            padding: `${ROW_PADDING_Y + 2}px 2px ${isTracking ? 2 : ROW_PADDING_Y + 2}px`,
-            margin: `-${ROW_PADDING_Y + 1}px 0 -${isTracking ? 1 : ROW_PADDING_Y + 1}px`,
+            alignItems: isTracking ? 'flex-end' : 'center',
+            padding: isTracking ? '0 2px 5px' : '0 2px',
             borderRadius: 6,
             '&[data-hovered]': { backgroundColor: 'var(--dfl-inset)' },
             '&[data-pressed]': { backgroundColor: PRESSED },
@@ -149,9 +121,8 @@ export function BudgetMobileIncomeRow({
           <TextOneLine
             data-testid="category-name"
             style={{
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: 600,
-              letterSpacing: -0.2,
               textAlign: 'left',
               color: 'var(--dfl-text)',
             }}
@@ -168,29 +139,42 @@ export function BudgetMobileIncomeRow({
               name: category.name,
             })}
             className={css({
-              alignSelf: 'flex-start',
-              minWidth: TARGET,
-              minHeight: TARGET,
-              // The rest of the gap, and down to the row's other edge.
-              padding: `3px 2px ${ROW_PADDING_Y + 2}px`,
-              margin: `-2px 0 -${ROW_PADDING_Y + 1}px`,
+              width: '100%',
+              minHeight: 46,
+              alignItems: 'flex-start',
+              padding: '5px 2px 0',
               borderRadius: 6,
               '&[data-hovered]': { backgroundColor: 'var(--dfl-inset)' },
               '&[data-pressed]': { backgroundColor: PRESSED },
             })}
           >
-            <FinancialText
+            <View
               style={{
-                fontSize: MOBILE_TYPE.caption,
-                fontWeight: 600,
-                whiteSpace: 'nowrap',
-                color: 'var(--dfmb-label)',
+                width: '100%',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
               }}
             >
-              <Trans>
-                Orçado <BudgetMobileAmount value={budgeted} ownsControl />
-              </Trans>
-            </FinancialText>
+              <View style={{ flex: 1, minWidth: 40 }}>
+                <BudgetMobileProgress
+                  percent={usedPercent(received, budgeted ?? null)}
+                  tone="var(--dfl-positive)"
+                />
+              </View>
+              {Boolean(budgeted) && (
+                <FinancialText
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 13,
+                    fontWeight: 550,
+                    color: 'var(--dfl-text-2)',
+                  }}
+                >
+                  <BudgetMobileAmount value={budgeted ?? null} ownsControl />
+                </FinancialText>
+              )}
+            </View>
           </Button>
         )}
       </View>
@@ -205,61 +189,27 @@ export function BudgetMobileIncomeRow({
         }
         className={css({
           flexShrink: 0,
-          // The row's full height.
-          minHeight: 40 + 2 * ROW_PADDING_Y,
-          padding: `${ROW_PADDING_Y + 2}px 4px`,
-          margin: `-${ROW_PADDING_Y}px 0`,
+          minWidth: 46,
+          minHeight: 66,
+          padding: '0 4px',
           borderRadius: 8,
           '&[data-hovered]': { backgroundColor: 'var(--dfl-inset)' },
           '&[data-pressed]': { backgroundColor: PRESSED },
         })}
       >
-        <View style={{ alignItems: 'flex-end' }}>
-          <FinancialText
-            style={{
-              fontSize: 'clamp(12px, 3.3vw, 13.5px)',
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-              color: 'var(--dfl-positive)',
-            }}
-          >
-            <BudgetMobileAmount value={received} ownsControl />
-          </FinancialText>
-          <Text
-            style={{
-              fontSize: MOBILE_TYPE.caption,
-              color: 'var(--dfmb-label)',
-            }}
-          >
-            <Trans>Recebido</Trans>
-          </Text>
-        </View>
+        <FinancialText
+          style={{
+            fontSize: 15.5,
+            fontWeight: 650,
+            whiteSpace: 'nowrap',
+            color: 'var(--dfl-positive)',
+          }}
+        >
+          <BudgetMobileAmount value={received} ownsControl />
+        </FinancialText>
       </Button>
 
-      <Button
-        variant="bare"
-        onPress={onShowActivity}
-        aria-label={t('Ver as transações de {{name}}', {
-          name: category.name,
-        })}
-        className={css({
-          // Above the amount beside it, whose padding this target overlaps.
-          position: 'relative',
-          flexShrink: 0,
-          // The row's full height, and every point of width between the
-          // amount's ink and the card's edge.
-          minHeight: 40 + 2 * ROW_PADDING_Y,
-          // 45pt wide: the gap and the padding on either side of it.
-          padding: `${ROW_PADDING_Y + 2}px ${ROW_PADDING_X + 1}px ${ROW_PADDING_Y + 2}px ${ROW_GAP + 6}px`,
-          margin: `-${ROW_PADDING_Y}px -${ROW_PADDING_X}px -${ROW_PADDING_Y}px -${ROW_GAP + 5}px`,
-          borderRadius: 0,
-          color: 'var(--dfl-text-3)',
-          '&[data-hovered]': { backgroundColor: 'var(--dfl-inset)' },
-          '&[data-pressed]': { backgroundColor: PRESSED },
-        })}
-      >
-        <SvgCheveronRight width={15} height={15} />
-      </Button>
+      <ActivityButton name={category.name} onPress={onShowActivity} />
     </View>
   );
 }

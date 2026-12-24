@@ -91,11 +91,11 @@ export function UncategorizedTransactions({
         transactions={transactions}
         balance={balance}
         searchPlaceholder={t('Search uncategorized transactions')}
+        isOwed
         onSearch={onSearch}
         isLoadingMore={isLoadingMoreTransactions}
         onLoadMore={fetchMoreTransactions}
         onOpenTransaction={onOpenTransaction}
-        showAccount
         showCategory={false}
         showMakeTransfer
       />

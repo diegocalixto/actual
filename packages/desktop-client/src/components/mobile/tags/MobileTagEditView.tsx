@@ -10,9 +10,9 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { useQuery } from '@tanstack/react-query';
 
+import { PAGE_FOOT } from '#components/appshell/shellTheme';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { FieldLabel, InputField } from '#components/mobile/MobileForms';
-import { MOBILE_NAV_SPACER } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useNavigate } from '#hooks/useNavigate';
 import { useTagCSS } from '#hooks/useTagCSS';
@@ -198,7 +198,7 @@ export function MobileTagEditView({ tagId }: MobileTagEditViewProps) {
         style={{
           // The page scrolls; the form never squeezes its fields to fit.
           flexShrink: 0,
-          paddingBottom: `calc(${MOBILE_NAV_SPACER} + 24px)`,
+          paddingBottom: `calc(${PAGE_FOOT} + 24px)`,
         }}
       >
         <View

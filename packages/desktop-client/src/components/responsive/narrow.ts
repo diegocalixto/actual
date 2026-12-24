@@ -13,6 +13,3 @@ export { MobilePayeesPage as Payees } from '#components/mobile/payees/MobilePaye
 export { MobilePayeeEditPage as PayeeEdit } from '#components/mobile/payees/MobilePayeeEditPage';
 
 export { MobileTagsPage as Tags } from '#components/mobile/tags/MobileTagsPage';
-
-export { MobileBankSyncPage as BankSync } from '#components/mobile/banksync/MobileBankSyncPage';
-export { MobileBankSyncAccountEditPage as BankSyncAccountEdit } from '#components/mobile/banksync/MobileBankSyncAccountEditPage';

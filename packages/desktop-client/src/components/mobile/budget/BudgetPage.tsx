@@ -10,8 +10,6 @@ import { GridList, GridListItem } from 'react-aria-components';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
-import { SvgExclamationOutline } from '@actual-app/components/icons/v1';
-import { SvgArrowButtonDown1 } from '@actual-app/components/icons/v2';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -30,7 +28,7 @@ import {
 } from '#budget';
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { prewarmMonth } from '#components/budget/util';
-import { FinancialText } from '#components/FinancialText';
+import { Amount } from '#components/kit/Amount';
 import { Page } from '#components/Page';
 import { SyncRefresh } from '#components/SyncRefresh';
 import { useRegionalFormatKey } from '#components/v2lab/LabStyle';
@@ -54,7 +52,6 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { BudgetTable } from './BudgetTable';
 import { BudgetMobileAlert } from './v2/BudgetMobileAlert';
-import { BudgetMobileAmount } from './v2/BudgetMobileAmount';
 import {
   BUDGET_MOBILE_ROOT_CLASS,
   budgetLayout,
@@ -623,17 +620,8 @@ export function BudgetPage() {
 }
 
 /**
- * What the budget needs a decision about, above everything else on the page.
- *
- * The three banners the upstream page already carried, in the approved alert
- * language: a tinted surface and a matching hairline rather than a saturated
- * block. Their conditions and their actions are untouched — categorise the
- * transactions the budget cannot place, cover an overspend from another
- * envelope, cover what was budgeted past what exists.
- *
- * Each banner reserves its own bottom margin instead of the stack spacing them,
- * so a page with nothing to report starts at the hero rather than 14px below
- * where it should.
+ * What the budget needs a decision about, before its envelopes. Each reserves
+ * its own margin, so a month with nothing to report starts where it should.
  */
 function Banners({ month, onBudgetAction }) {
   const { t } = useTranslation();
@@ -693,27 +681,26 @@ function UncategorizedTransactionsBanner(props) {
     >
       <BudgetMobileAlert
         tone="watch"
-        Icon={SvgExclamationOutline}
         // The plural is the sentence as written; one of something gets its
         // own, so the banner never reads "1 transações".
         title={
           transactions.length === 1 ? (
-            <Trans>Você tem 1 transação sem categoria</Trans>
+            <Trans>1 sem categoria</Trans>
           ) : (
             <Trans count={transactions.length}>
-              Você tem {{ count: transactions.length }} transações sem categoria
+              {{ count: transactions.length }} sem categoria
             </Trans>
           )
         }
         detail={
-          <FinancialText style={{ fontSize: 11.5, color: 'var(--dfmb-label)' }}>
-            <Trans>
-              Total: <BudgetMobileAmount value={totalUncategorizedAmount} />
-            </Trans>
-          </FinancialText>
+          <Amount
+            value={totalUncategorizedAmount}
+            tone="soft"
+            style={{ fontSize: 14 }}
+          />
         }
         action={{
-          label: <Trans>Categorizar</Trans>,
+          label: <Trans>Resolver</Trans>,
           ariaLabel: t('Categorizar transações sem categoria'),
           onPress: () => navigate('/categories/uncategorized'),
         }}
@@ -783,18 +770,17 @@ function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
     >
       <BudgetMobileAlert
         tone="critical"
-        Icon={SvgArrowButtonDown1}
-        title={<Trans>Você orçou mais do que tem disponível</Trans>}
+        title={<Trans>Planejado a mais do que há</Trans>}
         detail={
-          <FinancialText style={{ fontSize: 11.5, color: 'var(--dfmb-label)' }}>
-            <Trans>
-              Excedente: <BudgetMobileAmount value={Math.abs(toBudgetAmount)} />
-            </Trans>
-          </FinancialText>
+          <Amount
+            value={Math.abs(toBudgetAmount)}
+            tone="soft"
+            style={{ fontSize: 14 }}
+          />
         }
         action={{
           label: <Trans>Cobrir</Trans>,
-          ariaLabel: t('Cobrir o valor orçado a mais'),
+          ariaLabel: t('Cobrir o valor planejado a mais'),
           onPress: openCoverOverbudgetedModal,
         }}
       />
@@ -929,24 +915,22 @@ function OverspendingBanner({ month, onBudgetAction, budgetType, ...props }) {
     >
       <BudgetMobileAlert
         tone="critical"
-        Icon={SvgExclamationOutline}
         // As above: one category "passou", several "passaram".
         title={
           numberOfOverspentCategories === 1 ? (
-            <Trans>1 categoria passou do orçado</Trans>
+            <Trans>1 passou do planejado</Trans>
           ) : (
             <Trans count={numberOfOverspentCategories}>
-              {{ count: numberOfOverspentCategories }} categorias passaram do
-              orçado
+              {{ count: numberOfOverspentCategories }} passaram do planejado
             </Trans>
           )
         }
         detail={
-          <FinancialText style={{ fontSize: 11.5, color: 'var(--dfmb-label)' }}>
-            <Trans>
-              Total: <BudgetMobileAmount value={totalOverspending} />
-            </Trans>
-          </FinancialText>
+          <Amount
+            value={totalOverspending}
+            tone="soft"
+            style={{ fontSize: 14 }}
+          />
         }
         action={{
           label:
@@ -957,8 +941,8 @@ function OverspendingBanner({ month, onBudgetAction, budgetType, ...props }) {
             ),
           ariaLabel:
             budgetType === 'envelope'
-              ? t('Cobrir categorias que passaram do orçado')
-              : t('Ver categorias que passaram do orçado'),
+              ? t('Cobrir categorias que passaram do planejado')
+              : t('Ver categorias que passaram do planejado'),
           onPress: onOpenCategorySelectionModal,
         }}
       />

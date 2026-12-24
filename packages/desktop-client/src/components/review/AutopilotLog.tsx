@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Text } from '@actual-app/components/text';
@@ -13,6 +12,7 @@ import type {
 
 import { Amount } from '#components/kit/Amount';
 import { Card, CardNote } from '#components/kit/Card';
+import { IconTile } from '#components/kit/IconTile';
 import { KitButton } from '#components/kit/KitButton';
 import { ListRow } from '#components/kit/ListRow';
 import { useAccounts } from '#hooks/useAccounts';
@@ -32,41 +32,25 @@ type AutopilotLogProps = {
   status: AutopilotStatus;
   ledger: Ledger;
   onUndone: () => void;
-  footer: ReactNode;
 };
 
+const RUN = { glyph: 'check', color: '#23925a' } as const;
+
 /** What the autopilot did, run by run, and the way to take any of it back. */
-export function AutopilotLog({
-  status,
-  ledger,
-  onUndone,
-  footer,
-}: AutopilotLogProps) {
+export function AutopilotLog({ status, ledger, onUndone }: AutopilotLogProps) {
   const { t } = useTranslation();
   return (
     <Card title={t('O que eu fiz')}>
-      <CardNote style={{ paddingBottom: 12 }}>
-        {status.runs.length === 0 ? (
+      {status.runs.length === 0 && (
+        <CardNote>
           <Trans>
-            Depois de cada leitura dos bancos eu ligo as transferências entre as
-            suas contas, tiro o que veio repetido, arrumo os nomes e classifico
-            os gastos.
+            Cada leitura dos bancos aparece aqui, e pode ser desfeita.
           </Trans>
-        ) : (
-          <Trans>Toque numa leitura para ver ou desfazer.</Trans>
-        )}
-      </CardNote>
+        </CardNote>
+      )}
       {status.runs.slice(0, RUNS_SHOWN).map(run => (
         <RunRow key={run.at} run={run} ledger={ledger} onUndone={onUndone} />
       ))}
-      <View
-        style={{
-          padding: '12px 16px 14px',
-          borderTop: '1px solid var(--dfl-line)',
-        }}
-      >
-        {footer}
-      </View>
     </Card>
   );
 }
@@ -135,6 +119,7 @@ function RunRow({
   return (
     <View style={{ flexShrink: 0 }}>
       <ListRow
+        leading={<IconTile look={RUN} />}
         title={`${sentence(
           formatNearDay(dayOfInstant(instant), ledger.today, {
             today: t('hoje'),
@@ -147,9 +132,7 @@ function RunRow({
         onPress={() => setIsOpen(!isOpen)}
       />
       {isOpen && (
-        <View
-          style={{ flexShrink: 0, backgroundColor: 'rgba(3, 6, 11, 0.45)' }}
-        >
+        <>
           {shown.map(({ item, index }) => (
             <ItemRow
               key={index}
@@ -170,7 +153,7 @@ function RunRow({
               onPress={() => setIsComplete(true)}
             />
           )}
-        </View>
+        </>
       )}
     </View>
   );
@@ -256,15 +239,15 @@ function ItemRow({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        padding: '9px 12px 9px 30px',
-        borderTop: '1px solid var(--dfl-line)',
+        padding: '9px 4px 9px 68px',
         opacity: item.undone ? 0.5 : 1,
       }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text
           style={{
-            fontSize: 14,
+            fontSize: 15,
+            fontWeight: 500,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -272,19 +255,20 @@ function ItemRow({
         >
           {title}
         </Text>
-        <Text style={{ fontSize: 12.5, color: 'var(--dfl-text-2)' }}>
+        <Text style={{ fontSize: 13.5, color: 'var(--dfl-text-2)' }}>
           {detail}
         </Text>
       </View>
       {amount !== null && (
         <Amount
           value={Math.abs(amount)}
+          isBare
           tone="soft"
-          style={{ fontSize: 13.5 }}
+          style={{ fontSize: 15, fontWeight: 550 }}
         />
       )}
       {item.undone ? (
-        <Text style={{ fontSize: 12.5, color: 'var(--dfl-text-3)' }}>
+        <Text style={{ fontSize: 13.5, color: 'var(--dfl-text-3)' }}>
           <Trans>Desfeito</Trans>
         </Text>
       ) : (

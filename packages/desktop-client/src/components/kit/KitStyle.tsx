@@ -1,13 +1,8 @@
 import React from 'react';
 
-import { tokensCssFor } from '#components/v2lab/LabStyle';
+import { DF_TOKEN_DECLARATIONS } from '#components/v2lab/LabStyle';
 
-/**
- * The scope the current screens paint inside.
- *
- * One class for all of them, phone and desktop: the values are the ones every
- * V2 screen already shares (`tokensCssFor`), plus the few this kit adds.
- */
+/** On the frame of every current screen, for the rules below. */
 export const KIT_CLASS = 'df-kit';
 
 const KIT_DECLARATIONS = `
@@ -48,12 +43,14 @@ export const kitChrome = {
   accent: '#9b7bff',
 } as const;
 
-/** Mounted with the page, so the rules leave with it. */
+/**
+ * The app's colours and measures, for whatever is on screen: a page, a menu
+ * over it or a sheet. Mounted once, by the app itself.
+ */
 export function KitStyle() {
   return (
     <style>
-      {`${tokensCssFor(KIT_CLASS)}
-.${KIT_CLASS} {${KIT_DECLARATIONS}}
+      {`:root {${DF_TOKEN_DECLARATIONS}${KIT_DECLARATIONS}}
 ${KIT_RULES}`}
     </style>
   );

@@ -61,7 +61,7 @@ export function KitButton({
       className={css({
         flexShrink: 0,
         gap: 7,
-        minHeight: size === 'small' ? 32 : 42,
+        minHeight: size === 'small' ? 32 : 44,
         padding: size === 'small' ? '0 12px' : '0 16px',
         borderRadius: 999,
         border: 0,

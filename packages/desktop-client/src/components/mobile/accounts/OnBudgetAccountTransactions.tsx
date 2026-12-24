@@ -150,7 +150,6 @@ function TransactionListWithPreviews() {
       searchPlaceholder={t('Search On Budget Accounts')}
       onSearch={onSearch}
       onOpenTransaction={onOpenTransaction}
-      showAccount
       showMakeTransfer
     />
   );

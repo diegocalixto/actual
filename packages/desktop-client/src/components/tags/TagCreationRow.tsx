@@ -95,7 +95,6 @@ export const TagCreationRow = ({ onClose, tags }: TagCreationRowProps) => {
     <View
       style={{
         paddingBottom: 1,
-        backgroundColor: theme.tableBackground,
       }}
       data-testid="new-tag"
       {...tableNavigator.getNavigatorProps({
@@ -107,7 +106,6 @@ export const TagCreationRow = ({ onClose, tags }: TagCreationRowProps) => {
         style={{
           padding: '0px 20px',
           width: '100%',
-          backgroundColor: theme.tableBackground,
           gap: 5,
         }}
         collapsed
@@ -156,14 +154,12 @@ export const TagCreationRow = ({ onClose, tags }: TagCreationRowProps) => {
         style={{
           padding: '6px 20px',
           width: '100%',
-          backgroundColor: theme.tableBackground,
           gap: 10,
           alignItems: 'center',
           borderBottom: '1px solid ' + theme.tableBorderHover,
         }}
         collapsed
       >
-        <Trans>Choose Color:</Trans>
         <ColorPicker
           value={color ?? undefined}
           onChange={color => setColor(color.toString('hex'))}

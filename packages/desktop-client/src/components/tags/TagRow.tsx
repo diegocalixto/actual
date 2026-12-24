@@ -1,8 +1,6 @@
 import React, { memo, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { SvgArrowThinRight } from '@actual-app/components/icons/v1';
-import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import type { TagEntity } from '@actual-app/core/types/models';
 
@@ -26,6 +24,8 @@ import {
 
 import { TagEditor } from './TagEditor';
 
+export const TAG_ROW_HEIGHT = 46;
+
 type TagRowProps = {
   tag: TagEntity;
   hovered?: boolean;
@@ -40,7 +40,6 @@ export const TagRow = memo(
     const dispatchSelected = useSelectedDispatch();
     const selectedIds = useSelectedItems();
     const selected = selectedIds.has(tag.id);
-    const borderColor = selected ? theme.tableBorderSelected : 'none';
 
     const colorButtonRef = useRef(null);
     useProperFocus(colorButtonRef, focusedField === 'color');
@@ -103,13 +102,13 @@ export const TagRow = memo(
       <Row
         ref={triggerRef}
         data-test-id={tag.id}
+        height={TAG_ROW_HEIGHT}
         style={{
-          borderColor,
           backgroundColor: selected
             ? theme.tableRowBackgroundHighlight
             : hovered
               ? theme.tableRowBackgroundHover
-              : theme.tableBackground,
+              : undefined,
         }}
         collapsed
         onMouseEnter={() => onHover(tag.id)}
@@ -138,12 +137,8 @@ export const TagRow = memo(
           textAlign="flex"
           exposed={focusedField === 'description'}
           onExpose={name => onEdit(tag.id, name)}
-          value={tag.description || t('No description')}
-          valueStyle={{
-            opacity: tag.hidden ? 0.5 : undefined,
-            fontStyle: !tag.description ? 'italic' : undefined,
-            color: !tag.description ? theme.tableTextLight : undefined,
-          }}
+          value={tag.description || ''}
+          valueStyle={{ opacity: tag.hidden ? 0.5 : undefined }}
           inputProps={{
             value: tag.description || '',
             onUpdate,
@@ -151,25 +146,21 @@ export const TagRow = memo(
           }}
         />
 
-        <Cell width="auto" style={{ padding: '0 10px' }} plain>
+        <Cell width="auto" style={{ padding: '0 14px' }} plain>
           <CellButton
             style={{
-              borderRadius: 4,
-              padding: '3px 6px',
-              backgroundColor: theme.noticeBackground,
-              border: '1px solid ' + theme.noticeBackground,
-              color: theme.noticeTextDark,
-              fontSize: 12,
+              padding: '5px 12px',
+              borderRadius: 999,
+              backgroundColor: theme.pillBackground,
+              color: theme.pillText,
+              fontSize: 13,
+              fontWeight: 600,
               cursor: 'pointer',
               opacity: tag.hidden ? 0.5 : undefined,
-              ':hover': { backgroundColor: theme.noticeBackgroundLight },
             }}
             onSelect={onShowActivity}
           >
-            <Text style={{ paddingRight: 5 }}>
-              <Trans>View Transactions</Trans>
-            </Text>
-            <SvgArrowThinRight style={{ width: 8, height: 8 }} />
+            <Trans>View Transactions</Trans>
           </CellButton>
         </Cell>
       </Row>

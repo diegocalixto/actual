@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 
 import type { PayeeEntity } from '@actual-app/core/types/models';
 import { render, screen } from '@testing-library/react';
@@ -55,7 +56,9 @@ describe('MobilePayeesPage', () => {
   const renderPayeesPage = () => {
     return render(
       <TestProviders queryClient={queryClient}>
-        <MobilePayeesPage />
+        <MemoryRouter>
+          <MobilePayeesPage />
+        </MemoryRouter>
       </TestProviders>,
     );
   };
@@ -71,7 +74,7 @@ describe('MobilePayeesPage', () => {
   it('renders search box', () => {
     renderPayeesPage();
 
-    const searchBox = screen.getByPlaceholderText(/filter payees/i);
+    const searchBox = screen.getByRole('textbox', { name: /filter payees/i });
     expect(searchBox).toBeInTheDocument();
   });
 
@@ -84,11 +87,31 @@ describe('MobilePayeesPage', () => {
     expect(screen.getByText('Restaurant')).toBeInTheDocument();
   });
 
+  it('says how many rules a payee has, and nothing where it has none', () => {
+    renderPayeesPage();
+
+    const [store, station] = screen.getAllByRole('row');
+    expect(store).toHaveTextContent('2 associated rules');
+    expect(station).toHaveTextContent(/^Gas Station/);
+    expect(station).not.toHaveTextContent('0');
+  });
+
+  it('leaves out the other side of transfers: those are accounts', () => {
+    queryClient.setQueryData(payeeQueries.list().queryKey, [
+      ...mockPayees,
+      { id: 'payee-4', name: 'Savings', transfer_acct: 'account-1' },
+    ]);
+    renderPayeesPage();
+
+    expect(screen.getByText('Restaurant')).toBeInTheDocument();
+    expect(screen.queryByText('Savings')).not.toBeInTheDocument();
+  });
+
   it('filters payees by search term', async () => {
     const user = userEvent.setup();
     renderPayeesPage();
 
-    const searchBox = screen.getByPlaceholderText(/filter payees/i);
+    const searchBox = screen.getByRole('textbox', { name: /filter payees/i });
 
     await user.type(searchBox, 'Grocery');
 
@@ -102,7 +125,7 @@ describe('MobilePayeesPage', () => {
     const user = userEvent.setup();
     renderPayeesPage();
 
-    const searchBox = screen.getByPlaceholderText(/filter payees/i);
+    const searchBox = screen.getByRole('textbox', { name: /filter payees/i });
 
     await user.type(searchBox, 'gas');
 
@@ -115,7 +138,7 @@ describe('MobilePayeesPage', () => {
     const user = userEvent.setup();
     renderPayeesPage();
 
-    const searchBox = screen.getByPlaceholderText(/filter payees/i);
+    const searchBox = screen.getByRole('textbox', { name: /filter payees/i });
 
     await user.type(searchBox, 'Grocery');
     expect(screen.queryByText('Gas Station')).not.toBeInTheDocument();
@@ -142,7 +165,7 @@ describe('MobilePayeesPage', () => {
     const user = userEvent.setup();
     renderPayeesPage();
 
-    const searchBox = screen.getByPlaceholderText(/filter payees/i);
+    const searchBox = screen.getByRole('textbox', { name: /filter payees/i });
 
     await user.type(searchBox, 'NonexistentPayee123');
 
@@ -163,6 +186,8 @@ describe('MobilePayeesPage', () => {
     expect(
       screen.getByRole('heading', { name: /payees/i }),
     ).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/filter payees/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: /filter payees/i }),
+    ).toBeInTheDocument();
   });
 });

@@ -1,7 +1,6 @@
 import { Trans } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
@@ -35,8 +34,10 @@ export function PayeeTransferTabs({
   // theme, and a bare button's own colour is not.
   const tabStyle = (isChosen: boolean) => ({
     flex: 1,
-    height: styles.mobileMinHeight,
+    height: 44,
+    borderRadius: 13,
     fontSize: 15,
+    fontWeight: 600,
     ...(!isChosen && { color: theme.menuAutoCompleteText }),
   });
 
@@ -46,10 +47,10 @@ export function PayeeTransferTabs({
         flexDirection: 'row',
         flexShrink: 0,
         gap: 4,
-        padding: 3,
-        marginBottom: 8,
-        borderRadius: 7,
-        border: `1px solid ${theme.pillBorder}`,
+        padding: 4,
+        marginBottom: 10,
+        borderRadius: 16,
+        backgroundColor: 'rgba(150, 180, 215, 0.12)',
       }}
     >
       <Button

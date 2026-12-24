@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import type { DragItem } from 'react-aria';
 import { DropIndicator, GridList, useDragAndDrop } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
@@ -32,14 +31,6 @@ export function ExpenseCategoryList({
 }: ExpenseCategoryListProps) {
   const { t } = useTranslation();
   const moveCategory = useMoveCategoryMutation();
-
-  // A row's tile colour comes from its position, and the last row closes the
-  // group's card. Both are properties of the list rather than of the category,
-  // so they are resolved here instead of inside every row.
-  const positions = useMemo(
-    () => new Map(categories.map((category, index) => [category.id, index])),
-    [categories],
-  );
 
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: keys =>
@@ -123,13 +114,7 @@ export function ExpenseCategoryList({
       })}
       items={categories}
       dragAndDropHooks={dragAndDropHooks}
-      dependencies={[
-        month,
-        onEditCategory,
-        onBudgetAction,
-        shouldHideCategory,
-        positions,
-      ]}
+      dependencies={[month, onEditCategory, onBudgetAction, shouldHideCategory]}
     >
       {category => (
         <ExpenseCategoryListItem
@@ -139,7 +124,6 @@ export function ExpenseCategoryList({
           onEditCategory={onEditCategory}
           onBudgetAction={onBudgetAction}
           isHidden={shouldHideCategory(category)}
-          isLast={positions.get(category.id) === categories.length - 1}
         />
       )}
     </GridList>

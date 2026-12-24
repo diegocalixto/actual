@@ -13,8 +13,6 @@ type ExpenseCategoryListItemProps = ComponentPropsWithoutRef<
 > & {
   month: string;
   isHidden: boolean;
-  /** The last row closes the group's card, so it draws no divider. */
-  isLast: boolean;
   onEditCategory: (id: CategoryEntity['id']) => void;
   onBudgetAction: (month: string, action: string, args: unknown) => void;
 };
@@ -29,7 +27,6 @@ type ExpenseCategoryListItemProps = ComponentPropsWithoutRef<
 export function ExpenseCategoryListItem({
   month,
   isHidden,
-  isLast,
   onEditCategory,
   onBudgetAction,
   ...props
@@ -57,7 +54,6 @@ export function ExpenseCategoryListItem({
       <BudgetMobileCategoryRow
         category={category}
         month={month}
-        isLast={isLast}
         isHidden={isHidden}
         onEditCategory={onEditCategory}
         onBudgetAction={onBudgetAction}

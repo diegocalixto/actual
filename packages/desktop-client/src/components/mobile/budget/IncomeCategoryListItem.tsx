@@ -15,7 +15,6 @@ type IncomeCategoryListItemProps = ComponentPropsWithoutRef<
   typeof GridListItem<CategoryEntity>
 > & {
   month: string;
-  isLast: boolean;
   onEdit: (id: CategoryEntity['id']) => void;
   onBudgetAction: (month: string, action: string, args: unknown) => void;
 };
@@ -31,7 +30,6 @@ type IncomeCategoryListItemProps = ComponentPropsWithoutRef<
  */
 export function IncomeCategoryListItem({
   month,
-  isLast,
   onEdit,
   onBudgetAction,
   ...props
@@ -103,7 +101,6 @@ export function IncomeCategoryListItem({
       <BudgetMobileIncomeRow
         category={category}
         month={month}
-        isLast={isLast}
         isHidden={!!category.hidden}
         onEditCategory={onEdit}
         onBudgetAction={onBudgetAction}

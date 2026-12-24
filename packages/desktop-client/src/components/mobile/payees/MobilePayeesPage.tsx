@@ -1,15 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import type { PayeeEntity, RuleEntity } from '@actual-app/core/types/models';
 
-import { Search } from '#components/common/Search';
-import { MobilePageHeader, Page } from '#components/Page';
+import { ToolPage } from '#components/tools/ToolPage';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayeeRuleCounts } from '#hooks/usePayeeRuleCounts';
 import { usePayees } from '#hooks/usePayees';
@@ -26,18 +22,14 @@ export function MobilePayeesPage() {
   const { data: payees = [], isPending } = usePayees();
   const { showUndoNotification } = useUndo();
   const [filter, setFilter] = useState('');
-  const { data: ruleCounts = new Map(), isPending: isRuleCountsLoading } =
-    usePayeeRuleCounts();
+  const { data: ruleCounts = new Map() } = usePayeeRuleCounts();
 
-  const filteredPayees: PayeeEntity[] = useMemo(() => {
-    if (!filter) return payees;
-    const norm = getNormalisedString(filter);
-    return payees.filter(p => getNormalisedString(p.name).includes(norm));
-  }, [payees, filter]);
-
-  const onSearchChange = useCallback((value: string) => {
-    setFilter(value);
-  }, []);
+  // The other side of a transfer is an account, and is looked after as one.
+  const wanted = getNormalisedString(filter);
+  const filteredPayees = payees.filter(
+    ({ name, transfer_acct: account }) =>
+      !account && getNormalisedString(name).includes(wanted),
+  );
 
   const handlePayeePress = useCallback(
     (payee: PayeeEntity) => {
@@ -109,40 +101,22 @@ export function MobilePayeesPage() {
   );
 
   return (
-    <Page header={<MobilePageHeader title={t('Payees')} />} padding={0}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: theme.mobilePageBackground,
-          padding: 10,
-          width: '100%',
-          borderBottomWidth: 2,
-          borderBottomStyle: 'solid',
-          borderBottomColor: theme.tableBorder,
-        }}
-      >
-        <Search
-          placeholder={t('Filter payees…')}
-          value={filter}
-          onChange={onSearchChange}
-          width="100%"
-          height={styles.mobileMinHeight}
-          style={{
-            backgroundColor: theme.tableBackground,
-            borderColor: theme.formInputBorder,
-          }}
-        />
-      </View>
+    <ToolPage
+      title={t('Payees')}
+      search={{
+        label: t('Filter payees…'),
+        value: filter,
+        onSearch: setFilter,
+      }}
+    >
       <PayeesList
         payees={filteredPayees}
         ruleCounts={ruleCounts}
-        isRuleCountsLoading={isRuleCountsLoading}
         isLoading={isPending}
         onPayeePress={handlePayeePress}
         onPayeeDelete={handlePayeeDelete}
         onPayeeRuleAction={handlePayeeRuleAction}
       />
-    </Page>
+    </ToolPage>
   );
 }

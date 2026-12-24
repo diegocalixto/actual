@@ -1,10 +1,6 @@
 // @ts-strict-ignore
 import * as monthUtils from '@actual-app/core/shared/months';
-import type {
-  PayeeEntity,
-  RecurConfig,
-  ScheduleEntity,
-} from '@actual-app/core/types/models';
+import type { RecurConfig } from '@actual-app/core/types/models';
 import type { Locale } from 'date-fns';
 import { t } from 'i18next';
 
@@ -205,15 +201,4 @@ export function getRecurringDescription(
   }
 
   return `${desc}${suffix}`.trim();
-}
-
-export function describeSchedule(
-  schedule: ScheduleEntity,
-  payee?: PayeeEntity,
-) {
-  if (payee) {
-    return `${payee.name} (${schedule.next_date})`;
-  } else {
-    return `${t('Next:')} ${schedule.next_date}`;
-  }
 }

@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import type { DragItem } from 'react-aria';
 import { DropIndicator, GridList, useDragAndDrop } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
@@ -25,13 +24,6 @@ export function IncomeCategoryList({
 }: IncomeCategoryListProps) {
   const { t } = useTranslation();
   const moveCategory = useMoveCategoryMutation();
-
-  // The last row closes the group's card, so it draws no divider. That is a
-  // property of the list rather than of the category.
-  const positions = useMemo(
-    () => new Map(categories.map((category, index) => [category.id, index])),
-    [categories],
-  );
 
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: keys =>
@@ -113,7 +105,7 @@ export function IncomeCategoryList({
       aria-label={t('Income categories')}
       items={categories}
       dragAndDropHooks={dragAndDropHooks}
-      dependencies={[month, onEditCategory, onBudgetAction, positions]}
+      dependencies={[month, onEditCategory, onBudgetAction]}
     >
       {category => (
         <IncomeCategoryListItem
@@ -122,7 +114,6 @@ export function IncomeCategoryList({
           month={month}
           onEdit={onEditCategory}
           onBudgetAction={onBudgetAction}
-          isLast={positions.get(category.id) === categories.length - 1}
         />
       )}
     </GridList>

@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
-import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Input } from '@actual-app/components/input';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
@@ -18,8 +18,7 @@ import { forkConfig } from '#app/forkConfig';
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { Link } from '#components/common/Link';
 import { Checkbox, FormField, FormLabel } from '#components/forms';
-import { MOBILE_NAV_SPACER } from '#components/mobile/MobileNavTabs';
-import { Page } from '#components/Page';
+import { KitPage } from '#components/kit/KitPage';
 import { useServerVersion } from '#components/ServerContext';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useGlobalPref } from '#hooks/useGlobalPref';
@@ -39,7 +38,7 @@ import { LanguageSettings } from './LanguageSettings';
 import { RepairTransactions } from './RepairTransactions';
 import { ResetCache, ResetSync } from './Reset';
 import { ThemeSettings } from './Themes';
-import { AdvancedToggle, Setting } from './UI';
+import { Setting, SettingGroup } from './UI';
 
 function About() {
   const version = useServerVersion();
@@ -56,12 +55,6 @@ function About() {
 
   return (
     <Setting>
-      <Text>
-        <Trans>
-          <strong>Actual</strong> is a super fast privacy-focused app for
-          managing your finances.
-        </Trans>
-      </Text>
       <View
         style={{
           flexDirection: 'column',
@@ -144,9 +137,7 @@ function AdvancedAbout() {
       <Text>
         <Trans>
           <strong>IDs</strong> are the names Actual uses to identify your budget
-          internally. There are several different IDs associated with your
-          budget. The Budget ID is used to identify your budget file. The Sync
-          ID is used to access the budget on the server.
+          internally.
         </Trans>
       </Text>
       <Text>
@@ -210,7 +201,7 @@ function BudgetFile() {
 
 export function Settings() {
   const { t } = useTranslation();
-  const [floatingSidebar] = useGlobalPref('floatingSidebar');
+  const { hash } = useLocation();
   const dispatch = useDispatch();
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
 
@@ -229,36 +220,32 @@ export function Settings() {
     }
   }, [dispatch, isCurrencyExperimentalEnabled]);
 
-  const { isNarrowWidth } = useResponsive();
-
   return (
-    <Page
-      header={t('Settings')}
-      style={{
-        marginInline: floatingSidebar && !isNarrowWidth ? 'auto' : 0,
-      }}
-    >
-      <View
-        data-testid="settings"
-        style={{
-          marginTop: 10,
-          flexShrink: 0,
-          maxWidth: 530,
-          width: '100%',
-          gap: 30,
-          paddingBottom: MOBILE_NAV_SPACER,
-        }}
-      >
-        {/* What a person comes back to change. Everything set once, or never,
-            is one tap further. */}
-        <ThemeSettings />
-        <FormatSettings />
-        {isCurrencyExperimentalEnabled && <CurrencySettings />}
-        {isElectron() && <Backups />}
-        <ExportBudget />
-        <AdvancedToggle>
-          <BudgetFile />
+    <KitPage title={t('Settings')} place="more">
+      <View data-testid="settings" style={{ gap: 'var(--kit-gap)' }}>
+        {!forkConfig.isAlwaysDark && <ThemeSettings />}
+        <SettingGroup
+          look={{ glyph: 'calculator', color: '#4f6fa8' }}
+          title={t('Números, datas e idioma')}
+        >
+          <FormatSettings />
+          {isCurrencyExperimentalEnabled && <CurrencySettings />}
           <LanguageSettings />
+        </SettingGroup>
+        <SettingGroup
+          look={{ glyph: 'download', color: '#14866b' }}
+          title={t('Baixar meus dados')}
+        >
+          <ExportBudget />
+          {isElectron() && <Backups />}
+        </SettingGroup>
+        <SettingGroup
+          look={{ glyph: 'wrench', color: '#5c6b82' }}
+          title={t('Avançado')}
+          isOpenAtFirst={hash === '#advanced'}
+          data-testid="advanced-settings"
+        >
+          <BudgetFile />
           <BudgetTypeSettings />
           <AuthSettings />
           <EncryptionSettings />
@@ -268,8 +255,8 @@ export function Settings() {
           <ResetSync />
           <RepairTransactions />
           <ExperimentalFeatures />
-        </AdvancedToggle>
+        </SettingGroup>
       </View>
-    </Page>
+    </KitPage>
   );
 }

@@ -2,20 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
-import { SvgAdd } from '@actual-app/components/icons/v1';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
 import { listen } from '@actual-app/core/platform/client/connection';
 import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import type { TagEntity } from '@actual-app/core/types/models';
 
-import { Search } from '#components/common/Search';
-import {
-  mobileHeaderIconButtonStyle,
-  MobilePageHeader,
-  Page,
-} from '#components/Page';
+import { IconButton } from '#components/kit/PlaceHead';
+import { TagsMenu } from '#components/tags/TagsMenu';
+import { ToolPage } from '#components/tools/ToolPage';
 import { useNavigate } from '#hooks/useNavigate';
 import { useTags } from '#hooks/useTags';
 import { useUndo } from '#hooks/useUndo';
@@ -29,7 +22,6 @@ import {
 
 import { MobileTagEditView } from './MobileTagEditView';
 import { TagsList } from './TagsList';
-import { TagsMenuButton } from './TagsMenuButton';
 
 /**
  * Tags on a phone. The list, its filter and its menu live at `/tags`; a tag
@@ -67,10 +59,6 @@ export function MobileTagsPage() {
       : tags.filter(tag =>
           getNormalisedString(tag.tag).includes(normalisedFilter),
         );
-
-  const onAddTag = () => {
-    void navigate('/tags?new=1');
-  };
 
   const onTagPress = (tag: TagEntity) => {
     void navigate(`/tags?tag=${encodeURIComponent(tag.id)}`);
@@ -111,53 +99,24 @@ export function MobileTagsPage() {
   };
 
   return (
-    <Page
-      header={
-        <MobilePageHeader
-          title={t('Tags')}
-          rightContent={
-            <Button
-              variant="bare"
-              aria-label={t('Add tag')}
-              style={mobileHeaderIconButtonStyle}
-              onPress={onAddTag}
-            >
-              <SvgAdd width={20} height={20} />
-            </Button>
-          }
-        />
-      }
-      padding={0}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          backgroundColor: theme.mobilePageBackground,
-          padding: 10,
-          paddingRight: 4,
-          width: '100%',
-          borderBottomWidth: 2,
-          borderBottomStyle: 'solid',
-          borderBottomColor: theme.tableBorder,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <Search
-            placeholder={t('Filter tags...')}
-            value={filter}
-            onChange={setFilter}
-            width="100%"
-            height={44}
-            style={{
-              backgroundColor: theme.tableBackground,
-              borderColor: theme.formInputBorder,
-            }}
+    <ToolPage
+      title={t('Tags')}
+      search={{
+        label: t('Filter tags...'),
+        value: filter,
+        onSearch: setFilter,
+      }}
+      actions={
+        <>
+          <IconButton
+            icon="plus"
+            label={t('Add tag')}
+            onPress={() => void navigate('/tags?new=1')}
           />
-        </View>
-        <TagsMenuButton />
-      </View>
+          <TagsMenu />
+        </>
+      }
+    >
       <TagsList
         tags={filteredTags}
         isFiltered={filter !== '' && tags.length > 0}
@@ -165,8 +124,7 @@ export function MobileTagsPage() {
         onTagPress={onTagPress}
         onTagToggleHidden={onTagToggleHidden}
         onTagDelete={onTagDelete}
-        onAddTag={onAddTag}
       />
-    </Page>
+    </ToolPage>
   );
 }

@@ -31,6 +31,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format as formatDate, parse as parseDate } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { v4 as uuidv4 } from 'uuid';
 
 import { AuthProvider } from '#auth/AuthProvider';
@@ -293,8 +294,11 @@ const categories = categoryGroups.reduce<CategoryEntity[]>(
   [],
 );
 
+/** "1 jan": the year under way goes without saying. */
 function prettyDate(date: string) {
-  return formatDate(parseDate(date, 'yyyy-MM-dd', new Date()), 'MM/dd/yyyy');
+  return formatDate(parseDate(date, 'yyyy-MM-dd', new Date()), 'd MMM', {
+    locale: ptBR,
+  });
 }
 
 function renderTransactions(extraProps?: Partial<LiveTransactionTableProps>) {
@@ -408,7 +412,8 @@ expect.extend({
     validPayeeListWithFavorite.forEach(payeeItem => {
       const shouldHaveFavorite = payeeItem != null;
       let found = false;
-      if (container[0].querySelectorAll('svg').length === 1) {
+      // One is the payee's own drawing, the other the star.
+      if (container[0].querySelectorAll('svg').length === 2) {
         found = true;
         foundStarList.push(payeeItem);
       }

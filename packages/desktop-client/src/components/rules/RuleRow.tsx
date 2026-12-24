@@ -1,73 +1,76 @@
-// @ts-strict-ignore
 import React, { memo, useRef } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgRightArrow2 } from '@actual-app/components/icons/v0';
-import { SpaceBetween } from '@actual-app/components/space-between';
-import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { RuleEntity } from '@actual-app/core/types/models';
+import { css } from '@emotion/css';
 
-import { Cell, Field, Row, SelectCell } from '#components/table';
+import { IconTile } from '#components/kit/IconTile';
+import { LineIcon } from '#components/kit/LineIcon';
+import { Row, SelectCell } from '#components/table';
 import { useContextMenu } from '#hooks/useContextMenu';
+import type { ReadRule } from '#hooks/useRuleReadings';
 import { useSelectedDispatch } from '#hooks/useSelected';
-import {
-  friendlyOp,
-  groupActionsBySplitIndex,
-  translateRuleStage,
-} from '#util/rule';
+import { isScheduleRule } from '#util/readRule';
 
-import { ActionExpression } from './ActionExpression';
-import { ConditionExpression } from './ConditionExpression';
-
-type RuleRowProps = {
-  rule: RuleEntity;
-  hovered?: boolean;
-  selected?: boolean;
-  onHover?: (id: string | null) => void;
-  onEditRule?: (rule: RuleEntity) => void;
-  onDeleteRule?: (rule: RuleEntity) => void;
+type RuleRowProps = ReadRule & {
+  isHovered: boolean;
+  isSelected: boolean;
+  onHover: (id: string | null) => void;
+  onEdit: (rule: RuleEntity) => void;
+  onDelete: (rule: RuleEntity) => void;
 };
 
+const lineClass = css({
+  flex: 1,
+  minWidth: 0,
+  gap: 16,
+  justifyContent: 'flex-start',
+  padding: '9px 12px 9px 6px',
+  border: 0,
+  borderRadius: 14,
+  textAlign: 'left',
+  whiteSpace: 'normal',
+  '&, &[data-hovered], &[data-pressed]': {
+    color: 'inherit',
+    backgroundColor: 'transparent',
+  },
+});
+
+const wordsStyle = {
+  flex: 1,
+  minWidth: 0,
+  fontSize: 15,
+  overflowWrap: 'anywhere',
+} as const;
+
+/** What it looks for, an arrow, and what becomes of what it finds. */
 export const RuleRow = memo(
   ({
     rule,
-    hovered,
-    selected,
+    reading: { look, when, then },
+    isHovered,
+    isSelected,
     onHover,
-    onEditRule,
-    onDeleteRule,
+    onEdit,
+    onDelete,
   }: RuleRowProps) => {
-    const dispatchSelected = useSelectedDispatch();
-    const borderColor = selected ? theme.tableBorderSelected : 'none';
-    const backgroundFocus = hovered;
-
-    const actionSplits = groupActionsBySplitIndex(rule.actions);
-    const hasSplits = actionSplits.length > 1;
-
-    const hasSchedule = rule.actions.some(({ op }) => op === 'link-schedule');
-
     const { t } = useTranslation();
-
-    const triggerRef = useRef(null);
+    const dispatchSelected = useSelectedDispatch();
+    const triggerRef = useRef<HTMLDivElement>(null);
 
     useContextMenu({
       triggerRef,
       items: [
-        onEditRule && {
-          name: 'edit',
-          text: t('Edit'),
-          onClick: () => onEditRule(rule),
+        { name: 'edit', text: t('Edit'), onClick: () => onEdit(rule) },
+        !isScheduleRule(rule) && {
+          name: 'delete',
+          text: t('Delete'),
+          onClick: () => onDelete(rule),
         },
-        onDeleteRule &&
-          !hasSchedule && {
-            name: 'delete',
-            text: t('Delete'),
-            onClick: () => onDeleteRule(rule),
-          },
       ],
     });
 
@@ -76,129 +79,43 @@ export const RuleRow = memo(
         ref={triggerRef}
         height="auto"
         style={{
-          fontSize: 13,
-          zIndex: selected ? 101 : 'auto',
-          borderColor,
-          backgroundColor: selected
+          minHeight: 56,
+          alignItems: 'stretch',
+          color: theme.tableText,
+          backgroundColor: isSelected
             ? theme.tableRowBackgroundHighlight
-            : backgroundFocus
+            : isHovered
               ? theme.tableRowBackgroundHover
-              : theme.tableBackground,
+              : undefined,
         }}
-        collapsed
-        onMouseEnter={() => onHover && onHover(rule.id)}
-        onMouseLeave={() => onHover && onHover(null)}
+        onMouseEnter={() => onHover(rule.id)}
+        onMouseLeave={() => onHover(null)}
       >
         <SelectCell
-          exposed={hovered || selected}
+          exposed={isHovered || isSelected}
           focused
-          onSelect={e => {
+          onSelect={event => {
             dispatchSelected({
               type: 'select',
               id: rule.id,
-              isRangeSelect: e.shiftKey,
+              isRangeSelect: event.shiftKey,
             });
           }}
-          selected={selected}
+          selected={isSelected}
+          style={{ width: 30, border: 0 }}
         />
-
-        <Cell name="stage" width={50} plain style={{ color: theme.tableText }}>
-          {rule.stage && (
-            <View
-              style={{
-                alignSelf: 'flex-start',
-                margin: 5,
-                backgroundColor: theme.pillBackgroundSelected,
-                color: theme.pillTextSelected,
-                borderRadius: 4,
-                padding: '3px 5px',
-              }}
-            >
-              {translateRuleStage(rule.stage)}
-            </View>
-          )}
-        </Cell>
-
-        <Field width="flex" style={{ padding: '15px 0' }} truncate={false}>
-          <SpaceBetween style={{ alignItems: 'center' }}>
-            <View
-              style={{ flex: 1, alignItems: 'flex-start' }}
-              data-testid="conditions"
-            >
-              {rule.conditions.map((cond, i) => (
-                <ConditionExpression
-                  key={i}
-                  field={cond.field}
-                  op={cond.op}
-                  inline
-                  value={cond.value}
-                  options={cond.options}
-                  prefix={i > 0 ? friendlyOp(rule.conditionsOp) : null}
-                  style={i !== 0 && { marginTop: 3 }}
-                />
-              ))}
-            </View>
-
-            <Text>
-              <SvgRightArrow2
-                style={{ width: 12, height: 12, color: theme.tableText }}
-              />
-            </Text>
-
-            <View
-              style={{ flex: 1, alignItems: 'flex-start' }}
-              data-testid="actions"
-            >
-              {hasSplits
-                ? actionSplits.map((split, i) => (
-                    <View
-                      key={split.id}
-                      style={{
-                        width: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        marginTop: i > 0 ? 3 : 0,
-                        padding: '5px',
-                        borderColor: theme.tableBorder,
-                        borderWidth: '1px',
-                        borderRadius: '5px',
-                      }}
-                    >
-                      <Text
-                        style={{
-                          ...styles.smallText,
-                          color: theme.pageTextLight,
-                          marginBottom: 6,
-                        }}
-                      >
-                        {i ? t('Split {{num}}', { num: i }) : t('Apply to all')}
-                      </Text>
-                      {split.actions.map((action, j) => (
-                        <ActionExpression
-                          key={j}
-                          {...action}
-                          style={j !== 0 && { marginTop: 3 }}
-                        />
-                      ))}
-                    </View>
-                  ))
-                : rule.actions.map((action, i) => (
-                    <ActionExpression
-                      key={i}
-                      {...action}
-                      style={i !== 0 && { marginTop: 3 }}
-                    />
-                  ))}
-            </View>
-          </SpaceBetween>
-        </Field>
-
-        <Cell name="edit" plain style={{ padding: '0 15px', paddingLeft: 5 }}>
-          <Button onPress={() => onEditRule(rule)}>
-            <Trans>Edit</Trans>
-          </Button>
-        </Cell>
+        <Button
+          variant="bare"
+          onPress={() => onEdit(rule)}
+          className={lineClass}
+        >
+          <IconTile look={look} size={38} />
+          <Text style={{ ...wordsStyle, fontWeight: 600 }}>{when}</Text>
+          <View style={{ color: theme.pageTextSubdued }}>
+            <LineIcon name="arrow" size={18} weight={2.4} />
+          </View>
+          <Text style={wordsStyle}>{then}</Text>
+        </Button>
       </Row>
     );
   },

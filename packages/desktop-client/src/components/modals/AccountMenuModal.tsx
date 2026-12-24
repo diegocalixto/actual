@@ -1,27 +1,18 @@
-import { Fragment, useRef, useState } from 'react';
-import type { ComponentProps, CSSProperties } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import {
-  SvgClose,
-  SvgDotsHorizontalTriple,
-  SvgLockOpen,
-} from '@actual-app/components/icons/v1';
-import { SvgLockClosed, SvgNotesPaper } from '@actual-app/components/icons/v2';
-import { Menu } from '@actual-app/components/menu';
-import { Popover } from '@actual-app/components/popover';
-import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
-import type { AccountEntity } from '@actual-app/core/types/models';
 
+import { PickerItem } from '#components/autocomplete/PickerItem';
 import {
   Modal,
   ModalCloseButton,
   ModalHeader,
   ModalTitle,
 } from '#components/common/Modal';
+import { IconTile } from '#components/kit/IconTile';
+import type { Look } from '#components/kit/looks';
 import { Notes } from '#components/Notes';
 import { validateAccountName } from '#components/util/accountValidation';
 import { useAccount } from '#hooks/useAccount';
@@ -84,52 +75,64 @@ export function AccountMenuModal({
     }
   };
 
-  const _onEditNotes = () => {
-    if (!account) {
-      return;
-    }
-
-    onEditNotes?.(account.id);
-  };
-
-  const canReconcile = !!onReconcile;
-
-  const buttonStyle: CSSProperties = {
-    ...styles.mediumText,
-    height: styles.mobileMinHeight,
-    color: theme.formLabelText,
-    // Adjust based on desired number of buttons per row.
-    flexBasis: canReconcile ? '48%' : '100%',
-  };
+  const [showBalances] = useSyncedPref(`show-balances-${accountId}`);
+  const [hideReconciled] = useSyncedPref(`hide-reconciled-${accountId}`);
 
   if (!account) {
     return null;
   }
 
-  return (
-    <Modal
-      name="account-menu"
-      onClose={onClose}
-      containerProps={{
-        style: {
-          height: '45vh',
+  const actions: {
+    look: Look;
+    name: string;
+    onPress?: () => void;
+  }[] = [
+    {
+      look: { glyph: 'note', color: '#a87205' },
+      name: t('Edit notes'),
+      onPress: onEditNotes && (() => onEditNotes(account.id)),
+    },
+    {
+      look: { glyph: 'check', color: '#23925a' },
+      name: t('Reconcile'),
+      onPress: onReconcile,
+    },
+    {
+      look: { glyph: 'bars', color: '#5468a0' },
+      name:
+        showBalances === 'true'
+          ? t('Hide running balance')
+          : t('Show running balance'),
+      onPress: onToggleRunningBalance,
+    },
+    {
+      look: { glyph: 'receipt', color: '#5c6b82' },
+      name:
+        hideReconciled !== 'true'
+          ? t('Hide reconciled transactions')
+          : t('Show reconciled transactions'),
+      onPress: onToggleReconciled,
+    },
+    account.closed
+      ? {
+          look: { glyph: 'wallet', color: '#2c70d8' },
+          name: t('Reopen account'),
+          onPress: onReopenAccount && (() => onReopenAccount(account.id)),
+        }
+      : {
+          look: { glyph: 'trash', color: '#c93a43' },
+          name: t('Close account'),
+          onPress: onCloseAccount && (() => onCloseAccount(account.id)),
         },
-      }}
-    >
+  ];
+
+  return (
+    <Modal name="account-menu" onClose={onClose}>
       {({ state }) => (
         <>
           <ModalHeader
-            leftContent={
-              <AdditionalAccountMenu
-                account={account}
-                onClose={onCloseAccount}
-                onReopen={onReopenAccount}
-                onToggleRunningBalance={onToggleRunningBalance}
-                onToggleReconciled={onToggleReconciled}
-              />
-            }
             title={
-              <Fragment>
+              <>
                 <ModalTitle
                   isEditable
                   title={currentAccountName}
@@ -140,179 +143,29 @@ export function AccountMenuModal({
                     {accountNameError}
                   </View>
                 )}
-              </Fragment>
+              </>
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-          <View
-            style={{
-              flex: 1,
-              flexDirection: 'column',
-            }}
-          >
-            <View
-              style={{
-                overflowY: 'auto',
-                flex: 1,
-              }}
-            >
-              <Notes
-                notes={
-                  originalNotes && originalNotes.length > 0
-                    ? originalNotes
-                    : t('No notes')
-                }
-                editable={false}
-                focused={false}
-                getStyle={() => ({
-                  borderRadius: 6,
-                  ...((!originalNotes || originalNotes.length === 0) && {
-                    justifySelf: 'center',
-                    alignSelf: 'center',
-                    color: theme.pageTextSubdued,
-                  }),
-                })}
-              />
+          {originalNotes && (
+            <View style={{ flexShrink: 0, padding: '0 6px 8px' }}>
+              <Notes notes={originalNotes} editable={false} focused={false} />
             </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignContent: 'space-between',
-                paddingTop: 10,
-              }}
-            >
-              <Button style={buttonStyle} onPress={_onEditNotes}>
-                <SvgNotesPaper
-                  width={20}
-                  height={20}
-                  style={{ paddingRight: 5 }}
+          )}
+          {actions.map(
+            ({ look, name, onPress }) =>
+              onPress && (
+                <PickerItem
+                  key={name}
+                  tile={<IconTile look={look} size={42} />}
+                  name={name}
+                  embedded
+                  onClick={onPress}
                 />
-                <Trans>Edit notes</Trans>
-              </Button>
-              {canReconcile && (
-                <Button style={buttonStyle} onPress={() => onReconcile?.()}>
-                  <SvgLockClosed
-                    width={20}
-                    height={20}
-                    style={{ paddingRight: 5 }}
-                  />
-                  <Trans>Reconcile</Trans>
-                </Button>
-              )}
-            </View>
-          </View>
+              ),
+          )}
         </>
       )}
     </Modal>
-  );
-}
-
-type AdditionalAccountMenuProps = {
-  account: AccountEntity;
-  onClose?: (accountId: string) => void;
-  onReopen?: (accountId: string) => void;
-  onToggleRunningBalance?: () => void;
-  onToggleReconciled?: () => void;
-};
-
-function AdditionalAccountMenu({
-  account,
-  onClose,
-  onReopen,
-  onToggleRunningBalance,
-  onToggleReconciled,
-}: AdditionalAccountMenuProps) {
-  const { t } = useTranslation();
-  const triggerRef = useRef(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const itemStyle: CSSProperties = {
-    ...styles.mediumText,
-    height: styles.mobileMinHeight,
-  };
-
-  const getItemStyle: ComponentProps<typeof Menu>['getItemStyle'] = item => ({
-    ...itemStyle,
-    ...(item.name === 'close' && { color: theme.errorTextMenu }),
-  });
-  const [showBalances] = useSyncedPref(`show-balances-${account.id}`);
-  const [hideReconciled] = useSyncedPref(`hide-reconciled-${account.id}`);
-
-  return (
-    <View>
-      <Button
-        ref={triggerRef}
-        variant="bare"
-        aria-label={t('Menu')}
-        onPress={() => {
-          setMenuOpen(true);
-        }}
-      >
-        <SvgDotsHorizontalTriple
-          width={17}
-          height={17}
-          style={{ color: 'currentColor' }}
-        />
-        <Popover
-          triggerRef={triggerRef}
-          isOpen={menuOpen}
-          placement="bottom start"
-          onOpenChange={() => setMenuOpen(false)}
-        >
-          <Menu
-            getItemStyle={getItemStyle}
-            items={[
-              {
-                name: 'balance',
-                text:
-                  showBalances === 'true'
-                    ? t('Hide running balance')
-                    : t('Show running balance'),
-              },
-              {
-                name: 'toggle-reconciled',
-                text:
-                  hideReconciled !== 'true'
-                    ? t('Hide reconciled transactions')
-                    : t('Show reconciled transactions'),
-              },
-              account.closed
-                ? {
-                    name: 'reopen',
-                    text: t('Reopen account'),
-                    icon: SvgLockOpen,
-                    iconSize: 15,
-                  }
-                : {
-                    name: 'close',
-                    text: t('Close account'),
-                    icon: SvgClose,
-                    iconSize: 15,
-                  },
-            ]}
-            onMenuSelect={name => {
-              setMenuOpen(false);
-              switch (name) {
-                case 'close':
-                  onClose?.(account.id);
-                  break;
-                case 'reopen':
-                  onReopen?.(account.id);
-                  break;
-                case 'balance':
-                  onToggleRunningBalance?.();
-                  break;
-                case 'toggle-reconciled':
-                  onToggleReconciled?.();
-                  break;
-                default:
-                  throw new Error(`Unrecognized menu option: ${String(name)}`);
-              }
-            }}
-          />
-        </Popover>
-      </Button>
-    </View>
   );
 }

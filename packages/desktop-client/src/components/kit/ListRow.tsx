@@ -2,7 +2,7 @@ import React from 'react';
 import type { ReactNode } from 'react';
 
 import { Button } from '@actual-app/components/button';
-import { SvgCheveronRight } from '@actual-app/components/icons/v1';
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
@@ -10,30 +10,31 @@ import { css } from '@emotion/css';
 type ListRowProps = {
   leading?: ReactNode;
   title: ReactNode;
+  /** Under the name, and only where it adds to it: a day, a warning. */
   subtitle?: ReactNode;
   /** The figure at the end of the line. */
   value?: ReactNode;
-  /** Under the figure. */
-  note?: ReactNode;
-  /** Under both, the whole width: a meter, a list. */
-  footer?: ReactNode;
   onPress?: () => void;
   /** For a row that opens a list below itself. */
   isExpanded?: boolean;
   'aria-label'?: string;
-  /** Indented, one level into an open row. */
+  /** One level into an open row: smaller, and in line with its name. */
   isNested?: boolean;
 };
 
-const rowClass = (isInteractive: boolean, isNested: boolean) =>
+/** The drawing and the space after it: where a nested line starts. */
+const INDENT = 64;
+
+const rowClass = (isInteractive: boolean, isNested: boolean, edge: number) =>
   css({
     display: 'block',
     width: '100%',
     flexShrink: 0,
-    padding: isNested ? '10px 16px 10px 30px' : '12px 16px',
-    borderRadius: 0,
+    padding: isNested
+      ? `10px ${edge}px 10px ${edge + INDENT}px`
+      : `9px ${edge}px`,
+    borderRadius: 18,
     border: 0,
-    borderTop: '1px solid var(--dfl-line)',
     backgroundColor: 'transparent',
     color: 'var(--dfl-text)',
     textAlign: 'left',
@@ -41,102 +42,106 @@ const rowClass = (isInteractive: boolean, isNested: boolean) =>
     fontWeight: 400,
     WebkitTapHighlightColor: 'transparent',
     transition: 'background-color .12s ease',
-    '&:first-of-type': { borderTopColor: 'var(--dfl-line)' },
     ...(isInteractive && {
       cursor: 'pointer',
       '&[data-hovered]': { backgroundColor: 'var(--dfl-inset)' },
-      '&[data-pressed]': { backgroundColor: 'rgba(150, 180, 215, 0.1)' },
+      '&[data-pressed]': { backgroundColor: 'rgba(150, 180, 215, 0.12)' },
     }),
   });
 
-const LINE = { flexDirection: 'row', alignItems: 'baseline', gap: 10 } as const;
-
 /**
- * One line of a list: what it is, what it came to, and where it leads.
+ * What is on a line: a drawing, a name and a figure.
  *
  * The name gives way to the figure, never the other way round: a name cut
  * short is still recognized, and half an amount is a wrong amount.
  */
+export function RowContent({
+  leading,
+  title,
+  subtitle,
+  value,
+  isNested = false,
+}: Pick<
+  ListRowProps,
+  'leading' | 'title' | 'subtitle' | 'value' | 'isNested'
+>) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+      }}
+    >
+      {leading}
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text
+          style={{
+            fontSize: isNested ? 15 : 16.5,
+            fontWeight: isNested ? 500 : 600,
+            lineHeight: 1.3,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {title}
+        </Text>
+        {subtitle && (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '3px 7px',
+              fontSize: 13.5,
+              lineHeight: 1.35,
+              color: 'var(--dfl-text-2)',
+            }}
+          >
+            {subtitle}
+          </View>
+        )}
+      </View>
+      {value && (
+        <Text
+          style={{
+            flexShrink: 0,
+            fontSize: isNested ? 15 : 17,
+            fontWeight: isNested ? 550 : 650,
+            letterSpacing: -0.2,
+          }}
+        >
+          {value}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** One line of a list, pressed where it leads somewhere. */
 export function ListRow({
   leading,
   title,
   subtitle,
   value,
-  note,
-  footer,
   onPress,
   isExpanded,
   'aria-label': ariaLabel,
   isNested = false,
 }: ListRowProps) {
+  const { isNarrowWidth } = useResponsive();
+  const edge = isNarrowWidth ? 4 : 12;
   const content = (
-    <View style={{ gap: 9 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        {leading}
-        {/* Two lines, each sharing its own width: a long amount above does
-            not take room from the sentence below it. */}
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <View style={LINE}>
-            <Text
-              style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: isNested ? 14 : 15,
-                fontWeight: isNested ? 450 : 550,
-                lineHeight: 1.3,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {title}
-            </Text>
-            {value}
-          </View>
-          {(subtitle || note) && (
-            <View style={LINE}>
-              <Text
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: 12.5,
-                  lineHeight: 1.35,
-                  color: 'var(--dfl-text-2)',
-                }}
-              >
-                {subtitle}
-              </Text>
-              {note && (
-                <Text
-                  style={{
-                    flexShrink: 0,
-                    fontSize: 12,
-                    color: 'var(--dfl-text-3)',
-                  }}
-                >
-                  {note}
-                </Text>
-              )}
-            </View>
-          )}
-        </View>
-        {onPress && (
-          <SvgCheveronRight
-            aria-hidden="true"
-            width={16}
-            height={16}
-            style={{
-              flexShrink: 0,
-              marginLeft: -4,
-              color: 'var(--dfl-text-3)',
-              transform: isExpanded ? 'rotate(90deg)' : undefined,
-              transition: 'transform .15s ease',
-            }}
-          />
-        )}
-      </View>
-      {footer}
-    </View>
+    <RowContent
+      leading={leading}
+      title={title}
+      subtitle={subtitle}
+      value={value}
+      isNested={isNested}
+    />
   );
 
   return onPress ? (
@@ -145,11 +150,11 @@ export function ListRow({
       aria-label={ariaLabel}
       aria-expanded={isExpanded}
       onPress={onPress}
-      className={rowClass(true, isNested)}
+      className={rowClass(true, isNested, edge)}
     >
       {content}
     </Button>
   ) : (
-    <View className={rowClass(false, isNested)}>{content}</View>
+    <View className={rowClass(false, isNested, edge)}>{content}</View>
   );
 }

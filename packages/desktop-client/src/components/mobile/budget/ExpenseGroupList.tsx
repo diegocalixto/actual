@@ -75,7 +75,6 @@ export function ExpenseGroupList({
         <BudgetMobileGroupCard>
           <ExpenseGroupHeader
             categoryGroup={group}
-            showHiddenCategories={showHiddenCategories}
             onEditCategoryGroup={() => {}}
             isCollapsed={() => true}
             onToggleCollapse={() => {}}

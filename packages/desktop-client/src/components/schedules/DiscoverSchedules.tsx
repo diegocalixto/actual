@@ -10,9 +10,11 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import { q } from '@actual-app/core/shared/query';
+import { getScheduledAmount } from '@actual-app/core/shared/schedules';
 import type { DiscoverScheduleEntity } from '@actual-app/core/types/models';
 
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
+import { Amount } from '#components/kit/Amount';
 import { Field, Row, SelectCell, Table, TableHeader } from '#components/table';
 import { DisplayId } from '#components/util/DisplayId';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -26,8 +28,6 @@ import {
 import { useSendPlatformRequest } from '#hooks/useSendPlatformRequest';
 import { aqlQuery } from '#queries/aqlQuery';
 import { getRecurringDescription } from '#util/schedule';
-
-import { ScheduleAmountCell } from './SchedulesTable';
 
 const ROW_HEIGHT = 43;
 
@@ -47,7 +47,6 @@ function DiscoverSchedulesTable({
 
   function renderItem({ item }: { item: DiscoverScheduleEntity }) {
     const selected = selectedItems.has(item.id);
-    const amountOp = item._conditions.find(c => c.field === 'amount').op;
     const recurDescription = getRecurringDescription(
       item.date,
       dateFormat,
@@ -101,7 +100,12 @@ function DiscoverSchedulesTable({
         <Field width="auto" title={recurDescription} style={{ flex: 1.5 }}>
           {recurDescription}
         </Field>
-        <ScheduleAmountCell amount={item.amount} op={amountOp} />
+        <Field width={100} style={{ textAlign: 'right' }}>
+          <Amount
+            value={Math.abs(getScheduledAmount(item.amount) || 0)}
+            isBare
+          />
+        </Field>
       </Row>
     );
   }

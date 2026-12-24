@@ -55,7 +55,10 @@ describe('MobileTagsPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByPlaceholderText(/filter tags/i), 'tri');
+    await user.type(
+      screen.getByRole('textbox', { name: /filter tags/i }),
+      'tri',
+    );
 
     expect(screen.getByText('#trip')).toBeInTheDocument();
     expect(screen.queryByText('#work')).not.toBeInTheDocument();
@@ -74,7 +77,7 @@ describe('MobileTagsPage', () => {
     queryClient.setQueryData(tagQueries.list().queryKey, []);
     renderPage();
 
-    expect(screen.getByText('No tags')).toBeInTheDocument();
+    expect(screen.getByText(/write #name/i)).toBeInTheDocument();
   });
 
   it('keeps the name of an existing tag read-only', () => {

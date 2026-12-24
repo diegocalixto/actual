@@ -145,22 +145,6 @@ export function getSpendingAverageRangeLabel(
   }
 }
 
-export function getSpendingAverageSummaryLabel({
-  averageRange,
-  isCurrentMonth,
-  t,
-}: {
-  averageRange?: SpendingAverageRange;
-  isCurrentMonth: boolean;
-  t: Translate;
-}): string {
-  const rangeLabel = getSpendingAverageRangeLabel(averageRange, t);
-
-  return isCurrentMonth
-    ? t('Spent Average MTD ({{rangeLabel}}):', { rangeLabel })
-    : t('Spent Average ({{rangeLabel}}):', { rangeLabel });
-}
-
 export function getSpendingAverageRangeOptions(
   t: Translate,
 ): Array<readonly [SpendingAverageRangeKey, string]> {

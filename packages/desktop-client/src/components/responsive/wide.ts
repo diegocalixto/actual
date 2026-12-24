@@ -13,8 +13,6 @@ export { ManagePayeesPage as Payees } from '#components/payees/ManagePayeesPage'
 export { ManagePayeesPage as PayeeEdit } from '#components/payees/ManagePayeesPage';
 export { ManageTagsPage as Tags } from '#components/tags/ManageTagsPage';
 
-export { BankSync } from '#components/banksync';
-
 export { UserDirectoryPage } from '#components/admin/UserDirectory/UserDirectoryPage';
 
 // Account component is currently used for uncategorized transactions view.

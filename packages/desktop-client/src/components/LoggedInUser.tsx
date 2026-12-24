@@ -28,10 +28,18 @@ import { useMultiuserEnabled, useServerURL } from './ServerContext';
 
 type LoggedInUserProps = {
   hideIfNoServer?: boolean;
+  /** A light instead of words, where the bar is seen all day. */
+  isCompact?: boolean;
   style?: CSSProperties;
 };
 
-export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
+const LIGHTS = { none: '#6b778c', offline: '#f0b45c', online: '#3ad07f' };
+
+export function LoggedInUser({
+  hideIfNoServer,
+  isCompact = false,
+  style,
+}: LoggedInUserProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -131,6 +139,7 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
   function getServerStatus() {
     if (!serverUrl) {
       return {
+        light: LIGHTS.none,
         message: t('No server'),
         tooltip: (
           <Trans>
@@ -145,6 +154,7 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
 
     if (userData?.offline) {
       return {
+        light: LIGHTS.offline,
         message: t('Server offline'),
         tooltip: (
           <Trans>
@@ -157,6 +167,7 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
     }
 
     return {
+      light: LIGHTS.online,
       message: t('Server online'),
       tooltip: (
         <Trans>Connected to your server — your budget is syncing.</Trans>
@@ -166,7 +177,7 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
 
   if (hideIfNoServer && !serverUrl) return null;
 
-  if (loading && serverUrl) {
+  if (loading && serverUrl && !isCompact) {
     return (
       <Text
         style={{
@@ -252,9 +263,22 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
         <Button
           ref={triggerRef}
           variant="bare"
+          aria-label={serverStatus.message}
           onPress={() => setMenuOpen(true)}
+          style={isCompact ? { width: 34, height: 34, padding: 0 } : undefined}
         >
-          {serverStatus.message}
+          {isCompact ? (
+            <View
+              style={{
+                width: 11,
+                height: 11,
+                borderRadius: 999,
+                backgroundColor: loading ? LIGHTS.none : serverStatus.light,
+              }}
+            />
+          ) : (
+            serverStatus.message
+          )}
         </Button>
       </Tooltip>
       {!loading &&

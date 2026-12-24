@@ -40,9 +40,7 @@ export function ChargeNameField({ charge }: { charge: RecurringCharge }) {
     <View
       style={{
         flexShrink: 0,
-        padding: '10px 16px 12px 30px',
-        borderTop: '1px solid var(--dfl-line)',
-        backgroundColor: 'rgba(3, 6, 11, 0.45)',
+        padding: '2px 12px 8px 68px',
       }}
     >
       <Input
@@ -52,10 +50,10 @@ export function ChargeNameField({ charge }: { charge: RecurringCharge }) {
         onUpdate={name => void save(name)}
         style={{
           width: '100%',
-          padding: '9px 12px',
+          padding: '10px 14px',
           // Under 16px, Safari zooms the page into the field.
           fontSize: 16,
-          borderRadius: 10,
+          borderRadius: 14,
           border: '1px solid var(--dfl-line)',
           color: 'var(--dfl-text)',
           backgroundColor: 'rgba(150, 180, 215, 0.06)',

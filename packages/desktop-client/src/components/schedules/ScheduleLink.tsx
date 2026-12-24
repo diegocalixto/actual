@@ -141,14 +141,12 @@ export function ScheduleLink({
               isLoading={isSchedulesLoading}
               allowCompleted={false}
               filter={filter}
-              minimal
               onSelect={id => {
                 void onSelect(id);
                 state.close();
               }}
               schedules={schedules}
               statuses={statuses}
-              style={null}
             />
           </View>
         </>

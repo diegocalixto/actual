@@ -10,11 +10,8 @@ import type {
 } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { SvgSplit } from '@actual-app/components/icons/v0';
-import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
-import { TextOneLine } from '@actual-app/components/text-one-line';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { integerToCurrency } from '@actual-app/core/shared/util';
@@ -22,11 +19,11 @@ import type {
   CategoryEntity,
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
-import { css, cx } from '@emotion/css';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { makeAmountFullStyle } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
+import { CategoryTile } from '#components/kit/IconTile';
 import { useCategories } from '#hooks/useCategories';
 import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -35,6 +32,7 @@ import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 import { Autocomplete } from './Autocomplete';
 import { filterCategorySuggestions } from './filterCategorySuggestions';
 import { ItemHeader } from './ItemHeader';
+import { PickerItem, usePickerTileSize } from './PickerItem';
 
 type CategoryAutocompleteItem = Omit<CategoryEntity, 'group'> & {
   group?: CategoryGroupEntity;
@@ -127,7 +125,7 @@ function CategoryList({
           overflowY: 'auto',
           willChange: 'transform',
           padding: '5px 0',
-          ...(!embedded && { maxHeight: 175 }),
+          ...(!embedded && { maxHeight: 300 }),
         }}
       >
         {splitTransaction &&
@@ -386,14 +384,7 @@ function CategoryItem({
   ...props
 }: CategoryItemProps) {
   const { t } = useTranslation();
-  const { isNarrowWidth } = useResponsive();
-  const narrowStyle = isNarrowWidth
-    ? {
-        ...styles.mobileMenuItem,
-        borderRadius: 0,
-        borderTop: `1px solid ${theme.pillBorder}`,
-      }
-    : {};
+  const tileSize = usePickerTileSize();
   const [budgetType = 'envelope'] = useSyncedPref('budgetType');
 
   const balanceBinding =
@@ -408,68 +399,38 @@ function CategoryItem({
   const isToBudgetItem = item.id === 'to-budget';
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget);
 
+  const amount = isToBudgetItem ? toBudget : balance;
+  // What is left of a plan: with no plan there is nothing to say.
+  const isAmountShown =
+    showBalances && amount != null && budgetType === 'envelope';
+
   return (
-    <button
-      type="button"
+    <PickerItem
+      className={className}
       style={style}
-      // See comment above.
-      className={cx(
-        className,
-        css({
-          backgroundColor: highlighted
-            ? theme.menuAutoCompleteBackgroundHover
-            : 'transparent',
-          color: highlighted
-            ? theme.menuAutoCompleteItemTextHover
-            : theme.menuAutoCompleteItemText,
-          padding: 4,
-          paddingLeft: 20,
-          borderRadius: embedded ? 4 : 0,
-          border: 'none',
-          font: 'inherit',
-          ...narrowStyle,
-        }),
-      )}
-      data-testid={`${item.name}-category-item`}
-      data-highlighted={highlighted || undefined}
-      {...props}
-    >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <TextOneLine>
-          {item.name}
-          {item.hidden || item.group?.hidden ? ' ' + t('(hidden)') : ''}
-        </TextOneLine>
-        <TextOneLine
-          style={{
-            display: !showBalances ? 'none' : undefined,
-            marginLeft: 5,
-            flexShrink: 0,
-            ...makeAmountFullStyle((isToBudgetItem ? toBudget : balance) || 0, {
+      tile={
+        isToBudgetItem ? null : (
+          <CategoryTile id={item.id} name={item.name} size={tileSize} />
+        )
+      }
+      name={`${item.name}${item.hidden || item.group?.hidden ? ` ${t('(hidden)')}` : ''}`}
+      note={
+        isAmountShown && (
+          <FinancialText
+            style={makeAmountFullStyle(amount || 0, {
               positiveColor: theme.noticeTextMenu,
               negativeColor: theme.errorTextMenu,
-            }),
-          }}
-        >
-          {isToBudgetItem
-            ? toBudget != null && (
-                <>
-                  {' '}
-                  <FinancialText>
-                    {integerToCurrency(toBudget || 0)}
-                  </FinancialText>
-                </>
-              )
-            : balance != null && (
-                <>
-                  {' '}
-                  <FinancialText>
-                    {integerToCurrency(balance || 0)}
-                  </FinancialText>
-                </>
-              )}
-        </TextOneLine>
-      </View>
-    </button>
+            })}
+          >
+            {integerToCurrency(amount || 0)}
+          </FinancialText>
+        )
+      }
+      highlighted={highlighted}
+      embedded={embedded}
+      data-testid={`${item.name}-category-item`}
+      {...props}
+    />
   );
 }
 

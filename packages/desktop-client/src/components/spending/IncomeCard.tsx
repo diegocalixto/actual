@@ -46,7 +46,7 @@ export function IncomeCard({
   }
 
   return (
-    <Card title={t('Entradas do mês')}>
+    <Card title={t('Entrou')}>
       {rows.map(([id, amount]) => {
         const name = categories.nameOf(id);
         return (
@@ -54,13 +54,7 @@ export function IncomeCard({
             key={id}
             leading={<CategoryTile id={id} name={name} />}
             title={name}
-            value={
-              <Amount
-                value={amount}
-                tone="good"
-                style={{ fontSize: 15, fontWeight: 600 }}
-              />
-            }
+            value={<Amount value={amount} tone="good" isBare />}
           />
         );
       })}

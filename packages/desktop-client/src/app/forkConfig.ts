@@ -37,13 +37,10 @@ export const forkConfig = {
   defaultLanguage: 'pt-BR',
 
   /**
-   * The theme used when this device has none chosen in Settings.
-   *
-   * Upstream follows the device. The screens this fork opens on are drawn dark
-   * whatever the theme, so on a phone that is light by day the registers and
-   * the forms behind them flashed white from one tap to the next. A device
-   * without a choice starts dark everywhere; "Claro" and "Padrão do sistema"
-   * remain in Settings and win. Tests keep upstream's default, as above.
+   * Upstream follows the device or a choice in Settings. Every screen of this
+   * fork is drawn dark, so a light theme only reached the forms and the menus
+   * between them, which flashed white from one tap to the next. There is one
+   * look, and Settings does not ask about it.
    */
-  defaultTheme: 'dark',
+  isAlwaysDark: true,
 } as const;

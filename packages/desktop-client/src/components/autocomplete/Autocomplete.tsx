@@ -284,14 +284,21 @@ function SingleAutocomplete<T extends AutocompleteItem>({
   const itemsViewRef = useRef(null);
 
   const { isNarrowWidth } = useResponsive();
-  const narrowInputStyle =
-    embedded && isNarrowWidth
-      ? {
-          ...styles.mobileMenuItem,
-        }
-      : {};
+  const isSheet = embedded && isNarrowWidth;
+  const narrowInputStyle = isSheet
+    ? {
+        height: 48,
+        padding: '0 16px',
+        border: 0,
+        borderRadius: 16,
+        boxShadow: 'none',
+        fontSize: 16.5,
+        backgroundColor: 'rgba(150, 180, 215, 0.12)',
+      }
+    : {};
 
   inputProps = {
+    ...(isSheet && { placeholder: t('Buscar') }),
     ...inputProps,
     style: {
       ...narrowInputStyle,

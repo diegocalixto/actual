@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   indicatorPhonePath,
   indicatorSliceFromParams,
-  sliceForSpendingEntry,
 } from './useOpenIndicatorTransactions';
 
 describe('the phone address of an indicator list', () => {
@@ -48,15 +47,5 @@ describe('the phone address of an indicator list', () => {
         new URLSearchParams('month=2026-10'),
       ),
     ).toBeNull();
-  });
-
-  it('a linha "Sem categoria" de uma lista de gastos abre as saídas sem categoria', () => {
-    expect(sliceForSpendingEntry('uncategorized')).toEqual({
-      kind: 'uncategorizedSpending',
-    });
-    expect(sliceForSpendingEntry('cat-1')).toEqual({
-      kind: 'category',
-      categoryId: 'cat-1',
-    });
   });
 });
