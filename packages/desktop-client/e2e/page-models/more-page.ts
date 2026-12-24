@@ -1,33 +1,42 @@
 import type { Page } from '@playwright/test';
 
-/** What "Mais" leads to, by the words printed on its rows. */
+import { StartPage } from './start-page';
+
+/** What "Mais" leads to, by the words under its drawings. */
 export type MoreDestination =
   | 'Revisar'
-  | 'Relatórios'
   | 'Orçamento'
   | 'Agendamentos'
-  | 'Sincronização bancária'
-  | 'Configurações'
+  | 'Bancos'
   | 'Favorecidos'
   | 'Regras'
-  | 'Etiquetas';
+  | 'Etiquetas'
+  | 'Configurações';
 
 /**
- * "Mais": the last entry of the navigation, on the rail and on the phone's
- * bar alike, and the way to everything that is not for every day.
+ * "Mais": the way to everything that is not for every day. The desktop's rail
+ * ends on it; on the phone it is the mark in the corner of Início.
  */
 export class MorePage {
   readonly page: Page;
+  private readonly start: StartPage;
 
   constructor(page: Page) {
     this.page = page;
+    this.start = new StartPage(page);
   }
 
   async open() {
-    await this.page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Mais', exact: true })
-      .click();
+    if (await this.start.rail.isVisible()) {
+      await this.start.rail
+        .getByRole('link', { name: 'Mais', exact: true })
+        .click();
+    } else {
+      await this.start.open();
+      await this.page
+        .getByRole('button', { name: 'Mais', exact: true })
+        .click();
+    }
     await this.page
       .getByRole('heading', { level: 1, name: 'Mais', exact: true })
       .waitFor();
@@ -35,10 +44,10 @@ export class MorePage {
 
   async goTo(destination: MoreDestination) {
     await this.open();
-    // A row says its name and then what it is for.
+    // Revisar says its name and then how many answers it waits for.
     await this.page
       .getByRole('main')
-      .getByRole('button', { name: new RegExp(`^${destination} `) })
+      .getByRole('link', { name: new RegExp(`(^|\\s)${destination}$`) })
       .click();
   }
 }

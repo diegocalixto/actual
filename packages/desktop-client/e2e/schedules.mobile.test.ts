@@ -44,12 +44,8 @@ test.describe('Mobile Schedules', () => {
     // Check that the add button is present
     await expect(schedulesPage.addButton).toBeVisible();
 
-    // Check that the search box is present with proper placeholder
+    // Check that the search box is present, under the name of what it searches
     await expect(schedulesPage.searchBox).toBeVisible();
-    await expect(schedulesPage.searchBox).toHaveAttribute(
-      'placeholder',
-      'Filter schedules…',
-    );
 
     await expect(page).toMatchThemeScreenshots();
   });

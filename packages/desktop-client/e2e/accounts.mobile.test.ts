@@ -32,10 +32,10 @@ test.describe('Mobile Accounts', () => {
 
     // Biggest first, each with its balance in the file's own format.
     await expect(accountsPage.accountListItems.first()).toHaveText(
-      /^HSBCR\$ 7\.810,00/,
+      /^HSBC\s*7\.810,00$/,
     );
     await expect(accountsPage.getAccount('Ally Savings')).toHaveText(
-      /R\$ 7\.653,00/,
+      /7\.653,00$/,
     );
     await expect(page).toMatchThemeScreenshots();
   });
@@ -81,6 +81,9 @@ test.describe('Mobile Accounts', () => {
     await expect(accountPage.reconcilingBannerAllReconciled).toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 
+    // Not before the adjustment leads the list: it is what makes the two
+    // agree, and every other line of the day is worth nothing.
+    await expect(accountPage.transactions.first()).toContainText('+10,00');
     await accountPage.unclearFirstTransaction();
     await expect(accountPage.reconcilingBannerDifference).toBeVisible();
 

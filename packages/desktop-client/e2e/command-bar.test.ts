@@ -53,7 +53,7 @@ test.describe('Command bar', () => {
     await commandBar.fill('relatorios');
     await page.keyboard.press('Enter');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Reports' }),
+      page.getByRole('heading', { level: 1, name: 'Relatórios' }),
     ).toBeVisible();
 
     // The first of the suggestions left is the one Enter takes.

@@ -18,6 +18,7 @@ test.describe('Rules', () => {
 
     await page.goto('/');
     await configurationPage.createTestFile();
+    await configurationPage.addRule('Kroger', 'Food');
 
     rulesPage = await navigation.goToRulesPage();
   });
@@ -27,7 +28,10 @@ test.describe('Rules', () => {
   });
 
   test('checks the page visuals', async () => {
-    await rulesPage.searchFor('Dominion');
+    await rulesPage.searchFor('Kroger');
+    // What it looks for, and what becomes of what it finds, in one line.
+    await expect(rulesPage.rules).toHaveCount(1);
+    await expect(rulesPage.getNthRule(0)).toHaveText(/^Kroger\s*Food$/);
     await expect(page).toMatchThemeScreenshots();
   });
 
@@ -51,9 +55,10 @@ test.describe('Rules', () => {
     });
     await editRuleModal.save();
 
-    const rule = rulesPage.getNthRule(0);
-    await expect(rule.conditions).toHaveText(['payee is Fast Internet']);
-    await expect(rule.actions).toHaveText(['set category to General']);
+    // What it looks for, and what becomes of what it finds.
+    await expect(rulesPage.getNthRule(0)).toHaveText(
+      /^Fast Internet\s*General$/,
+    );
     await expect(page).toMatchThemeScreenshots();
 
     const accountPage = await navigation.goToAccountPage('HSBC');
@@ -114,6 +119,7 @@ test.describe('Rules', () => {
     const accountPage = await navigation.goToAccountPage(
       'Capital One Checking',
     );
+    await accountPage.showColumns(['notes']);
 
     await accountPage.createSingleTransaction({
       debit: '100.00',
@@ -139,7 +145,6 @@ test.describe('Rules', () => {
   });
 
   test('right clicking a rule opens context menu', async () => {
-    await rulesPage.searchFor('Fast Internet');
     await rulesPage.rightClickNthRule(0);
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();

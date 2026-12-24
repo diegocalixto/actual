@@ -24,6 +24,7 @@ test.describe('Mobile Rules', () => {
 
     await page.goto('/');
     await configurationPage.createTestFile();
+    await configurationPage.addRule('Kroger', 'Food');
 
     // Navigate to rules page and wait for it to load
     rulesPage = await navigation.goToRulesPage();
@@ -34,7 +35,9 @@ test.describe('Mobile Rules', () => {
   });
 
   test('checks the page visuals', async () => {
-    await rulesPage.searchFor('Dominion');
+    await rulesPage.searchFor('Kroger');
+    await expect(rulesPage.getAllRules()).toHaveCount(1);
+    await expect(rulesPage.getNthRule(0)).toContainText('Food');
 
     // Check that the header is present
     await expect(page.getByRole('heading', { name: 'Rules' })).toBeVisible();
@@ -42,12 +45,8 @@ test.describe('Mobile Rules', () => {
     // Check that the add button is present
     await expect(rulesPage.addButton).toBeVisible();
 
-    // Check that the search box is present with proper placeholder
+    // Check that the search box is present, under the name of what it searches
     await expect(rulesPage.searchBox).toBeVisible();
-    await expect(rulesPage.searchBox).toHaveAttribute(
-      'placeholder',
-      'Filter rules…',
-    );
 
     await expect(page).toMatchThemeScreenshots();
   });
@@ -78,8 +77,7 @@ test.describe('Mobile Rules', () => {
     await rulesPage.searchFor('NonExistentRule123456789');
 
     // Check that empty message is shown
-    const emptyMessage = page.getByText(/No rules found/);
-    await expect(emptyMessage).toBeVisible();
+    await expect(rulesPage.emptyMessage).toBeVisible();
 
     // Check that no rule items are visible
     const rules = rulesPage.getAllRules();

@@ -19,9 +19,10 @@ export class ConfigurationPage {
    * one step behind "Mais". Importing a file takes a while, hence the wait.
    */
   private async openBudget() {
+    // Its title is there to be heard: the figure needs none to be seen.
     await this.page
       .getByRole('heading', { level: 1, name: 'Início' })
-      .waitFor({ timeout: 45_000 });
+      .waitFor({ state: 'attached', timeout: 45_000 });
     await new MorePage(this.page).goTo('Orçamento');
     const budgetPage = new BudgetPage(this.page);
     // Wait for the budget page to be fully mounted before returning so
@@ -35,6 +36,52 @@ export class ConfigurationPage {
       .getByRole('button', { name: 'Try the demo', exact: true })
       .click();
     return await this.openBudget();
+  }
+
+  /**
+   * Puts a rule of the person's own on file, which files a payee under a
+   * category: the test file only has the ones its schedules keep.
+   */
+  async addRule(payee: string, category: string) {
+    await this.page.evaluate(
+      async names => {
+        // On `window` by the application's own doing.
+        const app = window as unknown as {
+          $q: (table: string) => {
+            filter: (by: object) => { select: (fields: string[]) => unknown };
+          };
+          $query: (query: unknown) => Promise<{ data: Array<{ id: string }> }>;
+          $send: (name: 'rule-add', rule: object) => Promise<unknown>;
+        };
+        const idOf = async (table: string, name: string) => {
+          const { data } = await app.$query(
+            app.$q(table).filter({ name }).select(['id']),
+          );
+          return data[0].id;
+        };
+        await app.$send('rule-add', {
+          stage: null,
+          conditionsOp: 'and',
+          conditions: [
+            {
+              op: 'is',
+              field: 'payee',
+              value: await idOf('payees', names.payee),
+              type: 'id',
+            },
+          ],
+          actions: [
+            {
+              op: 'set',
+              field: 'category',
+              value: await idOf('categories', names.category),
+              type: 'id',
+            },
+          ],
+        });
+      },
+      { payee, category },
+    );
   }
 
   async createDemoFile() {

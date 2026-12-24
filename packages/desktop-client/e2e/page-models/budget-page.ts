@@ -17,14 +17,17 @@ export class BudgetPage {
 
     this.budgetSummary = page.getByTestId('budget-summary');
     // The desktop budget is no longer the upstream table: it lists its
-    // categories directly under the page's landmark. Either one is "the budget
-    // is on screen", which is what the callers of this locator ask.
+    // categories directly under the page's landmark, or says that the month
+    // has no plan. Any of them is "the budget is on screen", which is what the
+    // callers of this locator ask.
     this.budgetTable = page
       .getByTestId('budget-table')
       .or(
-        page
-          .getByRole('main')
-          .filter({ has: page.getByTestId('category-name') }),
+        page.getByRole('main').filter({
+          has: page
+            .getByTestId('category-name')
+            .or(page.getByText('Nada planejado em')),
+        }),
       )
       .first();
     this.budgetTableTotals = this.budgetTable.getByTestId('budget-totals');

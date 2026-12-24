@@ -23,7 +23,7 @@ export class V2Budget {
     this.shell = shell;
     this.month =
       shell.layout === 'desktop'
-        ? this.page.getByRole('button', { name: 'Mês anterior' }).locator('..')
+        ? this.page.getByTestId('budget-month')
         : this.page.getByRole('button', { name: 'Ações do mês' });
   }
 
@@ -38,6 +38,11 @@ export class V2Budget {
       await step.click();
       await expect(this.month).not.toHaveText(before);
     }
+  }
+
+  /** A month nobody planned lists its categories only when it is asked to. */
+  async listUnplannedMonth() {
+    await this.page.getByRole('button', { name: 'Planejar à mão' }).click();
   }
 
   /**
@@ -100,7 +105,7 @@ export class V2Budget {
   /** The desktop's field for a category's plan. */
   planField(category: string) {
     return this.shell.main.getByRole('textbox', {
-      name: `Orçado de ${category}`,
+      name: `Planejado para ${category}`,
       exact: true,
     });
   }

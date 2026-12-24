@@ -39,12 +39,8 @@ test.describe('Mobile Payees', () => {
     // Check that the header is present
     await expect(page.getByRole('heading', { name: 'Payees' })).toBeVisible();
 
-    // Check that the search box is present with proper placeholder
+    // Check that the search box is present, under the name of what it searches
     await expect(payeesPage.searchBox).toBeVisible();
-    await expect(payeesPage.searchBox).toHaveAttribute(
-      'placeholder',
-      'Filter payees…',
-    );
 
     const payeeCount = await payeesPage.getPayeeCount();
     expect(payeeCount).toBeGreaterThan(0);

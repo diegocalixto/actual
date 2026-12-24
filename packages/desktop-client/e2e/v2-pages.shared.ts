@@ -1,24 +1,25 @@
 /**
- * The smoke suite of the V2 pages — Início, Gastos, Contas and Assinaturas in
- * the navigation, the Budget and the Reports behind "Mais" — shared by the
- * desktop and the phone layout:
+ * The smoke suite of the V2 pages — Início and the places behind its buttons,
+ * the Budget behind "Mais" — shared by the desktop and the phone layout:
  *
  *   yarn workspace @actual-app/web run playwright test v2-pages --browser=chromium
  *
  * `v2-pages.test.ts` runs it at 1440×900 and `v2-pages.mobile.test.ts` at
  * 428×926 with touch. It asserts what a person relies on rather than how a
- * page is built: that the navigation reaches each page, that the accounts,
- * categories and indicators of the test file are on it, that the balances add
- * up, that privacy mode leaves no amount readable, that a control is large
- * enough for the finger it is meant for, and that an amount is printed whole
- * however long it is.
+ * page is built: that every page can be reached, that the accounts and the
+ * categories of the test file are on it, that the balances add up, that
+ * privacy mode leaves no amount readable, that a control is large enough for
+ * the finger it is meant for, and that an amount is printed whole however long
+ * it is.
  */
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { ConfigurationPage } from './page-models/configuration-page';
 import { MorePage } from './page-models/more-page';
+import type { Place } from './page-models/start-page';
 import { toCents, V2Books } from './page-models/v2-books';
+import { V2Budget } from './page-models/v2-budget';
 import {
   V2_NARROWER as NARROWER,
   V2_PAGES,
@@ -54,6 +55,16 @@ const EXPENSE_CATEGORIES = [
   'Power',
 ];
 
+/** The six buttons of Início, in the order they are read. */
+const PLACES: Array<{ name: Place; route: string }> = [
+  { name: 'Gastos', route: '/spending' },
+  { name: 'Cartões', route: '/cards' },
+  { name: 'Contas', route: '/accounts' },
+  { name: 'Assinaturas', route: '/subscriptions' },
+  { name: 'Extrato', route: '/accounts/all' },
+  { name: 'Relatórios', route: '/reports' },
+];
+
 /** The smallest side iOS asks of something a finger has to hit. */
 const TOUCH_TARGET = 44;
 
@@ -69,7 +80,8 @@ const TOUCH_TARGET = 44;
  */
 export function describeV2Pages(layout: V2Layout) {
   test.describe(`V2 pages (${layout})`, () => {
-    test.describe.configure({ mode: 'serial' });
+    // Some of the tests visit every page, and more than once.
+    test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
     let page: Page;
     let shell: V2Shell;
@@ -98,18 +110,26 @@ export function describeV2Pages(layout: V2Layout) {
     const heading = (name: string) =>
       shell.main.getByRole('heading', { level: 2, name, exact: true });
 
-    test('the navigation reaches every page and says where one is', async () => {
+    /** A month of the row of bars, by its name: the bars are the control. */
+    const bar = (month: string) =>
+      shell.main.getByRole('button', { name: new RegExp(`^${month}`) });
+
+    test('every page is reached, and says where one is', async () => {
       for (const name of V2_PAGES) {
         await shell.goTo(name);
 
         await expect(page).toHaveURL(new RegExp(`${shell.routeOf(name)}(/|$)`));
         await expect(shell.title).toHaveText(shell.titleOf(name));
-        // What "Mais" leads to keeps it lit: one is still inside it.
-        await expect(shell.currentDestination).toHaveText(shell.labelOf(name));
+        if (layout === 'desktop') {
+          // What "Mais" leads to keeps it lit: one is still inside it.
+          await expect(shell.currentDestination).toHaveText(
+            shell.labelOf(name),
+          );
+        }
       }
     });
 
-    test('Início shows what there is, the month and what just happened', async () => {
+    test('Início is one figure and six buttons, and each opens its page', async () => {
       // The figure Contas leads with is the one Início has to repeat.
       await shell.goTo('accounts');
       await shell.settledFigures();
@@ -120,66 +140,90 @@ export function describeV2Pages(layout: V2Layout) {
         expect((await books.home()).available).toBe(total);
       }).toPass();
 
-      for (const section of [
-        'Janeiro',
-        'Próximas cobranças',
-        'Últimos lançamentos',
-      ]) {
-        await expect(heading(section)).toBeVisible();
-      }
-      // With nothing to ask, it says so instead of saying nothing.
-      await expect(
-        shell.main.getByRole('list', { name: 'Avisos' }).getByRole('button'),
-      ).toHaveText(['Tudo classificado e conferido']);
-      // The accounts have a page of their own and are not listed twice.
-      await expect(
-        shell.main.getByText(ON_BUDGET[0], { exact: true }),
-      ).toHaveCount(0);
+      const buttons = shell.start.places.getByRole('link');
+      await expect(buttons).toHaveCount(PLACES.length);
+      const words = await buttons.allInnerTexts();
+      expect(words.map(text => text.split('\n')[0])).toEqual(
+        PLACES.map(({ name }) => name),
+      );
+      // With nothing to ask, no button is lit with a question.
+      await expect(shell.main.getByLabel(/^\d+ sem categoria$/)).toHaveCount(0);
 
-      // A category of the month opens where its money is listed.
-      await shell.main.getByRole('button', { name: /^Clothing/ }).click();
-      await shell.waitForPage('spending');
-      await expect(
-        shell.main.getByRole('button', { name: /^Clothing/ }),
-      ).toHaveAttribute('aria-expanded', 'true');
+      for (const { name, route } of PLACES) {
+        await shell.goTo('home');
+        await buttons.filter({ hasText: new RegExp(`^${name}`) }).click();
+        await expect(page).toHaveURL(new RegExp(`${route}$`));
+        await expect(shell.title.first()).not.toHaveText('Início');
+      }
     });
 
-    test('Gastos opens a category in place and steps to another month', async () => {
+    if (layout === 'desktop') {
+      test('Início has room for the month and what comes next', async () => {
+        await shell.goTo('home');
+
+        await expect(heading('Janeiro')).toBeVisible();
+        await expect(heading('A seguir')).toBeVisible();
+        // A category of the month opens where its money is listed.
+        await shell.main.getByRole('button', { name: /Clothing$/ }).click();
+        await shell.waitForPage('spending');
+        await expect(
+          shell.main.getByRole('button', { name: /Clothing$/ }),
+        ).toHaveAttribute('aria-pressed', 'true');
+      });
+    }
+
+    test('Gastos opens a category, and goes to another month', async () => {
       await shell.goTo('spending');
 
       const category = (name: string) =>
-        shell.main.getByRole('button', { name: new RegExp(`^${name}`) });
-      await expect(category('Food')).toHaveAttribute('aria-expanded', 'false');
+        shell.main.getByRole('button', { name: new RegExp(` ${name}$`) });
+      // The shop the category's one purchase was made at, listed under it.
+      const shop = shell.main.getByRole('button', { name: /^Online store/ });
+      await shell.settledFigures();
+      const january = await books.spending();
       await category('Food').click();
-      await expect(category('Food')).toHaveAttribute('aria-expanded', 'true');
-      // The shop the category's one purchase was made at.
-      await expect(category('Online store')).toBeVisible();
-      await category('Food').click();
-      await expect(category('Online store')).toHaveCount(0);
+      if (layout === 'desktop') {
+        await expect(category('Food')).toHaveAttribute('aria-pressed', 'true');
+        await expect(heading('Food')).toBeVisible();
+        await expect(shop).toBeVisible();
+        await category('Food').click();
+        await expect(heading('Food')).toHaveCount(0);
+      } else {
+        // On the phone the category is a page of its own, one step in.
+        await expect(shell.title).toHaveText('Food');
+        await expect(shop).toBeVisible();
+        await shell.settledFigures();
+        const { spent } = await books.spending();
+        expect(spent).toBeLessThan(january.spent);
+        await page.getByRole('button', { name: 'Back' }).click();
+        await shell.waitForPage('spending');
+      }
 
       // The bars are the way back in time; the month is in the address.
-      const january = await books.spending('Janeiro');
-      await shell.main.getByRole('button', { name: /dezembro/i }).click();
+      await expect(bar('janeiro')).toHaveAttribute('aria-pressed', 'true');
+      await bar('dezembro').click();
       await expect(page).toHaveURL(/month=2016-12/);
+      await expect(bar('dezembro')).toHaveAttribute('aria-pressed', 'true');
       await expect(async () => {
-        const december = await books.spending('Dezembro');
+        const december = await books.spending();
         expect(december.spent).toBeGreaterThan(january.spent);
-        expect(december.left).toBe(december.income - december.spent);
       }).toPass();
     });
 
     test('Assinaturas adds up what it lists', async () => {
       await shell.goTo('subscriptions');
 
-      await expect(heading('Ativas')).toBeVisible();
-      const active = shell.main.getByRole('group', { name: 'Ativas' });
-      const amounts = await active
+      // What stopped is listed apart, under a title of its own.
+      const all = shell.main.getByRole('button').getByText(/^[\d.]+,\d{2}$/);
+      const stopped = shell.main
+        .getByRole('group', { name: 'Pararam' })
         .getByRole('button')
-        .getByText(/^R\$\s?[\d.]+,\d{2}$/)
-        .allInnerTexts();
-      expect(amounts.length).toBeGreaterThan(0);
+        .getByText(/^[\d.]+,\d{2}$/);
+      await expect(all.first()).toBeVisible();
+      const sumOf = (amounts: string[]) =>
+        amounts.reduce((sum, amount) => sum + toCents(amount), 0);
       expect(await books.monthlyCharges()).toBe(
-        amounts.reduce((sum, amount) => sum + toCents(amount), 0),
+        sumOf(await all.allInnerTexts()) - sumOf(await stopped.allInnerTexts()),
       );
     });
 
@@ -199,7 +243,7 @@ export function describeV2Pages(layout: V2Layout) {
         for (const category of EXPENSE_CATEGORIES) {
           await expect(
             shell.main.getByRole('textbox', {
-              name: `Orçado de ${category}`,
+              name: `Planejado para ${category}`,
               exact: true,
             }),
           ).toHaveCount(1);
@@ -224,19 +268,14 @@ export function describeV2Pages(layout: V2Layout) {
 
       // Stepping back a month and forward again: the month named on the page
       // changes and comes back. Looking at another month writes nothing.
-      const previous = page.getByRole('button', { name: 'Mês anterior' });
-      const next = page.getByRole('button', { name: 'Próximo mês' });
-      const month =
-        layout === 'desktop'
-          ? previous.locator('..')
-          : page.getByRole('button', { name: 'Ações do mês' });
+      const { month } = new V2Budget(shell);
       const current = await month.innerText();
 
-      await previous.click();
+      await page.getByRole('button', { name: 'Mês anterior' }).click();
       await expect(month).not.toHaveText(current);
       await expect(categories.first()).toBeVisible();
 
-      await next.click();
+      await page.getByRole('button', { name: 'Próximo mês' }).click();
       await expect(month).toHaveText(current);
     });
 
@@ -246,247 +285,135 @@ export function describeV2Pages(layout: V2Layout) {
 
       // Every account of the file, no other, and in two lists: what is there
       // for every day, and what is kept apart from it.
-      const { total, onBudget, offBudget, balances } = await books.accounts([
+      const { total, offBudget, balances } = await books.accounts([
         ...ON_BUDGET,
         ...OFF_BUDGET,
       ]);
       const sumOf = (names: string[]) =>
         names.reduce((sum, name) => sum + balances[name], 0);
-      expect(onBudget).toBe(sumOf(ON_BUDGET));
-      expect(offBudget).toBe(sumOf(OFF_BUDGET));
       // Only the money for every day leads the page.
-      expect(total).toBe(onBudget);
+      expect(total).toBe(sumOf(ON_BUDGET));
       expect(total).not.toBe(0);
+      expect(offBudget).toBe(sumOf(OFF_BUDGET));
 
-      // The minus leads the symbol, and is a minus: never "R$ -1,00".
+      // Below zero, the minus leads, and is a minus and no hyphen.
       await expect(
         shell.main.getByRole('button', { name: /^Mortgage/ }),
-      ).toContainText(/−R\$\s?312\.500,00/);
+      ).toContainText(/−312\.500,00/);
     });
 
-    test('Reports shows the indicators and the charts', async () => {
+    test('Cartões says how a card gets there', async () => {
+      await shell.goTo('cards');
+
+      // Nobody has one in the test file: nothing is owed, and it says why.
+      await expect(
+        shell.main.getByText('Um cartão ligado ao banco aparece aqui', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      expect((await shell.settledFigures()).readable).toEqual(['0,00']);
+    });
+
+    test('Relatórios shows what was left, day by day', async () => {
       await shell.goTo('reports');
 
-      // One page in two arrangements: the phone lists the detailed reports
-      // the desktop keeps behind the chart's menu.
-      for (const card of [
-        'Expenses by category',
-        'Monthly comparison',
-        ...(layout === 'mobile' ? ['Detailed reports'] : []),
-      ]) {
+      // Two facts beside the figure, and the same two names on the chart.
+      for (const word of ['Entrou', 'Saiu']) {
         await expect(
-          shell.main.getByRole('heading', {
-            level: 2,
-            name: card,
-            exact: true,
-          }),
+          shell.main.getByText(new RegExp(`^${word} R\\$ `)),
         ).toBeVisible();
+        await expect(shell.main.getByText(word, { exact: true })).toBeVisible();
       }
-      for (const indicator of [
-        'Classified receipts',
-        'Spending',
-        // Short in the tile, which gives its title one line; the full name is
-        // on the chart's legend and the strip under the tiles defines it.
-        'Result',
-        'Savings Rate',
-      ]) {
-        await expect(
-          shell.main.getByText(indicator, { exact: true }).first(),
-        ).toBeVisible();
-      }
-      // The period has transactions, so the chart is drawn and not its
-      // empty state.
-      await expect(
-        shell.main.getByText('Classified receipts, spending and result'),
-      ).toBeVisible();
-      await expect(
-        shell.main.getByText('No transactions in this period.'),
-      ).toHaveCount(0);
-      // The phone no longer opens on the dashboard of widgets.
-      await expect(page.getByTestId('reports-overview')).toHaveCount(0);
-
       await expect
         .poll(async () => (await shell.figures()).readable.length)
         .toBeGreaterThan(0);
-      await expect(shell.main.locator('svg').first()).toBeVisible({
-        timeout: 30_000,
-      });
+      await expect(
+        shell.main.locator('svg[viewBox="0 0 1000 400"]'),
+      ).toBeVisible();
+      // Then the reports with filters of their own, a drawing for each.
+      await expect(
+        shell.main.getByRole('listitem').getByRole('link'),
+      ).toHaveText([
+        'Fluxo de caixa',
+        'Patrimônio',
+        'Comparar gastos',
+        'Painel',
+      ]);
     });
 
-    test('Reports steps between months, jumps to one and comes back', async () => {
+    test('Relatórios goes to another month and comes back', async () => {
       await shell.goTo('reports');
-
-      const previous = page.getByRole('button', { name: 'Mês anterior' });
-      const next = page.getByRole('button', { name: 'Próximo mês' });
-      const period = page.getByRole('button', { name: /^Period: / });
 
       // It opens on the current month, which is as far forward as it goes.
-      await expect(period).toHaveAttribute('data-month', '2017-01');
-      await expect(period).toHaveText('This month');
-      await expect(next).toBeDisabled();
-      await expect(previous).toBeEnabled();
-      const thisMonth = await shell.settledFigures();
+      await expect(bar('janeiro')).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        shell.main
+          .getByRole('group', { name: 'Meses' })
+          .getByRole('button')
+          .last(),
+      ).toHaveAttribute('aria-pressed', 'true');
+      const thisMonth = await books.reports();
 
-      // A step back: the month is in the address and on the control, and the
-      // figures are another month's.
-      await previous.click();
-      await expect(period).toHaveAttribute('data-month', '2016-12');
-      await expect(period).toHaveText('Dezembro de 2016');
+      // The month is in the address and lit, and the figures are its own.
+      await bar('dezembro').click();
+      await expect(bar('dezembro')).toHaveAttribute('aria-pressed', 'true');
       await expect(page).toHaveURL(/\/reports\?month=2016-12$/);
-      await expect(next).toBeEnabled();
+      await expect(async () => {
+        expect(await books.reports()).not.toEqual(thisMonth);
+      }).toPass();
       await expect(
-        shell.main.getByText('1 dez – 31 dez de 2016', { exact: false }),
-      ).toBeVisible();
-      await expect
-        .poll(async () => (await shell.settledFigures()).readable)
-        .not.toEqual(thisMonth.readable);
-
-      // Every indicator is now measured against the month before that one.
-      await expect(
-        shell.main.getByText('vs novembro', { exact: true }).first(),
+        shell.main.getByText('31 dez', { exact: true }),
       ).toBeVisible();
 
-      // The menu lists the months there is something to show for, and the
-      // first of them is the way back.
-      await period.click();
-      const months = page.getByRole('menu').getByRole('button');
-      await expect(months.first()).toHaveText('This month');
-      await expect(months.nth(1)).toHaveText('Dezembro de 2016');
-      expect(await months.count()).toBeGreaterThan(2);
-      await months.nth(2).click();
-      await expect(period).toHaveAttribute('data-month', '2016-11');
-      await expect(page.getByRole('menu')).toHaveCount(0);
-
-      await period.click();
-      await page
-        .getByRole('menu')
-        .getByRole('button', { name: 'This month', exact: true })
-        .click();
-      await expect(period).toHaveAttribute('data-month', '2017-01');
+      await bar('janeiro').click();
       // Asked for nothing, the address says nothing.
       await expect(page).toHaveURL(/\/reports$/);
-      await expect
-        .poll(async () => (await shell.settledFigures()).readable)
-        .toEqual(thisMonth.readable);
+      await expect(async () => {
+        expect(await books.reports()).toEqual(thisMonth);
+      }).toPass();
     });
 
-    test('the links of the Reports open what they name', async () => {
+    test('the links of Relatórios open what they name', async () => {
       await shell.goTo('reports');
-      // December has more categories than a card opens on.
-      await page.getByRole('button', { name: 'Mês anterior' }).click();
-      await expect(
-        page.getByRole('button', { name: /^Period: / }),
-      ).toHaveAttribute('data-month', '2016-12');
-      await shell.settledFigures();
+      await bar('dezembro').click();
+      await expect(page).toHaveURL(/month=2016-12$/);
 
-      // The ring names the categories it is made of: five of them on a phone,
-      // six on the desktop. December has six, so only the phone has more to
-      // bring in — and only the phone offers to.
-      const card = shell.main
-        .getByRole('heading', { level: 2, name: 'Expenses by category' })
-        .locator('xpath=ancestor::div[3]');
-      // A row ends on its share of the total.
-      const shares = card.getByText(/^\d+,\d%$/);
-      const viewAll = card.getByRole('button', { name: 'View all categories' });
-      if (layout === 'desktop') {
-        await expect(shares).toHaveCount(6);
-        await expect(viewAll).toHaveCount(0);
-      } else {
-        await viewAll.scrollIntoViewIfNeeded();
-        await expect(viewAll).toHaveAttribute('aria-expanded', 'false');
-        await expect(shares).toHaveCount(5);
-        await viewAll.click();
-        const fewer = card.getByRole('button', { name: 'Show fewer' });
-        await expect(fewer).toHaveAttribute('aria-expanded', 'true');
-        await expect(shares).toHaveCount(6);
-        await fewer.click();
-        await expect(shares).toHaveCount(5);
-      }
-
-      if (layout === 'desktop') {
-        // The comparison's link is the cash-flow report — which opens, though
-        // nothing here has been to the dashboard first: reached on its own
-        // address it used to wait for a widget it was never going to get.
-        await shell.main
-          .getByRole('button', { name: 'View full comparison' })
-          .click();
-        await expect(page).toHaveURL(/\/reports\/cash-flow$/);
+      for (const { name, route, title } of [
+        {
+          name: 'Fluxo de caixa',
+          route: /\/reports\/cash-flow$/,
+          title: 'Cash Flow',
+        },
+        {
+          name: 'Comparar gastos',
+          route: /\/reports\/spending$/,
+          title: 'Monthly Spending',
+        },
+      ]) {
+        // Each opens though nothing here has been to the dashboard first:
+        // reached on its own address it used to wait for a widget it was
+        // never going to get.
+        await shell.main.getByRole('link', { name, exact: true }).click();
+        await expect(page).toHaveURL(route);
         await expect(
-          page.getByTestId('reports-page').getByText('Cash Flow', {
-            exact: true,
-          }),
+          page.getByText(title, { exact: true }).first(),
         ).toBeVisible({ timeout: 45_000 });
         // Back is this page again, on the month it was left on.
         await page.goBack();
         await expect(page).toHaveURL(/\/reports\?month=2016-12$/);
         await shell.waitForPage('reports');
-
-        // The chart's menu names the four detailed reports.
-        await page.getByRole('button', { name: 'Detailed reports' }).click();
-        const reports = page.getByRole('menu').getByRole('button');
-        await expect(reports).toHaveText([
-          'Cash flow report',
-          'Net worth report',
-          'Spending report',
-          'Custom dashboard',
-        ]);
-        await reports.nth(2).click();
-        await expect(page).toHaveURL(/\/reports\/spending$/);
-        await expect(
-          page.getByTestId('reports-page').getByText('Monthly Spending', {
-            exact: true,
-          }),
-        ).toBeVisible({ timeout: 45_000 });
-        await page.goBack();
-        await shell.waitForPage('reports');
-      } else {
-        // The phone lists them, each a row a finger can hit.
-        const detailed = shell.main
-          .getByRole('heading', { level: 2, name: 'Detailed reports' })
-          .locator('xpath=ancestor::div[4]');
-        const rows = detailed.getByRole('button');
-        await expect(rows).toHaveText([
-          'Cash flow report',
-          'Net worth report',
-          'Spending report',
-          'Custom dashboard',
-        ]);
-        for (const row of await rows.all()) {
-          await row.scrollIntoViewIfNeeded();
-          expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(
-            TOUCH_TARGET,
-          );
-        }
-
-        // A detailed report opens — though nothing here has been to the
-        // dashboard first: reached on its own address it used to wait for a
-        // widget it was never going to get — and its own back button
-        // returns here.
-        await rows.first().click();
-        await expect(page).toHaveURL(/\/reports\/cash-flow$/);
-        await expect(shell.title).toHaveText('Cash Flow', { timeout: 45_000 });
-        await page.getByRole('button', { name: 'Back' }).click();
-        await shell.waitForPage('reports');
-
-        // The dashboard the phone used to open on is one row away.
-        await rows.nth(3).click();
-        await expect(page.getByTestId('reports-overview')).toBeVisible({
-          timeout: 45_000,
-        });
-        await page.goBack();
-        await shell.waitForPage('reports');
       }
 
-      // Left as it was found: the current month.
-      const period = page.getByRole('button', { name: /^Period: / });
-      if ((await period.getAttribute('data-month')) !== '2017-01') {
-        await period.click();
-        await page
-          .getByRole('menu')
-          .getByRole('button', { name: 'This month', exact: true })
-          .click();
-      }
-      await expect(period).toHaveAttribute('data-month', '2017-01');
+      // The dashboard of widgets is one step away too.
+      await shell.main.getByRole('link', { name: 'Painel' }).click();
+      await expect(page).toHaveURL(/\/reports\/[\w-]+$/);
+      await expect(
+        page.getByText('Total Income (YTD)', { exact: true }).first(),
+      ).toBeVisible({ timeout: 45_000 });
+      await page.goBack();
+      await shell.waitForPage('reports');
+      await bar('janeiro').click();
+      await expect(page).toHaveURL(/\/reports$/);
     });
 
     test('a classic report opens on its own address', async () => {
@@ -597,23 +524,25 @@ export function describeV2Pages(layout: V2Layout) {
     });
 
     if (layout === 'mobile') {
-      test('the top bar can be read in a light and in a dark appearance', async () => {
-        // A phone follows its owner's appearance and the application follows
-        // the phone. Whatever ground a page paints its bar on, what is drawn
-        // on it has to be read.
-        const BAR = {
-          home: ['Ocultar valores'],
-          spending: ['Ocultar valores'],
-          accounts: ['Ocultar valores'],
-          subscriptions: ['Ocultar valores'],
+      test('the top bar can be read whatever the appearance of the phone', async () => {
+        // The application is dark on its own account: a phone set to light
+        // changes nothing. Whatever colour a page paints its bar in, what is
+        // drawn on it has to be read.
+        const INSIDE = ['Back', 'Ocultar valores'];
+        const BAR: Record<V2PageName, string[]> = {
+          home: ['Ocultar valores', 'Mais'],
+          spending: INSIDE,
+          cards: INSIDE,
+          accounts: [...INSIDE, 'Lançar à mão'],
+          subscriptions: INSIDE,
+          reports: INSIDE,
           budget: [
+            ...INSIDE,
+            'Menu da página de orçamento',
             'Mês anterior',
             'Ações do mês',
-            'Próximo mês',
-            'Ocultar valores',
           ],
-          reports: ['Ocultar valores'],
-        } satisfies Record<V2PageName, string[]>;
+        };
 
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme });
@@ -621,7 +550,7 @@ export function describeV2Pages(layout: V2Layout) {
           for (const name of V2_PAGES) {
             await shell.goTo(name);
 
-            // 4.5:1 is what WCAG asks of text this size; the glyphs, which
+            // 4.5:1 is what WCAG asks of text this size; the marks, which
             // need 3:1, are held to the same so nothing sits near the line.
             const off = await shell.topBarContrast(BAR[name]);
             for (const [what, ratio] of Object.entries(off)) {
@@ -631,7 +560,8 @@ export function describeV2Pages(layout: V2Layout) {
               ).toBeGreaterThanOrEqual(4.5);
             }
 
-            // The eye is tinted while privacy mode is on, and still an eye.
+            // The eye stands on a lighter ground while privacy mode is on,
+            // and is still an eye.
             await shell.setPrivacy(true);
             const on = await shell.topBarContrast(['Ocultar valores']);
             expect(
@@ -674,26 +604,31 @@ export function describeV2Pages(layout: V2Layout) {
           expect(box.width, name).toBeGreaterThanOrEqual(TOUCH_TARGET);
         }
 
-        // A row is 58pt tall and holds two controls one above the other, so
-        // each has half of it; and its chevron has every point of width the
-        // row can give it without moving the balance.
+        // A row holds two controls one above the other: its name and its bar.
         const name = await sizeOf('Abrir menu da categoria Food');
         const plan = await sizeOf(/^Editar o orçamento de Food/);
-        const chevron = await sizeOf('Ver as transações de Food');
-        expect(name.height).toBeGreaterThanOrEqual(28);
-        expect(plan.height).toBeGreaterThanOrEqual(24);
-        expect(chevron.width).toBeGreaterThanOrEqual(40);
-        expect(chevron.height).toBeGreaterThanOrEqual(TOUCH_TARGET);
+        const arrow = await sizeOf('Ver as transações de Food');
+        for (const box of [name, plan, arrow]) {
+          expect(box.height).toBeGreaterThanOrEqual(TOUCH_TARGET);
+          expect(box.width).toBeGreaterThanOrEqual(TOUCH_TARGET);
+        }
         // Nothing is left between the two that a finger could land on.
         expect(plan.y - (name.y + name.height)).toBeLessThanOrEqual(0.5);
 
-        // Everything "Mais" holds is a row of at least that height.
+        // Everything Início and "Mais" hold is large enough to be hit.
+        await shell.goTo('home');
+        for (const button of await shell.start.places.getByRole('link').all()) {
+          const box = await button.boundingBox();
+          expect(box?.height).toBeGreaterThanOrEqual(2 * TOUCH_TARGET);
+          expect(box?.width).toBeGreaterThanOrEqual(2 * TOUCH_TARGET);
+        }
         await new MorePage(page).open();
-        const rows = shell.main.getByRole('button');
-        await expect(rows.first()).toBeVisible();
-        for (const row of await rows.all()) {
-          const box = await row.boundingBox();
+        const tools = shell.main.getByRole('link');
+        await expect(tools.first()).toBeVisible();
+        for (const tool of await tools.all()) {
+          const box = await tool.boundingBox();
           expect(box?.height).toBeGreaterThanOrEqual(TOUCH_TARGET);
+          expect(box?.width).toBeGreaterThanOrEqual(TOUCH_TARGET);
         }
       });
     }
@@ -756,68 +691,49 @@ export function describeV2Pages(layout: V2Layout) {
 
         // Left as it was found: nothing was entered.
         await page.getByRole('button', { name: 'Back' }).click();
-        await expect(shell.navigation).toBeVisible();
+        await shell.waitForPage('accounts');
       });
     }
 
     if (layout === 'mobile') {
-      test('the Reports give a finger something to hit', async () => {
+      test('Relatórios gives a finger something to hit', async () => {
         await shell.goTo('reports');
 
-        for (const name of [
-          'Mês anterior',
-          'Próximo mês',
-          /^Period: /,
-          'Ocultar valores',
-        ]) {
-          const control = page.getByRole('button', { name }).first();
-          const box = await control.boundingBox();
-          expect(box?.height, String(name)).toBeGreaterThanOrEqual(
-            TOUCH_TARGET,
-          );
-          expect(box?.width, String(name)).toBeGreaterThanOrEqual(TOUCH_TARGET);
-        }
-
-        // The months of the period's menu are rows of that height too.
-        await page.getByRole('button', { name: /^Period: / }).click();
-        const months = page.getByRole('menu').getByRole('button');
+        const months = shell.main
+          .getByRole('group', { name: 'Meses' })
+          .getByRole('button');
         await expect(months.first()).toBeVisible();
         for (const month of await months.all()) {
-          expect((await month.boundingBox())?.height).toBeGreaterThanOrEqual(
-            TOUCH_TARGET,
-          );
+          const box = await month.boundingBox();
+          // Six side by side and the way to more: a bar is as tall as it
+          // needs to make up for its width.
+          expect(box?.height).toBeGreaterThanOrEqual(2 * TOUCH_TARGET);
         }
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('menu')).toHaveCount(0);
 
-        // A finger on the plot reads the day under it, on the line above. Of
-        // the current month there is only the first day to read, so: December.
-        await page.getByRole('button', { name: 'Mês anterior' }).click();
+        // A finger on the plot reads the day under it, below the line. Of the
+        // current month there is only the first day to read, so: December.
+        await bar('dezembro').click();
         await expect(
-          page.getByRole('button', { name: /^Period: / }),
-        ).toHaveAttribute('data-month', '2016-12');
-        // It opens on the month whole, not on the day the last one was at.
-        await expect(
-          shell.main.getByText('31 de dezembro de 2016', { exact: true }),
+          shell.main.getByText('31 dez', { exact: true }),
         ).toBeVisible();
         await shell.settledFigures();
-        const plot = shell.main.locator('svg[viewBox="0 0 1000 420"]');
+        const plot = shell.main.locator('svg[viewBox="0 0 1000 400"]');
         await plot.scrollIntoViewIfNeeded();
         const box = await plot.boundingBox();
         if (!box) {
           throw new Error('The chart is not on screen.');
         }
-        await page.touchscreen.tap(box.x + 2, box.y + box.height / 2);
-        await expect(
-          shell.main.getByText('1 de dezembro de 2016', { exact: true }),
-        ).toBeVisible();
         await page.touchscreen.tap(
-          box.x + box.width - 2,
+          box.x + box.width / 2,
           box.y + box.height / 2,
         );
         await expect(
-          shell.main.getByText('31 de dezembro de 2016', { exact: true }),
+          shell.main.getByText('16 dez', { exact: true }),
         ).toBeVisible();
+        await expect(
+          shell.main.getByText('31 dez', { exact: true }),
+        ).toHaveCount(0);
+        await bar('janeiro').click();
       });
     }
 
@@ -827,7 +743,7 @@ export function describeV2Pages(layout: V2Layout) {
       await shell.goTo('budget');
       if (layout === 'desktop') {
         const plan = shell.main.getByRole('textbox', {
-          name: 'Orçado de Food',
+          name: 'Planejado para Food',
           exact: true,
         });
         await plan.fill('1234567,89');
@@ -870,10 +786,10 @@ export function describeV2Pages(layout: V2Layout) {
   });
 
   /**
-   * The Reports of a file nothing has been entered in. It has its own page:
-   * the group above reads the test file, and this needs the opposite of one.
+   * The pages of a file nothing has been entered in. It has its own page: the
+   * group above reads the test file, and this needs the opposite of one.
    */
-  test.describe(`V2 Reports with nothing to report (${layout})`, () => {
+  test.describe(`V2 pages with nothing on file (${layout})`, () => {
     let page: Page;
     let shell: V2Shell;
 
@@ -893,7 +809,7 @@ export function describeV2Pages(layout: V2Layout) {
     test('an empty file is said to be empty, and offers no month to go to', async () => {
       await shell.goTo('reports');
 
-      // The indicators are there and read nothing, rather than not arriving.
+      // The figures are there and read nothing, rather than not arriving.
       await expect(async () => {
         expect(await new V2Books(shell).reports()).toEqual({
           income: 0,
@@ -902,56 +818,30 @@ export function describeV2Pages(layout: V2Layout) {
         });
       }).toPass();
       await expect(
-        shell.main.getByText('0,0%', { exact: true }).first(),
+        shell.main.getByText('Nenhum gasto neste mês.'),
       ).toBeVisible();
+      // Without a transaction there is no other month, and no chart.
+      await expect(
+        shell.main.getByRole('group', { name: 'Meses' }),
+      ).toHaveCount(0);
+      await expect(
+        shell.main.locator('svg[viewBox="0 0 1000 400"]'),
+      ).toHaveCount(0);
 
-      if (layout === 'mobile') {
-        // The phone says it in words, once, where the chart would be.
+      // Every page says what it holds, and every zero is inside its box.
+      for (const [name, note] of [
+        ['spending', 'Nenhum gasto neste mês.'],
+        ['cards', 'Um cartão ligado ao banco aparece aqui'],
+        ['accounts', 'Adicione uma conta para começar'],
+        ['subscriptions', 'Elas aparecem sozinhas'],
+      ] satisfies Array<[V2PageName, string]>) {
+        await shell.goTo(name);
         await expect(
-          shell.main.getByText('No transactions in this period.'),
+          shell.main.getByText(note, { exact: false }),
+          name,
         ).toBeVisible();
-        await expect(
-          shell.main.getByText('Classified receipts, spending and result'),
-        ).toHaveCount(0);
-        await expect(
-          shell.main.getByRole('heading', {
-            level: 2,
-            name: 'Expenses by category',
-          }),
-        ).toHaveCount(0);
-        // With no plot there is no scale either: every amount left is a zero.
-        for (const figure of (await shell.settledFigures()).readable) {
-          expect(figure, figure).toMatch(/^R\$\s?0,00$/);
-        }
-      } else {
-        // The desktop keeps its plot, empty, on the scale it gives a period
-        // nothing has happened in — and names the list it cannot draw.
-        await expect(
-          shell.main.getByText('No spending to break down.'),
-        ).toBeVisible();
+        expect(await shell.figuresOutOfBounds(), name).toEqual([]);
       }
-      await expect(shell.main.getByText(/^(Carregando|Loading)\b/)).toHaveCount(
-        0,
-      );
-
-      // Without a transaction there is no earlier month, and none later.
-      await expect(
-        page.getByRole('button', { name: 'Mês anterior' }),
-      ).toBeDisabled();
-      await expect(
-        page.getByRole('button', { name: 'Próximo mês' }),
-      ).toBeDisabled();
-      const period = page.getByRole('button', { name: /^Period: / });
-      await expect(period).toHaveText('This month');
-      await period.click();
-      await expect(page.getByRole('menu').getByRole('button')).toHaveText([
-        'This month',
-      ]);
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('menu')).toHaveCount(0);
-
-      // A row of zeros is still a row of amounts: each inside its box.
-      expect(await shell.figuresOutOfBounds()).toEqual([]);
     });
   });
 }

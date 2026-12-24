@@ -41,11 +41,12 @@ export class SchedulesPage {
     const row = this.getNthScheduleRow(index);
 
     return {
-      payee: row.getByTestId('payee'),
+      name: row.getByTestId('name'),
       account: row.getByTestId('account'),
       date: row.getByTestId('date'),
-      status: row.getByTestId('status'),
       amount: row.getByTestId('amount'),
+      /** The mark beside the day of one the money already went out for. */
+      paidMark: row.getByTestId('date').getByRole('img', { name: 'Pago' }),
     };
   }
 

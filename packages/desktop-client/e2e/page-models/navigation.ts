@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { AccountPage } from './account-page';
-import { BankSyncPage } from './bank-sync-page';
 import { BudgetPage } from './budget-page';
 import { MorePage } from './more-page';
 import { PayeesPage } from './payees-page';
@@ -9,6 +8,7 @@ import { ReportsPage } from './reports-page';
 import { RulesPage } from './rules-page';
 import { SchedulesPage } from './schedules-page';
 import { SettingsPage } from './settings-page';
+import { StartPage } from './start-page';
 
 type AccountEntry = {
   name: string;
@@ -71,49 +71,53 @@ function escapeRegExp(text: string): string {
 
 export class Navigation {
   readonly page: Page;
+  private readonly start: StartPage;
   private readonly more: MorePage;
 
   constructor(page: Page) {
     this.page = page;
+    this.start = new StartPage(page);
     this.more = new MorePage(page);
   }
 
-  /** One of the destinations the rail always shows. */
-  private async goToMainPage(name: string) {
-    await this.page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name, exact: true })
-      .click();
-  }
-
   /**
-   * Accounts are not links in a sidebar: each one is a row of the page Contas,
-   * and that row is what opens its register. The combined register, the
-   * sidebar's "All accounts", is the row under the lists.
+   * Accounts are not links in a sidebar: each one is a card of the page
+   * Contas, and that card is what opens its register. The combined register,
+   * the sidebar's "All accounts", is a place of its own: Extrato.
    */
   async goToAccountPage(accountName: string) {
-    await this.goToMainPage('Contas');
+    if (accountName === 'All accounts') {
+      await this.start.goTo('Extrato');
+    } else {
+      await this.start.goTo('Contas');
+      await this.page
+        .getByRole('main')
+        .getByRole('button', {
+          // A card says its name and then its balance.
+          name: new RegExp(`^${escapeRegExp(accountName)} [−\\dR]`),
+        })
+        .click();
+    }
 
-    await this.page
-      .getByRole('main')
-      .getByRole('button', {
-        // A row says its name and then its balance.
-        name:
-          accountName === 'All accounts'
-            ? 'Todos os lançamentos'
-            : new RegExp(`^${escapeRegExp(accountName)} (−|R)`),
-      })
-      .click();
-
-    // The list stays on screen until the register has loaded, and both name
-    // their figures alike: wait for the register before handing it back.
+    // One register gives way to another on the same screen, and forgets what
+    // was searched in it as it does: wait for the one that was asked for.
     const accountPage = new AccountPage(this.page);
+    await accountPage.accountName
+      .filter({
+        hasText: accountName === 'All accounts' ? 'Extrato' : accountName,
+      })
+      .waitFor();
     await accountPage.waitFor();
     return accountPage;
   }
 
+  /** The dashboard of widgets, which the page Relatórios leads to. */
   async goToReportsPage() {
-    await this.more.goTo('Relatórios');
+    await this.start.goTo('Relatórios');
+    await this.page
+      .getByRole('main')
+      .getByRole('link', { name: 'Painel', exact: true })
+      .click();
 
     return new ReportsPage(this.page);
   }
@@ -144,12 +148,6 @@ export class Navigation {
     return new PayeesPage(this.page);
   }
 
-  async goToBankSyncPage() {
-    await this.more.goTo('Sincronização bancária');
-
-    return new BankSyncPage(this.page);
-  }
-
   async goToSettingsPage() {
     await this.more.goTo('Configurações');
 
@@ -159,7 +157,7 @@ export class Navigation {
   async createAccount(data: AccountEntry) {
     // "Adicionar conta" lives on the page Contas, not in a sidebar that is
     // always on screen.
-    await this.goToMainPage('Contas');
+    await this.start.goTo('Contas');
     await this.page
       .getByRole('main')
       .getByRole('button', { name: 'Adicionar conta', exact: true })

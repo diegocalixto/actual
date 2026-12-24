@@ -61,13 +61,15 @@ function registerDate(date: string) {
  * desktop, the transaction form on the phone — and both are reached from
  * Contas, which is the journey this model walks.
  *
- * Every act ends on a page that has the navigation, so whatever comes next can
- * start from it.
+ * Every act ends out of the form it was done in, so whatever comes next can
+ * start from there.
  */
 export class V2Entries {
   readonly page: Page;
   readonly shell: V2Shell;
   private readonly navigation: Navigation;
+  /** The desktop's tables show the notes only once they are asked for. */
+  private hasNotesColumn = false;
 
   constructor(shell: V2Shell) {
     this.page = shell.page;
@@ -105,7 +107,6 @@ export class V2Entries {
    * the Accounts page. Both layouts offer it there and ask the same form.
    */
   async addAccount(name: string, cents: number) {
-    await this.backToTheBar();
     await this.shell.goTo('accounts');
     await this.shell.main
       .getByRole('button', { name: 'Adicionar conta', exact: true })
@@ -121,7 +122,6 @@ export class V2Entries {
 
     // The form gives way to the new account's own page.
     await expect(title).toHaveCount(0);
-    await this.backToTheBar();
   }
 
   // ---- Desktop: the register -------------------------------------------------
@@ -143,6 +143,10 @@ export class V2Entries {
   /** `onceOpen` runs with the empty row on screen, before it is filled in. */
   async addInRegister(entry: Entry, onceOpen?: () => Promise<void>) {
     const register = await this.navigation.goToAccountPage(entry.account);
+    if (!this.hasNotesColumn) {
+      await register.showColumns(['notes']);
+      this.hasNotesColumn = true;
+    }
 
     await register.addNewTransactionButton.click();
     const row = register.newTransactionRow;
@@ -202,13 +206,14 @@ export class V2Entries {
   private async findInRegister(which: Which) {
     const register = await this.navigation.goToAccountPage('All accounts');
     // The list draws only the rows in view; the search brings the entry there.
-    await this.page.getByPlaceholder('Search').fill(which.notes);
+    await this.page
+      .getByRole('textbox', { name: 'Search', exact: true })
+      .fill(which.notes);
 
     // The search answers a moment after the typing, and redraws the list when
     // it does — which would take a cell being edited with it. So: wait until
-    // the register says it is filtered and lists nothing but the entry. The
-    // parts of a split come with it, and have no words of their own.
-    await expect(this.page.getByText('Filtered balance:')).toBeVisible();
+    // the register lists nothing but the entry. The parts of a split come with
+    // it, and have no words of their own.
     const rows = register.transactionTableRow;
     let notes: string[] = [];
     await expect(async () => {
@@ -326,7 +331,6 @@ export class V2Entries {
 
   /** Opens the phone's form for a new transaction, from Contas. */
   async openNewForm() {
-    await this.backToTheBar();
     await this.shell.goTo('accounts');
     await this.page
       .getByRole('button', { name: 'Lançar à mão', exact: true })
@@ -334,22 +338,10 @@ export class V2Entries {
     await this.form.waitFor();
   }
 
-  /** The phone's entry screens have no bar; their Back leads to one. */
-  async backToTheBar() {
-    if (this.shell.layout === 'desktop') return;
-
-    await expect(async () => {
-      if (!(await this.shell.navigation.isVisible())) {
-        await this.page.getByRole('button', { name: 'Back' }).click();
-      }
-      await expect(this.shell.navigation).toBeVisible({ timeout: 2_000 });
-    }).toPass();
-  }
-
   /** Tells Revisar, already open, what the first thing it asks about was. */
   async answerReview(category: string) {
     await this.shell.main
-      .getByRole('button', { name: 'Escolher categoria', exact: true })
+      .getByRole('button', { name: 'Escolher', exact: true })
       .first()
       .click();
     const list = this.page.getByRole('dialog');
@@ -385,12 +377,18 @@ export class V2Entries {
 
   /** The control beside the amount says which way the money goes. */
   private async setDirection(cents: number) {
-    const wanted = cents > 0 ? '+' : '-';
-    const direction = this.form.getByRole('button', { name: /^[+-]$/ }).first();
-    if ((await direction.innerText()).trim() !== wanted) {
+    const wanted = this.form.getByRole('button', {
+      name: cents > 0 ? 'Entrou' : 'Saiu',
+      exact: true,
+    });
+    const direction = this.form.getByRole('button', {
+      name: /^(Entrou|Saiu)$/,
+    });
+    await direction.waitFor();
+    if (!(await wanted.isVisible())) {
       await direction.click();
     }
-    await expect(direction).toHaveText(wanted);
+    await expect(wanted).toBeVisible();
   }
 
   /** Picks from one of the form's lists by typing a name and tapping it. */
@@ -448,10 +446,11 @@ export class V2Entries {
   async submitNew() {
     await expect(this.formAction).toHaveText('Add transaction');
     await this.formAction.click();
-    // The form gives way to the page it was opened from, which has the bar.
-    await this.keepAsTransaction(this.shell.navigation);
+    // The form gives way to the page it was opened from.
+    await this.keepAsTransaction(
+      this.page.getByRole('heading', { level: 1, name: 'Contas' }),
+    );
     await expect(this.form).toHaveCount(0);
-    await this.backToTheBar();
   }
 
   /**
@@ -460,20 +459,32 @@ export class V2Entries {
    * listed once per account, and each row names the other account.
    */
   private async openInForm({ notes, account }: Which) {
-    await this.backToTheBar();
-    await this.shell.goTo('accounts');
-    await this.shell.main
-      .getByRole('button', {
-        // An account's row says its name and then its balance.
-        name: account
-          ? new RegExp(`^${escapeForRegExp(account)} (−|R)`)
-          : 'Todos os lançamentos',
-      })
-      .click();
+    if (account) {
+      await this.shell.goTo('accounts');
+      await this.shell.main
+        .getByRole('button', {
+          // An account's row says its name and then its balance.
+          name: new RegExp(`^${escapeForRegExp(account)} [−\\d]`),
+        })
+        .click();
+    } else {
+      await this.shell.start.goTo('Extrato');
+    }
 
     const list = this.page.getByLabel('Transaction list');
     await list.waitFor();
-    await this.page.getByPlaceholder(/^Search/).fill(notes);
+    // The field is there where there is no figure to lead the list, and one
+    // press away where there is.
+    const search = this.page.getByRole('textbox', { name: /^Search/ });
+    const openSearch = this.page.getByRole('button', {
+      name: 'Buscar',
+      exact: true,
+    });
+    await expect(search.or(openSearch)).toBeVisible();
+    if (await openSearch.isVisible()) {
+      await openSearch.click();
+    }
+    await search.fill(notes);
 
     const rows = list.getByRole('button').filter({ hasText: notes });
     await expect(rows).toHaveCount(1);
@@ -505,7 +516,6 @@ export class V2Entries {
     await expect(this.formAction).toHaveText('Save changes');
     await this.formAction.click();
     await expect(this.form).toHaveCount(0);
-    await this.backToTheBar();
   }
 
   private async removeInForm(which: Which) {
@@ -521,6 +531,5 @@ export class V2Entries {
       .click();
 
     await expect(this.form).toHaveCount(0);
-    await this.backToTheBar();
   }
 }

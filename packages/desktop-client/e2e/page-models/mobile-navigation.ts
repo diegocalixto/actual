@@ -2,44 +2,40 @@ import type { Locator, Page } from '@playwright/test';
 
 import { MobileAccountPage } from './mobile-account-page';
 import { MobileAccountsPage } from './mobile-accounts-page';
-import { MobileBankSyncPage } from './mobile-bank-sync-page';
 import { MobileBudgetPage } from './mobile-budget-page';
 import { MobilePayeesPage } from './mobile-payees-page';
-import { MobileReportsPage } from './mobile-reports-page';
 import { MobileRulesPage } from './mobile-rules-page';
 import { MobileSchedulesPage } from './mobile-schedules-page';
 import { MobileTransactionEntryPage } from './mobile-transaction-entry-page';
 import { MorePage } from './more-page';
 import type { MoreDestination } from './more-page';
 import { SettingsPage } from './settings-page';
+import { StartPage } from './start-page';
+import type { Place } from './start-page';
 
 /**
- * Where each destination is on the phone: a tab with the bar's own label, or
- * an entry behind "Mais".
+ * Where each destination is on the phone: one of the buttons of Início, or an
+ * entry behind "Mais".
  */
 const DESTINATIONS = {
   Budget: { route: '/budget', more: 'Orçamento' },
-  Accounts: { route: '/accounts', tab: 'Contas' },
-  Reports: { route: '/reports', more: 'Relatórios' },
+  Accounts: { route: '/accounts', place: 'Contas' },
   Schedules: { route: '/schedules', more: 'Agendamentos' },
   Payees: { route: '/payees', more: 'Favorecidos' },
   Rules: { route: '/rules', more: 'Regras' },
-  'Bank Sync': { route: '/bank-sync', more: 'Sincronização bancária' },
   Settings: { route: '/settings', more: 'Configurações' },
 } satisfies Record<
   string,
-  { route: string; tab?: string; more?: MoreDestination }
+  { route: string; place?: Place; more?: MoreDestination }
 >;
 
 export class MobileNavigation {
   readonly page: Page;
-  readonly heading: Locator;
-  readonly navbar: Locator;
+  private readonly start: StartPage;
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading');
-    this.navbar = page.getByRole('navigation');
+    this.start = new StartPage(page);
   }
 
   async navigateToPage<T extends { waitFor: Locator['waitFor'] }>(
@@ -49,7 +45,7 @@ export class MobileNavigation {
     const pageInstance = pageModelFactory();
     const destination: {
       route: string;
-      tab?: string;
+      place?: Place;
       more?: MoreDestination;
     } = DESTINATIONS[pageName];
 
@@ -58,12 +54,8 @@ export class MobileNavigation {
       return pageInstance;
     }
 
-    await this.navbar.waitFor();
-
-    if (destination.tab) {
-      await this.navbar
-        .getByRole('link', { name: destination.tab, exact: true })
-        .click();
+    if (destination.place) {
+      await this.start.goTo(destination.place);
     } else if (destination.more) {
       await new MorePage(this.page).goTo(destination.more);
     }
@@ -106,13 +98,6 @@ export class MobileNavigation {
     return entryPage;
   }
 
-  async goToReportsPage() {
-    return await this.navigateToPage(
-      'Reports',
-      () => new MobileReportsPage(this.page),
-    );
-  }
-
   async goToPayeesPage() {
     return await this.navigateToPage(
       'Payees',
@@ -131,13 +116,6 @@ export class MobileNavigation {
     return await this.navigateToPage(
       'Rules',
       () => new MobileRulesPage(this.page),
-    );
-  }
-
-  async goToBankSyncPage() {
-    return await this.navigateToPage(
-      'Bank Sync',
-      () => new MobileBankSyncPage(this.page),
     );
   }
 

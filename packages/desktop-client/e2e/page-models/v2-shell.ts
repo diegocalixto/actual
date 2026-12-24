@@ -3,50 +3,55 @@ import type { Locator, Page } from '@playwright/test';
 
 import { MorePage } from './more-page';
 import type { MoreDestination } from './more-page';
+import { StartPage } from './start-page';
+import type { Place } from './start-page';
 
 export type V2Layout = 'desktop' | 'mobile';
 export type V2PageName =
   | 'home'
   | 'spending'
+  | 'cards'
   | 'accounts'
   | 'subscriptions'
-  | 'budget'
-  | 'reports';
+  | 'reports'
+  | 'budget';
 
 type Destination = {
   /** What the address starts with once the page is up. */
   route: string;
-  title: string | RegExp;
+  title: string;
 } & (
-  | { /** An entry of the navigation. */ tab: string }
-  | { /** A row of the page "Mais". */ more: MoreDestination }
+  | { /** One of the buttons of Início. */ place: Place }
+  | { /** A drawing of the page "Mais". */ more: MoreDestination }
+  | { isStart: true }
 );
 
 /**
- * Where each page is. The rail and the phone's bar carry the same five
- * entries: four pages and "Mais", which leads to the rest.
+ * Where each page is. The desktop's rail and the buttons of Início, which are
+ * all the phone has, name the same places; "Mais" leads to the rest.
  */
 const DESTINATIONS: Record<V2PageName, Destination> = {
-  home: { route: '/home', tab: 'Início', title: 'Início' },
-  spending: { route: '/spending', tab: 'Gastos', title: 'Gastos' },
-  accounts: { route: '/accounts', tab: 'Contas', title: 'Contas' },
+  home: { route: '/home', isStart: true, title: 'Início' },
+  spending: { route: '/spending', place: 'Gastos', title: 'Gastos' },
+  cards: { route: '/cards', place: 'Cartões', title: 'Cartões' },
+  accounts: { route: '/accounts', place: 'Contas', title: 'Contas' },
   subscriptions: {
     route: '/subscriptions',
-    tab: 'Assinaturas',
+    place: 'Assinaturas',
     title: 'Assinaturas',
   },
+  reports: { route: '/reports', place: 'Relatórios', title: 'Relatórios' },
   budget: { route: '/budget', more: 'Orçamento', title: 'Orçamento' },
-  // The phone prints the period in the title too.
-  reports: { route: '/reports', more: 'Relatórios', title: /^Reports/ },
 };
 
 export const V2_PAGES: V2PageName[] = [
   'home',
   'spending',
+  'cards',
   'accounts',
   'subscriptions',
-  'budget',
   'reports',
+  'budget',
 ];
 
 /** The window each layout is first used in. */
@@ -82,14 +87,15 @@ export type Figures = {
 };
 
 /**
- * The frame the V2 pages share: the navigation, the page's landmark and
- * title, and privacy mode. One model for both layouts, so a test says what it
- * expects of a page and not how each layout happens to reach it.
+ * The frame the V2 pages share: the way about, the page's landmark and title,
+ * and privacy mode. One model for both layouts, so a test says what it expects
+ * of a page and not how each layout happens to reach it.
  */
 export class V2Shell {
   readonly page: Page;
   readonly layout: V2Layout;
-  readonly navigation: Locator;
+  readonly start: StartPage;
+  /** What the desktop's rail shows as open. */
   readonly currentDestination: Locator;
   readonly main: Locator;
   readonly title: Locator;
@@ -97,16 +103,16 @@ export class V2Shell {
   constructor(page: Page, layout: V2Layout) {
     this.page = page;
     this.layout = layout;
-    this.navigation = page.getByRole('navigation', { name: 'Main' });
-    this.currentDestination = this.navigation.locator('[aria-current="page"]');
+    this.start = new StartPage(page);
+    this.currentDestination = this.start.rail.locator('[aria-current="page"]');
     this.main = page.getByRole('main');
     this.title = page.getByRole('heading', { level: 1 });
   }
 
-  /** The entry of the navigation that is current while a page is open. */
+  /** The entry of the rail that is current while a page is open. */
   labelOf(name: V2PageName) {
     const destination = DESTINATIONS[name];
-    return 'tab' in destination ? destination.tab : 'Mais';
+    return 'more' in destination ? 'Mais' : destination.title;
   }
 
   titleOf(name: V2PageName) {
@@ -130,10 +136,10 @@ export class V2Shell {
   async goTo(name: V2PageName) {
     const destination = DESTINATIONS[name];
 
-    if ('tab' in destination) {
-      await this.navigation
-        .getByRole('link', { name: destination.tab, exact: true })
-        .click();
+    if ('isStart' in destination) {
+      await this.start.open();
+    } else if ('place' in destination) {
+      await this.start.goTo(destination.place);
     } else {
       await new MorePage(this.page).goTo(destination.more);
     }
@@ -241,7 +247,7 @@ export class V2Shell {
         }
 
         // The innermost element holding the amount as its own text, so a
-        // phrase such as "79% usado · Orçado R$ 180,00" counts once.
+        // phrase such as "79% de R$ 180,00" counts once.
         const ownText = Array.from(el.childNodes)
           .filter(node => node.nodeType === Node.TEXT_NODE)
           .map(node => (node.textContent ?? '').trim())

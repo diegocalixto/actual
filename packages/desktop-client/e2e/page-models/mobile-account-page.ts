@@ -7,6 +7,8 @@ export class MobileAccountPage {
   readonly heading: Locator;
   readonly balance: Locator;
   readonly noTransactionsMessage: Locator;
+  /** What opens the search, where a balance leads the page. */
+  readonly searchButton: Locator;
   readonly searchBox: Locator;
   readonly transactionList: Locator;
   readonly transactions: Locator;
@@ -22,7 +24,11 @@ export class MobileAccountPage {
     this.heading = page.getByRole('heading');
     this.balance = page.getByTestId('transactions-balance');
     this.noTransactionsMessage = page.getByText('No transactions');
-    this.searchBox = page.getByPlaceholder(/^Search/);
+    this.searchButton = page.getByRole('button', {
+      name: 'Buscar',
+      exact: true,
+    });
+    this.searchBox = page.getByRole('textbox', { name: /^Search/ });
     this.transactionList = page.getByLabel('Transaction list');
     this.transactions = this.transactionList.getByRole('button');
     this.createTransactionButton = page.getByRole('button', {
@@ -48,8 +54,8 @@ export class MobileAccountPage {
     if (!balanceText) {
       throw new Error('Failed to get balance.');
     }
-    // "R$ 1,234.56", with a minus of its own ahead of the symbol.
-    const amount = Number(balanceText.replace(/[^\d.]/g, ''));
+    // "R$ 1.234,56", with a minus of its own ahead of the symbol.
+    const amount = Number(balanceText.replace(/[^\d,]/g, '').replace(',', '.'));
     return balanceText.startsWith('−') ? -amount : amount;
   }
 
@@ -57,6 +63,9 @@ export class MobileAccountPage {
    * Search by the given term
    */
   async searchByText(term: string) {
+    if (await this.searchButton.isVisible()) {
+      await this.searchButton.click();
+    }
     await this.searchBox.fill(term);
   }
 
@@ -79,7 +88,7 @@ export class MobileAccountPage {
     await this.accountMenuButton.click();
     await this.page
       .getByTestId('account-menu-modal')
-      .getByRole('button', { name: 'Reconcile' })
+      .getByRole('button', { name: 'Reconcile', exact: true })
       .click();
     const reconcileModal = this.page.getByTestId('account-reconcile-modal');
     const amountInput = reconcileModal.getByTestId('amount-input');

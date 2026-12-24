@@ -4,20 +4,21 @@ import { MobileAccountPage } from './mobile-account-page';
 
 export class MobileAccountsPage {
   readonly page: Page;
-  readonly accountList: Locator;
+  /** The accounts for every day, and under them those kept apart. */
   readonly accountListItems: Locator;
 
   constructor(page: Page) {
     this.page = page;
 
-    this.accountList = this.page
+    // An account is the only thing on the page that is pressed and has cents.
+    this.accountListItems = this.page
       .getByRole('main')
-      .getByRole('group', { name: 'Contas', exact: true });
-    this.accountListItems = this.accountList.getByRole('button');
+      .getByRole('button')
+      .filter({ hasText: /\d,\d{2}/ });
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
-    await this.accountList.waitFor(...options);
+    await this.accountListItems.first().waitFor(...options);
   }
 
   /** The row of an account: its name, then its balance. */

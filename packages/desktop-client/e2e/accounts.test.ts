@@ -35,7 +35,6 @@ test.describe('Accounts', () => {
 
     const transaction = accountPage.getNthTransaction(0);
     await expect(transaction.payee).toHaveText('Starting Balance');
-    await expect(transaction.notes).toHaveText('');
     await expect(transaction.category).toHaveText('Starting Balances');
     await expect(transaction.debit).toHaveText('');
     await expect(transaction.credit).toHaveText('100.00');
@@ -92,6 +91,7 @@ test.describe('Accounts', () => {
       balance: 0,
     });
     await accountPage.waitFor();
+    await accountPage.showColumns(['notes']);
     await accountPage.createSingleTransaction({
       payee: '',
       notes: 'editable transaction',
@@ -119,6 +119,7 @@ test.describe('Accounts', () => {
       balance: 0,
     });
     await accountPage.waitFor();
+    await accountPage.showColumns(['notes', 'cleared']);
 
     // Newest transactions are shown first, so the rows read
     // 'range-three' through 'range-one' from top to bottom.
@@ -183,7 +184,8 @@ test.describe('Accounts', () => {
       accountPage = await navigation.goToAccountPage('All accounts');
       await accountPage.waitFor();
 
-      await expect(accountPage.accountName).toHaveText('All Accounts');
+      await expect(accountPage.accountName).toHaveText('Extrato');
+      await accountPage.showColumns(['notes']);
 
       await accountPage.filterByNote('Test Acc Transfer');
 
@@ -241,11 +243,7 @@ test.describe('Accounts', () => {
     });
 
     async function importCsv(screenshot = false) {
-      const fileChooserPromise = page.waitForEvent('filechooser');
-      await accountPage.page.getByRole('button', { name: 'Import' }).click();
-
-      const fileChooser = await fileChooserPromise;
-      await fileChooser.setFiles(join(__dirname, 'data/test.csv'));
+      await accountPage.openImport(join(__dirname, 'data/test.csv'));
 
       const importButton = accountPage.page.getByRole('button', {
         name: /Import \d+ transactions/,
@@ -267,11 +265,7 @@ test.describe('Accounts', () => {
     test('import csv file twice', async () => {
       await importCsv(false);
 
-      const fileChooserPromise = page.waitForEvent('filechooser');
-      await accountPage.page.getByRole('button', { name: 'Import' }).click();
-
-      const fileChooser = await fileChooserPromise;
-      await fileChooser.setFiles(join(__dirname, 'data/test.csv'));
+      await accountPage.openImport(join(__dirname, 'data/test.csv'));
 
       const importButton = accountPage.page.getByRole('button', {
         name: /Import \d+ transactions/,
@@ -290,11 +284,7 @@ test.describe('Accounts', () => {
     });
 
     test('import notes checkbox is not shown for CSV files', async () => {
-      const fileChooserPromise = page.waitForEvent('filechooser');
-      await accountPage.page.getByRole('button', { name: 'Import' }).click();
-
-      const fileChooser = await fileChooserPromise;
-      await fileChooser.setFiles(join(__dirname, 'data/test.csv'));
+      await accountPage.openImport(join(__dirname, 'data/test.csv'));
 
       // Verify the import notes checkbox is not visible for CSV files
       const importNotesCheckbox = page.getByRole('checkbox', {
