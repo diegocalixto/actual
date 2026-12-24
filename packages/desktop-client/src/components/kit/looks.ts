@@ -234,3 +234,20 @@ export function lookForMerchant(
 }
 
 export const LOOK = LOOKS;
+
+/** The lines of a form that are neither a place, a category nor a bank. */
+export const FIELD_LOOK = {
+  amount: look('banknote', '#1c9153'),
+  date: look('calendar', '#2e7bd1'),
+  repeat: look('loop', '#7c4df0'),
+  note: look('note', '#a87205'),
+  cleared: look('check', '#23925a'),
+  split: look('split', '#5c6b82'),
+  rule: look('sliders', '#7a6aa8'),
+  entries: look('receipt', '#a8620e'),
+  bank: look('bank', '#2c70d8'),
+  import: look('download', '#14866b'),
+  hide: look('eye', '#5c6b82'),
+  advanced: look('wrench', '#5c6b82'),
+  remove: look('trash', '#c93a43'),
+} as const;

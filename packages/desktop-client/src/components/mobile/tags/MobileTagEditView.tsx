@@ -1,19 +1,17 @@
 import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SvgArrowThinRight } from '@actual-app/components/icons/v1';
-import { styles } from '@actual-app/components/styles';
 import type { CSSProperties } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { useQuery } from '@tanstack/react-query';
 
-import { PAGE_FOOT } from '#components/appshell/shellTheme';
-import { MobileBackButton } from '#components/mobile/MobileBackButton';
-import { FieldLabel, InputField } from '#components/mobile/MobileForms';
-import { MobilePageHeader, Page } from '#components/Page';
+import { PressLine } from '#components/kit/FormLine';
+import { IconTile } from '#components/kit/IconTile';
+import { FIELD_LOOK } from '#components/kit/looks';
+import { FormPage, FormPageNote } from '#components/mobile/FormPage';
+import { InputField } from '#components/mobile/MobileForms';
 import { useNavigate } from '#hooks/useNavigate';
 import { useTagCSS } from '#hooks/useTagCSS';
 import { useUndo } from '#hooks/useUndo';
@@ -33,24 +31,14 @@ import {
   getTagNameProblem,
   isValidTagColor,
   stripTagWhitespace,
+  TAG_COLOR,
 } from './tagRules';
 import { useGoBack } from './useGoBack';
-
-const ACTION_BUTTON_STYLE = {
-  minHeight: 44,
-  margin: '0 8px',
-  justifyContent: 'flex-start',
-  paddingLeft: 12,
-  gap: 8,
-  backgroundColor: theme.tableBackground,
-  border: `1px solid ${theme.tableBorder}`,
-} satisfies CSSProperties;
 
 const FIELD_ERROR_STYLE = {
   color: theme.errorText,
   fontSize: 13,
-  marginTop: 5,
-  padding: `0 ${styles.mobileEditingPadding}px`,
+  padding: '0 20px 8px 84px',
 } satisfies CSSProperties;
 
 type MobileTagEditViewProps = {
@@ -95,26 +83,17 @@ export function MobileTagEditView({ tagId }: MobileTagEditViewProps) {
   const description = draftDescription ?? tag?.description ?? '';
   const color = draftColor !== undefined ? draftColor : (tag?.color ?? null);
 
-  const header = (title: string) => (
-    <MobilePageHeader
-      title={title}
-      leftContent={<MobileBackButton onPress={goBack} />}
-    />
-  );
-
   if (!isNew && !tag) {
     return (
-      <Page header={header(t('Edit tag'))}>
-        <View style={{ paddingTop: 40, alignItems: 'center' }}>
-          <Text style={{ color: theme.pageTextSubdued, fontSize: 15 }}>
-            {isPlaceholderData ? (
-              <Trans>Loading…</Trans>
-            ) : (
-              <Trans>This tag no longer exists.</Trans>
-            )}
-          </Text>
-        </View>
-      </Page>
+      <FormPage title={t('Edit tag')} onBack={goBack}>
+        <FormPageNote>
+          {isPlaceholderData ? (
+            <Trans>Loading…</Trans>
+          ) : (
+            <Trans>This tag no longer exists.</Trans>
+          )}
+        </FormPageNote>
+      </FormPage>
     );
   }
 
@@ -193,128 +172,80 @@ export function MobileTagEditView({ tagId }: MobileTagEditViewProps) {
   const shownName = tag ? tag.tag : name;
 
   return (
-    <Page header={header(isNew ? t('New tag') : t('Edit tag'))}>
-      <View
-        style={{
-          // The page scrolls; the form never squeezes its fields to fit.
-          flexShrink: 0,
-          paddingBottom: `calc(${PAGE_FOOT} + 24px)`,
-        }}
-      >
-        <View
-          style={{
-            paddingTop: 20,
-            alignItems: 'center',
-            minHeight: 44,
-            justifyContent: 'center',
-          }}
-        >
+    <FormPage
+      title={isNew ? t('New tag') : t('Edit tag')}
+      onBack={goBack}
+      onSave={onSave}
+      saveLabel={isNew ? <Trans>Add tag</Trans> : <Trans>Save</Trans>}
+      isSaveDisabled={!canSave}
+      head={
+        <View style={{ alignItems: 'center', minHeight: 34 }}>
           <span
             className={getTagCSS(tag ? tag.tag : '', { color })}
-            style={{ fontSize: 16, fontWeight: 500, maxWidth: '100%' }}
+            style={{ fontSize: 19, fontWeight: 600, maxWidth: '100%' }}
           >
             #{shownName || t('New tag')}
           </span>
         </View>
-
-        <FieldLabel title={t('Name')} />
-        <InputField
-          aria-label={t('Name')}
-          style={{ height: 44 }}
-          placeholder={t('New tag')}
-          value={shownName}
-          disabled={!isNew}
-          autoFocus={isNew}
-          aria-invalid={
-            nameProblem === 'invalid' || nameProblem === 'duplicate'
-              ? true
-              : undefined
-          }
-          onChangeValue={value => setName(stripTagWhitespace(value))}
-          onEnter={onSave}
-        />
-        {nameProblem === 'invalid' && (
-          <Text style={FIELD_ERROR_STYLE}>
-            <Trans>A tag name cannot contain # or spaces.</Trans>
-          </Text>
-        )}
-        {nameProblem === 'duplicate' && (
-          <Text style={FIELD_ERROR_STYLE}>
-            <Trans>A tag with this name already exists.</Trans>
-          </Text>
-        )}
-
-        <FieldLabel title={t('Description')} />
-        <InputField
-          aria-label={t('Description')}
-          style={{ height: 44 }}
-          placeholder={t('Tag description')}
-          value={description}
-          onChangeValue={setDraftDescription}
-          onEnter={onSave}
-        />
-
-        <FieldLabel title={t('Color')} />
+      }
+    >
+      <InputField
+        aria-label={t('Name')}
+        tile={<IconTile look={{ glyph: 'tag', color: color ?? TAG_COLOR }} />}
+        placeholder={t('Name')}
+        value={shownName}
+        disabled={!isNew}
+        autoFocus={isNew}
+        aria-invalid={
+          nameProblem === 'invalid' || nameProblem === 'duplicate'
+            ? true
+            : undefined
+        }
+        onChangeValue={value => setName(stripTagWhitespace(value))}
+        onEnter={onSave}
+      />
+      {nameProblem === 'invalid' && (
+        <Text style={FIELD_ERROR_STYLE}>
+          <Trans>A tag name cannot contain # or spaces.</Trans>
+        </Text>
+      )}
+      {nameProblem === 'duplicate' && (
+        <Text style={FIELD_ERROR_STYLE}>
+          <Trans>A tag with this name already exists.</Trans>
+        </Text>
+      )}
+      <InputField
+        aria-label={t('Description')}
+        tile={<IconTile look={FIELD_LOOK.note} />}
+        placeholder={t('Description')}
+        value={description}
+        onChangeValue={setDraftDescription}
+        onEnter={onSave}
+      />
+      <View
+        role="group"
+        aria-label={t('Color')}
+        style={{ flexShrink: 0, padding: '10px 12px 14px' }}
+      >
         <TagColorField
           value={color}
           onChange={setDraftColor}
           allowDefault={isNew}
         />
-
-        <View style={{ margin: '28px 8px 0' }}>
-          <Button
-            variant="primary"
-            onPress={onSave}
-            isDisabled={!canSave}
-            style={{ minHeight: 44 }}
-          >
-            {isNew ? <Trans>Add tag</Trans> : <Trans>Save</Trans>}
-          </Button>
-        </View>
-
-        {tag && (
-          <View style={{ gap: 10, marginTop: 28 }}>
-            <Button
-              variant="bare"
-              onPress={onViewTransactions}
-              style={{ ...ACTION_BUTTON_STYLE, color: theme.pageText }}
-            >
-              <Text>
-                <Trans>View Transactions</Trans>
-              </Text>
-              <SvgArrowThinRight style={{ width: 10, height: 10 }} />
-            </Button>
-            <Button
-              variant="bare"
-              onPress={onToggleHidden}
-              style={{ ...ACTION_BUTTON_STYLE, color: theme.pageText }}
-            >
-              {tag.hidden ? <Trans>Unhide tag</Trans> : <Trans>Hide tag</Trans>}
-            </Button>
-            <Button
-              variant="bare"
-              onPress={onDelete}
-              style={{ ...ACTION_BUTTON_STYLE, color: theme.errorText }}
-            >
-              <Trans>Delete tag</Trans>
-            </Button>
-            {tag.hidden && (
-              <Text
-                style={{
-                  fontSize: 13,
-                  color: theme.pageTextSubdued,
-                  padding: `0 ${styles.mobileEditingPadding}px`,
-                }}
-              >
-                <Trans>
-                  Hidden tags only appear in this list when 'Show hidden tags'
-                  is on.
-                </Trans>
-              </Text>
-            )}
-          </View>
-        )}
       </View>
-    </Page>
+      {tag && (
+        <>
+          <PressLine look={FIELD_LOOK.entries} onPress={onViewTransactions}>
+            <Trans>View Transactions</Trans>
+          </PressLine>
+          <PressLine look={FIELD_LOOK.hide} onPress={onToggleHidden}>
+            {tag.hidden ? <Trans>Unhide tag</Trans> : <Trans>Hide tag</Trans>}
+          </PressLine>
+          <PressLine look={FIELD_LOOK.remove} onPress={onDelete}>
+            <Trans>Delete tag</Trans>
+          </PressLine>
+        </>
+      )}
+    </FormPage>
   );
 }

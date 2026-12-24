@@ -1,4 +1,5 @@
-import { enUS } from 'date-fns/locale';
+import type { RecurConfig } from '@actual-app/core/types/models';
+import { enUS, ptBR } from 'date-fns/locale';
 import i18next from 'i18next';
 
 import { getRecurringDescription } from '#util/schedule';
@@ -346,5 +347,31 @@ describe('getRecurringDescription', () => {
         enUS,
       ),
     ).toBe('Every 2 weeks on Monday, 2 times (before weekend)');
+  });
+
+  it('writes the days the way Portuguese does', () => {
+    const describeIn = (config: RecurConfig) =>
+      getRecurringDescription(config, 'dd/MM/yyyy', ptBR);
+
+    expect(describeIn({ start: '2026-12-08', frequency: 'monthly' })).toBe(
+      'Every month on the 8',
+    );
+    // The first alone is an ordinal.
+    expect(describeIn({ start: '2026-12-01', frequency: 'monthly' })).toBe(
+      'Every month on the 1º',
+    );
+    expect(
+      describeIn({
+        start: '2026-12-08',
+        frequency: 'monthly',
+        patterns: [
+          { type: 'day', value: 15 },
+          { type: 'day', value: 30 },
+        ],
+      }),
+    ).toBe('Every month on the 15 and 30');
+    expect(describeIn({ start: '2026-12-08', frequency: 'yearly' })).toBe(
+      'Every year on 8 dez',
+    );
   });
 });

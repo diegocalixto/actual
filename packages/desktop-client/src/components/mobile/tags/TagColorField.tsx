@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
+import { Input } from '@actual-app/components/input';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
-import { InputField } from '#components/mobile/MobileForms';
+import { formSkinClass } from '#components/kit/FormLine';
+import { LineIcon } from '#components/kit/LineIcon';
 
 import { isValidTagColor } from './tagRules';
 
@@ -67,77 +69,36 @@ export function TagColorField({
   return (
     // Never shrunk by the form's column: a squeezed swatch grid let the field
     // below cover its last row on a 375px-wide phone.
-    <View style={{ gap: 12, flexShrink: 0 }}>
-      {allowDefault && (
-        <Button
-          variant="bare"
-          aria-pressed={value === null}
-          onPress={() => choose(null)}
-          style={{
-            minHeight: SWATCH_SIZE,
-            margin: '0 8px',
-            justifyContent: 'flex-start',
-            gap: 10,
-            paddingLeft: 10,
-            border: `1px solid ${
-              value === null ? theme.formInputBorderSelected : theme.tableBorder
-            }`,
-            backgroundColor: theme.tableBackground,
-            color: theme.pageText,
-          }}
-        >
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: 12,
-              backgroundColor: theme.noteTagBackground,
-              border: `1px solid ${theme.tableBorder}`,
-            }}
-          />
-          <Text>
-            <Trans>Default color</Trans>
-          </Text>
-        </Button>
-      )}
+    <View className={formSkinClass} style={{ gap: 16, flexShrink: 0 }}>
       <View
         style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          flexShrink: 0,
-          gap: 8,
-          margin: '0 8px',
+          display: 'grid',
+          gridTemplateColumns: `repeat(auto-fill, minmax(${SWATCH_SIZE + 8}px, 1fr))`,
+          justifyItems: 'center',
+          gap: '12px 0',
         }}
       >
-        {TAG_COLORS.map(color => {
-          const isSelected = value?.toUpperCase() === color;
-          return (
-            <Button
-              key={color}
-              variant="bare"
-              aria-label={color}
-              aria-pressed={isSelected}
-              onPress={() => choose(color)}
-              style={({ isPressed }) => ({
-                width: SWATCH_SIZE,
-                height: SWATCH_SIZE,
-                minWidth: SWATCH_SIZE,
-                padding: 0,
-                borderRadius: 8,
-                backgroundColor: color,
-                opacity: isPressed ? 0.8 : 1,
-                boxShadow: isSelected
-                  ? `0 0 0 3px ${theme.tableBackground}, 0 0 0 5px ${theme.pageText}`
-                  : 'inset 0 0 0 1px rgba(0, 0, 0, 0.1)',
-              })}
-            />
-          );
-        })}
+        {allowDefault && (
+          <Swatch
+            label={t('Default color')}
+            color={theme.noteTagBackground}
+            isSelected={value === null}
+            onPress={() => choose(null)}
+          />
+        )}
+        {TAG_COLORS.map(color => (
+          <Swatch
+            key={color}
+            label={color}
+            color={color}
+            isSelected={value?.toUpperCase() === color}
+            onPress={() => choose(color)}
+          />
+        ))}
       </View>
-      <View>
-        <InputField
+      <View style={{ gap: 6 }}>
+        <Input
           aria-label={t('Hex color')}
-          style={{ height: 44 }}
           placeholder="#RRGGBB"
           value={shownHex}
           aria-invalid={isHexInvalid || undefined}
@@ -150,19 +111,45 @@ export function TagColorField({
           }}
         />
         {isHexInvalid && (
-          <Text
-            style={{
-              color: theme.errorText,
-              fontSize: 13,
-              marginTop: 5,
-              padding: '0 8px',
-            }}
-          >
+          <Text style={{ color: theme.errorText, fontSize: 13.5 }}>
             <Trans>Use a six-digit hex color, like #690CB0.</Trans>
           </Text>
         )}
       </View>
     </View>
+  );
+}
+
+function Swatch({
+  label,
+  color,
+  isSelected,
+  onPress,
+}: {
+  label: string;
+  color: string;
+  isSelected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Button
+      variant="bare"
+      aria-label={label}
+      aria-pressed={isSelected}
+      onPress={onPress}
+      style={({ isPressed }) => ({
+        width: SWATCH_SIZE,
+        height: SWATCH_SIZE,
+        minWidth: SWATCH_SIZE,
+        padding: 0,
+        borderRadius: 999,
+        color: '#ffffff',
+        backgroundColor: color,
+        opacity: isPressed ? 0.8 : 1,
+      })}
+    >
+      {isSelected && <LineIcon name="check" size={22} weight={3} />}
+    </Button>
   );
 }
 

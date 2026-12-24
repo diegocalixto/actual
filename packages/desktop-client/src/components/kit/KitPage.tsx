@@ -14,7 +14,7 @@ import { MobilePageHeader, Page } from '#components/Page';
 import { useRegionalFormatKey } from '#components/v2lab/LabStyle';
 import { useNavigate } from '#hooks/useNavigate';
 
-import { KIT_CLASS, kitChrome } from './KitStyle';
+import { KIT_CLASS, kitChrome, spokenOnlyClass } from './KitStyle';
 import { IconButton, PlaceHead } from './PlaceHead';
 import { PLACE_COLORS } from './places';
 import type { PlaceId } from './places';
@@ -153,18 +153,6 @@ export function KitPage({
     </main>
   );
 }
-
-/** Heard and never seen: the figure at the top of Início needs no title. */
-const spokenOnlyClass = css({
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  margin: -1,
-  padding: 0,
-  overflow: 'hidden',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-});
 
 /**
  * Two independent columns on the desktop, one after the other on a phone. Each

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
 import { getNormalisedString } from '@actual-app/core/shared/normalisation';
-import type { PayeeEntity, RuleEntity } from '@actual-app/core/types/models';
+import type { PayeeEntity } from '@actual-app/core/types/models';
 
 import { ToolPage } from '#components/tools/ToolPage';
 import { useNavigate } from '#hooks/useNavigate';
@@ -14,6 +14,7 @@ import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
 import { PayeesList } from './PayeesList';
+import { useOpenPayeeRules } from './useOpenPayeeRules';
 
 export function MobilePayeesPage() {
   const { t } = useTranslation();
@@ -38,43 +39,7 @@ export function MobilePayeesPage() {
     [navigate],
   );
 
-  const handlePayeeRuleAction = useCallback(
-    async (payee: PayeeEntity) => {
-      // View associated rules for the payee
-      if ((ruleCounts.get(payee.id) ?? 0) > 0) {
-        try {
-          const associatedRules: RuleEntity[] = await send('payees-get-rules', {
-            id: payee.id,
-          });
-          const ruleIds = associatedRules.map(rule => rule.id).join(',');
-          void navigate(`/rules?visible-rules=${ruleIds}`);
-          return;
-        } catch (error) {
-          console.error('Failed to fetch payee rules:', error);
-          // Fallback to general rules page
-          void navigate('/rules');
-          return;
-        }
-      }
-
-      // Create a new rule for the payee
-      void navigate('/rules/new', {
-        state: {
-          rule: {
-            conditions: [
-              {
-                field: 'payee',
-                op: 'is',
-                value: payee.id,
-                type: 'id',
-              },
-            ],
-          },
-        },
-      });
-    },
-    [navigate, ruleCounts],
-  );
+  const openPayeeRules = useOpenPayeeRules();
 
   const handlePayeeDelete = useCallback(
     async (payee: PayeeEntity) => {
@@ -115,7 +80,7 @@ export function MobilePayeesPage() {
         isLoading={isPending}
         onPayeePress={handlePayeePress}
         onPayeeDelete={handlePayeeDelete}
-        onPayeeRuleAction={handlePayeeRuleAction}
+        onPayeeRuleAction={payee => void openPayeeRules(payee)}
       />
     </ToolPage>
   );

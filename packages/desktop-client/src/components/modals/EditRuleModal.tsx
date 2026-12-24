@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { theme } from '@actual-app/components/theme';
 import type { NewRuleEntity, RuleEntity } from '@actual-app/core/types/models';
 
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
@@ -35,13 +34,9 @@ export function EditRuleModal({
             onCancel={() => state.close()}
             style={{
               maxWidth: '100%',
-              width: 900,
-              height: '80vh',
-              flexGrow: 0,
-              flexShrink: 0,
-              flexBasis: 'auto',
+              width: 760,
+              maxHeight: '78vh',
               overflow: 'hidden',
-              color: theme.pageTextLight,
             }}
           />
         </>

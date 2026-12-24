@@ -6,36 +6,24 @@ import { SvgArrowsSynchronize } from '@actual-app/components/icons/v2';
 import { theme } from '@actual-app/components/theme';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { TransactionEntity } from '@actual-app/core/types/models';
-import {
-  format as formatDate,
-  isValid as isDateValid,
-  parseISO,
-} from 'date-fns';
 
 import { FinancialText } from '#components/FinancialText';
 import { Cell, Field, Row, SelectCell, Table } from '#components/table';
 import { DisplayId } from '#components/util/DisplayId';
 import { useAccount } from '#hooks/useAccount';
 import { useCategory } from '#hooks/useCategory';
-import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import type { FormatType } from '#hooks/useFormat';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
+import { formatDay } from '#insights/format';
 
-function serializeTransaction(
-  transaction: TransactionEntity,
-  dateFormat: string,
-): TransactionEntity {
-  let { date } = transaction;
-
-  if (!isDateValid(parseISO(date))) {
-    date = monthUtils.currentDay();
-  }
-
-  return {
-    ...transaction,
-    date: formatDate(parseISO(date), dateFormat),
-  };
+/** "8 dez", and the year where it is not this one. */
+function dayOf(date: string): string {
+  const day = formatDay(date);
+  const year = monthUtils.getYear(date);
+  return year === monthUtils.getYear(monthUtils.currentDay())
+    ? day
+    : `${day} ${year}`;
 }
 
 type TransactionRowProps = {
@@ -43,7 +31,6 @@ type TransactionRowProps = {
   fields: string[];
   selected: boolean;
   format: (value: unknown, type: FormatType) => string;
-  index: number;
 };
 
 function TransactionRow({
@@ -51,7 +38,6 @@ function TransactionRow({
   fields,
   selected,
   format,
-  index,
 }: TransactionRowProps) {
   const { t } = useTranslation();
 
@@ -66,9 +52,7 @@ function TransactionRow({
         color: theme.tableText,
         backgroundColor: selected
           ? theme.tableRowBackgroundHighlight
-          : index % 2 === 0
-            ? theme.tableBackground
-            : theme.tableRowBackgroundAlternate,
+          : theme.tableBackground,
       }}
     >
       <SelectCell
@@ -88,7 +72,7 @@ function TransactionRow({
           case 'date':
             return (
               <Field key={i} width={100}>
-                {transaction.date}
+                {dayOf(transaction.date)}
               </Field>
             );
           case 'imported_payee':
@@ -179,24 +163,18 @@ export function SimpleTransactionsTable({
   style,
 }: SimpleTransactionsTableProps) {
   const format = useFormat();
-  const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const selectedItems = useSelectedItems();
   const dispatchSelected = useSelectedDispatch();
   const memoFields = useMemo(() => fields, [fields]);
 
-  const serializedTransactions = useMemo(() => {
-    return transactions.map(trans => serializeTransaction(trans, dateFormat));
-  }, [transactions, dateFormat]);
-
   const renderItem = useCallback(
-    ({ item, index }: { item: TransactionEntity; index: number }) => {
+    ({ item }: { item: TransactionEntity }) => {
       return (
         <TransactionRow
           transaction={item}
           fields={memoFields}
           selected={selectedItems && selectedItems.has(item.id)}
           format={format}
-          index={index}
         />
       );
     },
@@ -207,7 +185,7 @@ export function SimpleTransactionsTable({
     <Table
       style={style}
       backgroundColor={theme.tableBackground}
-      items={serializedTransactions}
+      items={[...transactions]}
       renderEmpty={renderEmpty}
       headers={
         <>

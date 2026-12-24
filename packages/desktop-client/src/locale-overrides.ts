@@ -54,9 +54,22 @@ export const localeOverrides: Record<string, Record<string, string>> = {
 
     // Schedules — edit form.
     'Upcoming length': 'Antecedência',
-    'Use global default': 'Usar padrão global',
-    'How far in advance this schedule appears as upcoming':
-      'Com quanta antecedência este agendamento aparece como próximo',
+    'Edit as rule': 'Editar como regra',
+    'New schedule': 'Novo agendamento',
+    'is exactly': 'valor exato',
+    'is approximately': 'valor aproximado',
+    '1 day': '1 dia',
+    '1 week': '1 semana',
+    '2 weeks': '2 semanas',
+    'End of the current month': 'Fim deste mês',
+
+    // Rules — edit form.
+    'Vale para {{count}} lançamentos_one': 'Vale para {{count}} lançamento',
+    'Vale para {{count}} lançamentos_many': 'Vale para {{count}} lançamentos',
+    'Vale para {{count}} lançamentos_other': 'Vale para {{count}} lançamentos',
+    'Split into multiple transactions': 'Dividir em partes',
+    'Add another split': 'Mais uma parte',
+    'Apply to all': 'Vale para o todo',
 
     // Settings — theme custom CSS indicator.
     'Custom CSS is active': 'CSS personalizado ativo',
@@ -1828,6 +1841,10 @@ export const localeOverrides: Record<string, Record<string, string>> = {
     Description: 'Descrição',
     'Every month on the {{dateFormatted}}':
       'Todo mês, no dia {{dateFormatted}}',
+    'Every month on the {{range}}': 'Todo mês: {{range}}',
+    'Every {{interval}} months on the {{range}}':
+      'A cada {{interval}} meses: {{range}}',
+    'Every year on {{dateFormatted}}': 'Todo ano, em {{dateFormatted}}',
     'Filter schedules…': 'Filtrar agendamentos…',
     'First day of the week': 'Primeiro dia da semana',
     Sunday: 'Domingo',

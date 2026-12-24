@@ -29,6 +29,22 @@ function makeNumberSuffix(num: number, locale: Locale) {
   return monthUtils.format(new Date(2020, 0, num, 12), 'do', locale);
 }
 
+/** The day of a month: in Portuguese only the first is an ordinal. */
+function dayOfMonth(num: number, locale: Locale) {
+  return locale?.code === 'pt-BR' && num !== 1
+    ? String(num)
+    : makeNumberSuffix(num, locale);
+}
+
+/** "Dec 8th", which Portuguese writes the other way round: "8 dez". */
+function dayOfYear(date: string, locale: Locale) {
+  return monthUtils.format(
+    date,
+    locale?.code === 'pt-BR' ? 'd LLL' : 'LLL do',
+    locale,
+  );
+}
+
 function prettyDayName(day) {
   const days = {
     SU: t('Sunday'),
@@ -136,7 +152,7 @@ export function getRecurringDescription(
               strs.push(t('last day'));
             } else {
               // Example: 15th day
-              strs.push(makeNumberSuffix(pattern.value, locale));
+              strs.push(dayOfMonth(pattern.value, locale));
             }
           } else {
             const dayName = isSameDay ? '' : ' ' + prettyDayName(pattern.type);
@@ -172,15 +188,17 @@ export function getRecurringDescription(
               })
             : t('Every month on the {{range}}', { range });
       } else {
+        const dateFormatted = dayOfMonth(
+          Number(monthUtils.format(config.start, 'd')),
+          locale,
+        );
         desc =
           interval !== 1
             ? t(`Every {{interval}} months on the {{dateFormatted}}`, {
                 interval,
-                dateFormatted: monthUtils.format(config.start, 'do', locale),
+                dateFormatted,
               })
-            : t('Every month on the {{dateFormatted}}', {
-                dateFormatted: monthUtils.format(config.start, 'do', locale),
-              });
+            : t('Every month on the {{dateFormatted}}', { dateFormatted });
       }
       break;
 
@@ -189,10 +207,10 @@ export function getRecurringDescription(
         interval !== 1
           ? t(`Every {{interval}} years on {{dateFormatted}}`, {
               interval,
-              dateFormatted: monthUtils.format(config.start, 'LLL do', locale),
+              dateFormatted: dayOfYear(config.start, locale),
             })
           : t('Every year on {{dateFormatted}}', {
-              dateFormatted: monthUtils.format(config.start, 'LLL do', locale),
+              dateFormatted: dayOfYear(config.start, locale),
             });
       break;
 

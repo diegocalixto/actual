@@ -1,4 +1,4 @@
-import { LOOK, lookForCategory, lookForMerchant } from './looks';
+import { FIELD_LOOK, LOOK, lookForCategory, lookForMerchant } from './looks';
 import { PLACE_COLORS } from './places';
 
 /** WCAG 2.1 relative luminance of "#rrggbb". */
@@ -30,7 +30,7 @@ const WHITE = [255, 255, 255];
 const CANVAS = channelsOf('#070a10');
 
 describe('the colours of the drawings', () => {
-  it.each(Object.entries(LOOK))(
+  it.each([...Object.entries(LOOK), ...Object.entries(FIELD_LOOK)])(
     '%s carries white and stands out on the ground',
     (_, { color }) => {
       expect(contrast(lightest(color), WHITE)).toBeGreaterThanOrEqual(3);

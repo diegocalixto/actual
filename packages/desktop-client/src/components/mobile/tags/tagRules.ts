@@ -9,6 +9,9 @@ const TAG_NAME_PATTERN = /^[^#\s]+$/;
 /** A six-digit hex colour, the only form the tag colour is stored in. */
 const TAG_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
+/** For a tag no colour was chosen for. */
+export const TAG_COLOR = '#a8527f';
+
 /** Whitespace is never part of a tag; the desktop strips it as you type. */
 export function stripTagWhitespace(value: string) {
   return value.replace(/\s/g, '');

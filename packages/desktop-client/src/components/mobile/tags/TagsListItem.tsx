@@ -12,8 +12,7 @@ import { IconTile } from '#components/kit/IconTile';
 import { RowContent } from '#components/kit/ListRow';
 import { ActionableGridListItem } from '#components/mobile/ActionableGridListItem';
 
-/** For a tag no colour was chosen for. */
-const TAG_COLOR = '#a8527f';
+import { TAG_COLOR } from './tagRules';
 
 type TagsListItemProps = {
   onToggleHidden: () => void;

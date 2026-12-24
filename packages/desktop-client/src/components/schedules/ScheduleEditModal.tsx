@@ -2,8 +2,7 @@
 import React, { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SpaceBetween } from '@actual-app/components/space-between';
+import { View } from '@actual-app/components/view';
 import { send, sendCatch } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
@@ -13,6 +12,7 @@ import type {
 } from '@actual-app/core/types/models';
 
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
+import { KitButton } from '#components/kit/KitButton';
 import { usePayeesById } from '#hooks/usePayees';
 import { useScheduleEdit } from '#hooks/useScheduleEdit';
 import { useSelected } from '#hooks/useSelected';
@@ -22,7 +22,13 @@ import { aqlQuery } from '#queries/aqlQuery';
 import { useDispatch } from '#redux';
 
 import { updateScheduleConditions } from './schedule-edit-utils';
-import { ScheduleEditForm } from './ScheduleEditForm';
+import { ScheduleAdvanced } from './ScheduleAdvanced';
+import {
+  isRepeating,
+  ScheduleEditForm,
+  ScheduleFormError,
+} from './ScheduleEditForm';
+import { ScheduleTransactions } from './ScheduleTransactions';
 
 type ScheduleEditModalProps = Extract<
   ModalType,
@@ -209,59 +215,67 @@ export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
   const payee =
     payees && state.fields.payee ? payees[state.fields.payee] : null;
   // This is derived from the date
-  const repeats =
-    state.fields.date && typeof state.fields.date !== 'string'
-      ? !!state.fields.date.frequency
-      : false;
+  const repeats = isRepeating(state.fields.date);
   return (
-    <Modal name="schedule-edit">
+    <Modal
+      name="schedule-edit"
+      containerProps={{ style: { width: 640, maxWidth: '90vw' } }}
+    >
       {({ state: modalState }) => (
         <>
           <ModalHeader
-            title={
-              payee
-                ? t(`Schedule: {{name}}`, { name: payee.name })
-                : t('Schedule')
-            }
+            title={state.fields.name || payee?.name || t('Schedule')}
             rightContent={
               <ModalCloseButton onPress={() => modalState.close()} />
             }
           />
-          <ScheduleEditForm
-            fields={state.fields}
-            dispatch={dispatch}
-            upcomingDates={state.upcomingDates}
-            repeats={repeats}
-            schedule={schedule}
-            adding={adding}
-            isCustom={state.isCustom ?? false}
-            onEditRule={onEditRule}
-            transactions={state.transactions}
-            transactionsMode={state.transactionsMode}
-            error={state.error}
-            selectedInst={selectedInst}
-            onSwitchTransactions={onSwitchTransactions}
-            onLinkTransactions={onLinkTransactions}
-            onUnlinkTransactions={onUnlinkTransactions}
-          />
+          <View style={{ overflow: 'auto', gap: 14, padding: '10px 8px 0' }}>
+            <ScheduleEditForm
+              fields={state.fields}
+              dispatch={dispatch}
+              upcomingDates={state.upcomingDates}
+              repeats={repeats}
+            />
+            <ScheduleAdvanced
+              fields={state.fields}
+              dispatch={dispatch}
+              onEditRule={
+                !adding && schedule.rule
+                  ? () => void onEditRule(schedule.rule)
+                  : undefined
+              }
+            />
+            <ScheduleTransactions
+              adding={adding}
+              transactions={state.transactions}
+              transactionsMode={state.transactionsMode}
+              selectedInst={selectedInst}
+              onSwitchTransactions={onSwitchTransactions}
+              onLinkTransactions={ids => onLinkTransactions(ids, schedule.id)}
+              onUnlinkTransactions={onUnlinkTransactions}
+            />
+            <ScheduleFormError error={state.error} />
+          </View>
 
-          <SpaceBetween
+          <View
             style={{
-              marginTop: 20,
+              flexShrink: 0,
+              flexDirection: 'row',
               justifyContent: 'flex-end',
-              alignItems: 'center',
+              gap: 10,
+              marginTop: 18,
             }}
           >
-            <Button onPress={() => modalState.close()}>
+            <KitButton onPress={() => modalState.close()}>
               <Trans>Cancel</Trans>
-            </Button>
-            <Button
-              variant="primary"
-              onPress={() => onSave(() => modalState.close())}
+            </KitButton>
+            <KitButton
+              look="solid"
+              onPress={() => void onSave(() => modalState.close())}
             >
               {adding ? t('Add') : t('Save')}
-            </Button>
-          </SpaceBetween>
+            </KitButton>
+          </View>
         </>
       )}
     </Modal>

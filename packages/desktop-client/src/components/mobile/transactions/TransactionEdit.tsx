@@ -67,7 +67,7 @@ import {
 } from 'date-fns';
 
 import { BankTile, IconTile } from '#components/kit/IconTile';
-import type { Look } from '#components/kit/looks';
+import { FIELD_LOOK } from '#components/kit/looks';
 import { PlaceHead } from '#components/kit/PlaceHead';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import {
@@ -193,15 +193,6 @@ const dropdownChevron = (
     style={{ color: theme.pageTextSubdued, marginRight: 8 }}
   />
 );
-
-/** The lines of the form that are neither a place, a category nor a bank. */
-const LINE_LOOKS = {
-  date: { glyph: 'calendar', color: '#2e7bd1' },
-  note: { glyph: 'note', color: '#a87205' },
-  cleared: { glyph: 'check', color: '#23925a' },
-  split: { glyph: 'split', color: '#5c6b82' },
-  remove: { glyph: 'trash', color: '#c93a43' },
-} as const satisfies Record<string, Look>;
 
 const LOCATION_BUTTON_STYLE = {
   width: 40,
@@ -1345,7 +1336,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
           <InputField
             type="date"
             aria-label={t('Date')}
-            tile={<IconTile look={LINE_LOOKS.date} />}
+            tile={<IconTile look={FIELD_LOOK.date} />}
             disabled={
               !!editingField &&
               editingField !== getFieldName(transaction.id, 'date')
@@ -1370,7 +1361,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             <InputField
               ref={noteRef}
               aria-label={t('Notes')}
-              tile={<IconTile look={LINE_LOOKS.note} />}
+              tile={<IconTile look={FIELD_LOOK.note} />}
               iconEnd={<NoteInsertHashButton noteRef={noteRef} />}
               placeholder={t('Add a note (optional)')}
               disabled={
@@ -1396,7 +1387,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               alignItems: 'center',
             }}
           >
-            <IconTile look={LINE_LOOKS.cleared} />
+            <IconTile look={FIELD_LOOK.cleared} />
             <label
               htmlFor={transaction.reconciled ? 'Reconciled' : 'cleared'}
               style={{ flex: 1, fontSize: 16.5, fontWeight: 600 }}
@@ -1416,7 +1407,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
 
           {transaction.amount !== 0 && childTransactions.length === 0 && (
             <TapField
-              tile={<IconTile look={LINE_LOOKS.split} />}
+              tile={<IconTile look={FIELD_LOOK.split} />}
               value={t('Split')}
               isDisabled={!!editingField}
               onPress={() => onSplit(transaction.id)}
@@ -1425,7 +1416,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
 
           {!isAdding && (
             <TapField
-              tile={<IconTile look={LINE_LOOKS.remove} />}
+              tile={<IconTile look={FIELD_LOOK.remove} />}
               value={t('Delete transaction')}
               onPress={() => onDeleteInner(transaction.id)}
             />

@@ -1,237 +1,75 @@
-import React, { useState } from 'react';
-import type { ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import React from 'react';
+import { Trans } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SvgQuestion } from '@actual-app/components/icons/v1';
-import { SpaceBetween } from '@actual-app/components/space-between';
-import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
-import { Tooltip } from '@actual-app/components/tooltip';
+import { SwitchLine } from '#components/kit/FormLine';
+import { FIELD_LOOK } from '#components/kit/looks';
 
-import { LabeledCheckbox } from '#components/forms/LabeledCheckbox';
-import { ToggleField } from '#components/mobile/MobileForms';
+import type { useBankSyncAccountSettings } from './useBankSyncAccountSettings';
 
-type CheckboxOptionProps = {
-  id: string;
-  checked: boolean;
-  onChange: () => void;
-  disabled?: boolean;
-  helpMode?: 'desktop' | 'mobile';
-  children: ReactNode;
-};
-
-function CheckboxOption({
-  id,
-  checked,
-  onChange,
-  disabled,
-  helpMode = 'desktop',
-  children,
-}: CheckboxOptionProps) {
-  if (helpMode === 'mobile') {
-    return (
-      <SpaceBetween
-        style={{
-          marginBottom: 5,
-          justifyContent: 'space-between',
-          width: '100%',
-        }}
-      >
-        <Text>{children}</Text>
-        <ToggleField
-          id={id}
-          isOn={checked}
-          onToggle={onChange}
-          isDisabled={disabled}
-        />
-      </SpaceBetween>
-    );
-  }
-
-  return (
-    <LabeledCheckbox
-      id={id}
-      checked={checked}
-      onChange={onChange}
-      disabled={disabled}
-    >
-      {children}
-    </LabeledCheckbox>
-  );
-}
-
-type CheckboxOptionWithHelpProps = {
-  id: string;
-  checked: boolean;
-  onChange: () => void;
-  disabled?: boolean;
-  helpText: string;
-  helpMode: 'desktop' | 'mobile';
-  children: ReactNode;
-};
-
-function CheckboxOptionWithHelp({
-  id,
-  checked,
-  onChange,
-  disabled,
-  helpText,
-  helpMode,
-  children,
-}: CheckboxOptionWithHelpProps) {
-  const { t } = useTranslation();
-  const [showHelp, setShowHelp] = useState(false);
-
-  if (helpMode === 'desktop') {
-    return (
-      <LabeledCheckbox
-        id={id}
-        checked={checked}
-        onChange={onChange}
-        disabled={disabled}
-      >
-        <Tooltip content={helpText}>
-          <SpaceBetween gap={5}>
-            <Text>{children}</Text>
-            <SvgQuestion height={12} width={12} cursor="pointer" />
-          </SpaceBetween>
-        </Tooltip>
-      </LabeledCheckbox>
-    );
-  }
-
-  return (
-    <SpaceBetween
-      direction="vertical"
-      gap={5}
-      style={{ marginBottom: 5, width: '100%' }}
-    >
-      <SpaceBetween style={{ justifyContent: 'space-between', width: '100%' }}>
-        <SpaceBetween gap={5}>
-          <Text>{children}</Text>
-          <Button
-            variant="bare"
-            aria-label={t('Help')}
-            onPress={() => setShowHelp(!showHelp)}
-            style={{
-              padding: 0,
-              height: 'auto',
-              minHeight: 'auto',
-            }}
-          >
-            <SvgQuestion height={12} width={12} />
-          </Button>
-        </SpaceBetween>
-        <ToggleField
-          id={id}
-          isOn={checked}
-          onToggle={onChange}
-          isDisabled={disabled}
-        />
-      </SpaceBetween>
-      {showHelp && (
-        <Text
-          style={{
-            fontSize: 13,
-            color: theme.pageTextSubdued,
-          }}
-        >
-          {helpText}
-        </Text>
-      )}
-    </SpaceBetween>
-  );
-}
-
-type BankSyncCheckboxOptionsProps = {
-  importPending: boolean;
-  setImportPending: (value: boolean) => void;
-  importNotes: boolean;
-  setImportNotes: (value: boolean) => void;
-  reimportDeleted: boolean;
-  setReimportDeleted: (value: boolean) => void;
-  importTransactions: boolean;
-  setImportTransactions: (value: boolean) => void;
-  updateDates: boolean;
-  setUpdateDates: (value: boolean) => void;
-  helpMode?: 'desktop' | 'mobile';
-};
-
+/** What is brought from the bank, and what is made of it. */
 export function BankSyncCheckboxOptions({
-  importPending,
-  setImportPending,
-  importNotes,
-  setImportNotes,
-  reimportDeleted,
-  setReimportDeleted,
-  importTransactions,
-  setImportTransactions,
-  updateDates,
-  setUpdateDates,
-  helpMode = 'desktop',
-}: BankSyncCheckboxOptionsProps) {
-  const { t } = useTranslation();
-
+  settings: {
+    importPending,
+    setImportPending,
+    importNotes,
+    setImportNotes,
+    reimportDeleted,
+    setReimportDeleted,
+    importTransactions,
+    setImportTransactions,
+    updateDates,
+    setUpdateDates,
+  },
+}: {
+  settings: ReturnType<typeof useBankSyncAccountSettings>;
+}) {
   return (
     <>
-      <CheckboxOption
+      <SwitchLine
+        look={FIELD_LOOK.entries}
         id="form_pending"
-        checked={importPending}
-        onChange={() => setImportPending(!importPending)}
-        disabled={!importTransactions}
-        helpMode={helpMode}
+        isOn={importPending}
+        isDisabled={!importTransactions}
+        onToggle={setImportPending}
       >
-        <Trans>Import pending transactions</Trans>
-      </CheckboxOption>
-
-      <CheckboxOption
+        <Trans>Trazer as compras pendentes</Trans>
+      </SwitchLine>
+      <SwitchLine
+        look={FIELD_LOOK.note}
         id="form_notes"
-        checked={importNotes}
-        onChange={() => setImportNotes(!importNotes)}
-        disabled={!importTransactions}
-        helpMode={helpMode}
+        isOn={importNotes}
+        isDisabled={!importTransactions}
+        onToggle={setImportNotes}
       >
-        <Trans>Import transaction notes</Trans>
-      </CheckboxOption>
-
-      <CheckboxOptionWithHelp
+        <Trans>Guardar a descrição do banco</Trans>
+      </SwitchLine>
+      <SwitchLine
+        look={FIELD_LOOK.repeat}
         id="form_reimport_deleted"
-        checked={reimportDeleted}
-        onChange={() => setReimportDeleted(!reimportDeleted)}
-        disabled={!importTransactions}
-        helpText={t(
-          'By default imported transactions that you delete will be re-imported with the next bank sync operation. To disable this behaviour - untick this box.',
-        )}
-        helpMode={helpMode}
+        isOn={reimportDeleted}
+        isDisabled={!importTransactions}
+        onToggle={setReimportDeleted}
       >
-        <Trans>Reimport deleted transactions</Trans>
-      </CheckboxOptionWithHelp>
-
-      <CheckboxOptionWithHelp
+        <Trans>Trazer de volta o que eu excluir</Trans>
+      </SwitchLine>
+      <SwitchLine
+        look={FIELD_LOOK.date}
         id="form_update_dates"
-        checked={updateDates}
-        onChange={() => setUpdateDates(!updateDates)}
-        disabled={!importTransactions}
-        helpText={t(
-          'By enabling this, the transaction date will be overwritten by the one provided by the bank.',
-        )}
-        helpMode={helpMode}
+        isOn={updateDates}
+        isDisabled={!importTransactions}
+        onToggle={setUpdateDates}
       >
-        <Trans>Update Dates</Trans>
-      </CheckboxOptionWithHelp>
-
-      <CheckboxOptionWithHelp
+        <Trans>Corrigir as datas pelas do banco</Trans>
+      </SwitchLine>
+      <SwitchLine
+        look={FIELD_LOOK.bank}
         id="form_import_transactions"
-        checked={!importTransactions}
-        onChange={() => setImportTransactions(!importTransactions)}
-        helpText={t(
-          'Selecting this option will disable importing transactions and only import the account balance for use in reconciliation',
-        )}
-        helpMode={helpMode}
+        isOn={!importTransactions}
+        note={<Trans>Para investimentos: sem os lançamentos</Trans>}
+        onToggle={isOn => setImportTransactions(!isOn)}
       >
-        <Trans>Investment Account</Trans>
-      </CheckboxOptionWithHelp>
+        <Trans>Trazer só o saldo</Trans>
+      </SwitchLine>
     </>
   );
 }

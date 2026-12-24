@@ -5,8 +5,12 @@ import { Button } from '@actual-app/components/button';
 import { css } from '@emotion/css';
 
 type KitButtonProps = {
-  /** `solid` for the one thing to do, `soft` for the rest, `link` for a way on. */
-  look?: 'solid' | 'soft' | 'link';
+  /**
+   * `solid` for the one thing to do, `soft` for the rest, `link` for a way on,
+   * `quiet` for the ones of a row that are not the one chosen, `danger` for
+   * what undoes something.
+   */
+  look?: 'solid' | 'soft' | 'link' | 'quiet' | 'danger';
   size?: 'normal' | 'small';
   isDisabled?: boolean;
   onPress: () => void;
@@ -31,6 +35,22 @@ const LOOKS = {
     '&[data-hovered]': {
       color: 'var(--dfl-text)',
       backgroundColor: 'rgba(150, 180, 215, 0.16)',
+    },
+  },
+  quiet: {
+    color: 'var(--dfl-text-2)',
+    backgroundColor: 'transparent',
+    '&[data-hovered]': {
+      color: 'var(--dfl-text)',
+      backgroundColor: 'rgba(150, 180, 215, 0.08)',
+    },
+  },
+  danger: {
+    color: 'var(--dfl-negative)',
+    backgroundColor: 'transparent',
+    '&[data-hovered]': {
+      color: 'var(--dfl-negative)',
+      backgroundColor: 'var(--kit-bad-soft)',
     },
   },
   link: {

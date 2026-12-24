@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { css } from '@emotion/css';
+
 import { DF_TOKEN_DECLARATIONS } from '#components/v2lab/LabStyle';
 
 /** On the frame of every current screen, for the rules below. */
@@ -42,6 +44,18 @@ export const kitChrome = {
   ink: '#e9eef6',
   accent: '#9b7bff',
 } as const;
+
+/** Heard and never seen, for what a drawing already says to the eye. */
+export const spokenOnlyClass = css({
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+});
 
 /**
  * The app's colours and measures, for whatever is on screen: a page, a menu

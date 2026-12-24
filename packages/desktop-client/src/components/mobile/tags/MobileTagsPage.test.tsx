@@ -26,11 +26,18 @@ const mockTags: TagEntity[] = [
 describe('MobileTagsPage', () => {
   const mockNavigate = vi.fn();
   const queryClient = createTestQueryClient();
+  const originalWidth = window.innerWidth;
 
   beforeEach(() => {
+    // A phone's page, on a phone.
+    window.innerWidth = 390;
     vi.clearAllMocks();
     vi.mocked(useNavigate).mockReturnValue(mockNavigate);
     queryClient.setQueryData(tagQueries.list().queryKey, mockTags);
+  });
+
+  afterEach(() => {
+    window.innerWidth = originalWidth;
   });
 
   const renderPage = (path = '/tags') =>
