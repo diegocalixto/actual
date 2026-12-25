@@ -2,7 +2,10 @@
 import * as asyncStorage from '#platform/server/asyncStorage';
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
+import { PostError } from '#server/errors';
 import { isMutating, runHandler, runMutator } from '#server/mutators';
+import * as server from '#server/post';
+import { getServer, setServer } from '#server/server-config';
 
 import { app } from './app';
 import * as bankSync from './sync';
@@ -310,5 +313,38 @@ describe('bank sync handlers must not nest mutators', () => {
     clearTimeout(timer);
 
     expect(result.errors).toEqual([]);
+  });
+});
+
+describe('what a provider says of itself', () => {
+  const providers = [
+    'gocardless-status',
+    'simplefin-status',
+    'pluggyai-status',
+    'akahu-status',
+    'enablebanking-status',
+  ] as const;
+  const previous = getServer()?.BASE_SERVER;
+
+  beforeEach(() => {
+    setServer('https://test.env');
+    vi.mocked(asyncStorage.getItem).mockResolvedValue('token');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setServer(previous);
+  });
+
+  it.each(providers)('%s has no answer while the server is away', async id => {
+    vi.spyOn(server, 'post').mockRejectedValue(
+      new PostError('network-failure'),
+    );
+    expect(await app.handlers[id]()).toEqual({ error: 'network-failure' });
+  });
+
+  it.each(providers)('%s still fails on what is an error', async id => {
+    vi.spyOn(server, 'post').mockRejectedValue(new PostError('internal'));
+    await expect(app.handlers[id]()).rejects.toThrow('internal');
   });
 });

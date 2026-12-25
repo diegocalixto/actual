@@ -1,9 +1,17 @@
 // @ts-strict-ignore
 import { fetch } from '#platform/server/fetch';
 import { logger } from '#platform/server/log';
+import { SERVER_DOWN_BEHIND_PROXY } from '#shared/errors';
 import * as Platform from '#shared/platform';
 
 import { PostError } from './errors';
+
+/**
+ * How a proxy in front of the server (Tailscale Serve, nginx, a tunnel) says
+ * that it took the request and found nobody behind it. The computer is on; the
+ * server on it is not.
+ */
+const GATEWAY_ERRORS: readonly number[] = [502, 503, 504];
 
 export function getServerErrorReason(error) {
   return error.reason === 'unauthorized' && error.details === 'token-not-found'
@@ -29,10 +37,10 @@ function throwIfNot200(res: Response, text: string) {
       res.headers.has(header),
     );
 
-    if (tunnelError) {
+    if (tunnelError || GATEWAY_ERRORS.includes(res.status)) {
       // Tunnel errors are present when the tunnel is active and the server is not reachable e.g. server is offline
       // When we experience a tunnel error we treat it as a network failure
-      throw new PostError('network-failure');
+      throw new PostError('network-failure', SERVER_DOWN_BEHIND_PROXY);
     }
 
     throw new PostError(text);

@@ -259,6 +259,8 @@ export function IconButton({
           backgroundColor: 'rgba(255, 255, 255, 0.14)',
         },
         '&[data-disabled]': { color: 'inherit', opacity: 0.6 },
+        // The phone's bar paints all that is in it; the mark goes with its text.
+        '& svg, & svg *': { color: 'inherit' },
         '& svg': isBusy ? { animation: `${turn} 1.4s linear infinite` } : {},
       })}
     >

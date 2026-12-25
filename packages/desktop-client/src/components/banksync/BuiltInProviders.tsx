@@ -43,17 +43,23 @@ export function BuiltInProviders({
             <Trans>Set up bank sync</Trans>
           </Button>
           <Paragraph style={{ fontSize: 15, marginTop: 10 }}>
-            <Trans>
-              Connect to an Actual server to set up{' '}
-              <Link
-                variant="external"
-                to="https://actualbudget.org/docs/advanced/bank-sync"
-                linkColor="muted"
-              >
-                automatic syncing
-              </Link>
-              .
-            </Trans>
+            {syncServerStatus === 'offline' ? (
+              t(
+                'Sem contato com o computador, que é quem lê os bancos. Volta sozinho quando ele responder.',
+              )
+            ) : (
+              <Trans>
+                Connect to an Actual server to set up{' '}
+                <Link
+                  variant="external"
+                  to="https://actualbudget.org/docs/advanced/bank-sync"
+                  linkColor="muted"
+                >
+                  automatic syncing
+                </Link>
+                .
+              </Trans>
+            )}
           </Paragraph>
         </View>
       ) : (

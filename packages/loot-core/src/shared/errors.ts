@@ -26,6 +26,19 @@ export function getUnsafeZipMeta(meta?: unknown): UnsafeZipMeta | null {
   return null;
 }
 
+/** What a `network-failure` carries when a proxy answered for the server. */
+export const SERVER_DOWN_BEHIND_PROXY = { meta: 'server-down-behind-proxy' };
+
+/** Whether the server's computer answered, and only the server on it did not. */
+export function isServerDownBehindProxy(meta: unknown): boolean {
+  return (
+    typeof meta === 'object' &&
+    meta !== null &&
+    'meta' in meta &&
+    meta.meta === SERVER_DOWN_BEHIND_PROXY.meta
+  );
+}
+
 export function toMB(bytes?: number): number | null {
   return bytes != null ? Math.round(bytes / (1024 * 1024)) : null;
 }

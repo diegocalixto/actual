@@ -22,7 +22,7 @@ import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useDispatch } from '#redux';
+import { useDispatch, useSelector } from '#redux';
 
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
 import { MonthCountSelector } from './budget/MonthCountSelector';
@@ -80,7 +80,7 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
   );
 }
 
-type SyncProblem = 'offline' | 'local' | 'disabled' | 'error';
+type SyncProblem = 'local' | 'disabled' | 'error';
 
 /**
  * Saving to the server is the app's own business and needs no button: this is
@@ -90,24 +90,20 @@ function ServerSyncButton() {
   const { t } = useTranslation();
   const [cloudFileId] = useMetadataPref('cloudFileId');
   const dispatch = useDispatch();
-  const [problem, setProblem] = useState<SyncProblem | null>(null);
+  const isServerAway = useSelector(state => state.app.isServerAway);
+  const [syncProblem, setSyncProblem] = useState<SyncProblem | null>(null);
+  const problem = isServerAway ? 'offline' : syncProblem;
 
   useEffect(
     () =>
       listen('sync-event', event => {
         if (event.type === 'start') {
-          setProblem(null);
-        } else if (event.type === 'error') {
-          // A network error, or a file no server knows about.
-          setProblem(
-            event.subtype === 'network'
-              ? 'offline'
-              : cloudFileId
-                ? 'error'
-                : 'local',
-          );
+          setSyncProblem(null);
+        } else if (event.type === 'error' && event.subtype !== 'network') {
+          // Something went wrong, or this is a file no server knows about.
+          setSyncProblem(cloudFileId ? 'error' : 'local');
         } else if (event.type === 'success') {
-          setProblem(event.syncDisabled ? 'disabled' : null);
+          setSyncProblem(event.syncDisabled ? 'disabled' : null);
         }
       }),
     [cloudFileId],
@@ -157,7 +153,11 @@ function ServerSyncButton() {
               : theme.buttonBareDisabledText,
         }}
       >
-        <SvgAlertTriangle width={17} height={17} />
+        {problem === 'offline' ? (
+          <LineIcon name="cloudOff" size={21} />
+        ) : (
+          <SvgAlertTriangle width={17} height={17} />
+        )}
       </Button>
     </Tooltip>
   );

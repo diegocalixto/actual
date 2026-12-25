@@ -6,6 +6,7 @@ import { t } from 'i18next';
 
 import { accountQueries } from './accounts';
 import { setAppState } from './app/appSlice';
+import { watchServer } from './app/watchServer';
 import { categoryQueries } from './budget';
 import { closeBudgetUI } from './budgetfiles/budgetfilesSlice';
 import { closeModal, pushModal, replaceModal } from './modals/modalsSlice';
@@ -49,6 +50,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
   });
 
   const unlistenSync = syncEvents.listenForSyncEvent(store, queryClient);
+  const unwatchServer = watchServer(store);
 
   const unlistenUndo = listen('undo-event', undoState => {
     const { tables, undoTag } = undoState;
@@ -184,6 +186,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
     unlistenOrphanedPayees();
     unlistenSchedulesOffline();
     unlistenSync();
+    unwatchServer();
     unlistenUndo();
     unlistenFallbackWriteError();
     unlistenIndexeddbQuotaError();

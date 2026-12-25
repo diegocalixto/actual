@@ -26,6 +26,8 @@ type AppState = {
     latestVersion: string;
     isOutdated: boolean;
   } | null;
+  /** The server did not answer the last time it was called. */
+  isServerAway: boolean;
 };
 
 const initialState: AppState = {
@@ -34,6 +36,7 @@ const initialState: AppState = {
   showUpdateNotification: true,
   managerHasInitialized: false,
   versionInfo: null,
+  isServerAway: false,
 };
 
 export const resetApp = createAction(`${sliceName}/resetApp`);

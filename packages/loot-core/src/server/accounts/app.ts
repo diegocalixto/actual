@@ -865,6 +865,21 @@ async function stopGoCardlessWebTokenPolling() {
   return 'ok';
 }
 
+/**
+ * Whether a provider is set up, as the server knows it. While the server is
+ * away nobody knows, and that is an answer, not a failure of the app.
+ */
+async function askStatus(url: string, headers: Record<string, string>) {
+  try {
+    return await post(url, {}, headers);
+  } catch (error) {
+    if (error instanceof PostError && error.reason === 'network-failure') {
+      return { error: error.reason };
+    }
+    throw error;
+  }
+}
+
 async function goCardlessStatus() {
   const userToken = await asyncStorage.getItem('user-token');
 
@@ -877,13 +892,9 @@ async function goCardlessStatus() {
     throw new Error('Failed to get server config.');
   }
 
-  return post(
-    serverConfig.GOCARDLESS_SERVER + '/status',
-    {},
-    {
-      'X-ACTUAL-TOKEN': userToken,
-    },
-  );
+  return askStatus(serverConfig.GOCARDLESS_SERVER + '/status', {
+    'X-ACTUAL-TOKEN': userToken,
+  });
 }
 
 async function simpleFinStatus() {
@@ -898,13 +909,9 @@ async function simpleFinStatus() {
     throw new Error('Failed to get server config.');
   }
 
-  return post(
-    serverConfig.SIMPLEFIN_SERVER + '/status',
-    {},
-    {
-      'X-ACTUAL-TOKEN': userToken,
-    },
-  );
+  return askStatus(serverConfig.SIMPLEFIN_SERVER + '/status', {
+    'X-ACTUAL-TOKEN': userToken,
+  });
 }
 
 async function pluggyAiStatus(): Promise<BankSyncProviderStatus> {
@@ -920,14 +927,10 @@ async function pluggyAiStatus(): Promise<BankSyncProviderStatus> {
   }
 
   const fileId = getPrefs()?.cloudFileId;
-  return post(
-    serverConfig.PLUGGYAI_SERVER + '/status',
-    {},
-    {
-      'X-ACTUAL-TOKEN': userToken,
-      ...(fileId ? { 'X-Actual-File-Id': fileId } : {}),
-    },
-  );
+  return askStatus(serverConfig.PLUGGYAI_SERVER + '/status', {
+    'X-ACTUAL-TOKEN': userToken,
+    ...(fileId ? { 'X-Actual-File-Id': fileId } : {}),
+  });
 }
 
 async function akahuStatus() {
@@ -942,13 +945,9 @@ async function akahuStatus() {
     throw new Error('Failed to get server config.');
   }
 
-  return post(
-    serverConfig.AKAHU_SERVER + '/status',
-    {},
-    {
-      'X-ACTUAL-TOKEN': userToken,
-    },
-  );
+  return askStatus(serverConfig.AKAHU_SERVER + '/status', {
+    'X-ACTUAL-TOKEN': userToken,
+  });
 }
 
 async function simpleFinAccounts() {
@@ -1043,13 +1042,9 @@ async function enableBankingStatus() {
     throw new Error('Failed to get server config.');
   }
 
-  return post(
-    serverConfig.ENABLEBANKING_SERVER + '/status',
-    {},
-    {
-      'X-ACTUAL-TOKEN': userToken,
-    },
-  );
+  return askStatus(serverConfig.ENABLEBANKING_SERVER + '/status', {
+    'X-ACTUAL-TOKEN': userToken,
+  });
 }
 
 async function enableBankingAspsps(country: string) {

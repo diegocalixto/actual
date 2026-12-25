@@ -17,6 +17,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
 
 import { sync } from '#app/appSlice';
+import { PATIENCE_MS } from '#app/watchServer';
 import { useAccounts } from '#hooks/useAccounts';
 import { addNotification } from '#notifications/notificationsSlice';
 import { payeeQueries } from '#payees';
@@ -799,6 +800,15 @@ function handleSyncResponse(
   return newTransactions.length > 0 || matchedTransactions.length > 0;
 }
 
+/**
+ * A computer that is asleep does not refuse the call, it says nothing, and the
+ * browser would wait a minute for it. Whoever pressed the button should not.
+ */
+async function noAnswer() {
+  await new Promise(resolve => setTimeout(resolve, PATIENCE_MS));
+  return { error: { reason: 'network-failure', meta: undefined } };
+}
+
 type SyncAndDownloadPayload = {
   id?: AccountEntity['id'];
 };
@@ -817,7 +827,10 @@ export function useSyncAndDownloadMutation() {
       // clients have already made, so that imported transactions can be
       // reconciled against them. Otherwise, two clients will each add
       // new transactions from the bank and create duplicate ones.
-      const syncState = await dispatch(sync()).unwrap();
+      const syncState = await Promise.race([
+        dispatch(sync()).unwrap(),
+        noAnswer(),
+      ]);
       if (syncState.error) {
         // The rest of what can go wrong with a sync has a notice of its own
         // (`sync-events`). This one had none, and a button that was pressed
@@ -828,7 +841,7 @@ export function useSyncAndDownloadMutation() {
               notification: {
                 type: 'warning',
                 id: 'server-unreachable',
-                message: whyUnreachable(t),
+                message: whyUnreachable(t, syncState.error.meta),
               },
             }),
           );

@@ -351,7 +351,7 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
           };
           break;
         case 'network':
-          // Show nothing
+          // Shown by a mark, not a notice: see `watchServer`.
           break;
         case 'clock-drift':
           notif = {
