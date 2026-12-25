@@ -4,6 +4,26 @@ import { SecretName, secretsService } from '#services/secrets-service';
 
 const pluggyClients = new Map();
 
+// pluggy-sdk talks through got 11, which retries network errors. On Node 24.22
+// a request that cannot connect (no DNS, no route) also fails through its end()
+// callback, which settles got's promise at once; the retry got had scheduled
+// for that request still runs, and the request it creates emits an 'error'
+// nobody listens to, crashing the server. Nobody waits for the retry of a
+// request that already failed, and got skips the retry of a destroyed request.
+function dropRetryOfFailedRequest(_options, error) {
+  if (error?.request?.errored) {
+    error.request.destroy();
+  }
+}
+
+function withSafeRetries(client) {
+  const service = client.getServiceInstance().extend({
+    hooks: { beforeRetry: [dropRetryOfFailedRequest] },
+  });
+  client.getServiceInstance = () => service;
+  return client;
+}
+
 function hasCredentials(fileId = null) {
   return !!(
     secretsService.get(SecretName.pluggyai_clientId, fileId) &&
@@ -57,10 +77,12 @@ function getPluggyClient(fileId) {
     getCredentialsCacheEntry(credentialFileId);
   let pluggyClient = pluggyClients.get(cacheKey);
   if (!pluggyClient) {
-    pluggyClient = new PluggyClient({
-      clientId,
-      clientSecret,
-    });
+    pluggyClient = withSafeRetries(
+      new PluggyClient({
+        clientId,
+        clientSecret,
+      }),
+    );
     pluggyClients.set(cacheKey, pluggyClient);
   }
 
@@ -100,6 +122,19 @@ export const pluggyaiService = {
     } catch (error) {
       console.error(`Error fetching account: ${error.message}`);
       throw error;
+    }
+  },
+
+  // Bills are an extra: a bank that does not list them, or a call that fails,
+  // must not cost the import its transactions.
+  getCreditCardBills: async (accountId, fileId) => {
+    try {
+      const client = getPluggyClient(fileId);
+      const { results } = await client.fetchCreditCardBills(accountId);
+      return results ?? [];
+    } catch (error) {
+      console.error(`Error fetching credit card bills: ${error.message}`);
+      return [];
     }
   },
 

@@ -258,8 +258,22 @@ export function calculateRunningBalancesTopDown(
     }, new Map<TransactionEntity['id'], IntegerAmount>());
 }
 
-function flattenPages(
+/**
+ * The pages as one list, each transaction once.
+ *
+ * A page is asked for by its offset, so one that is read after a new entry
+ * came in starts with the last rows of the page before it. Until the pages are
+ * read again those rows are in both, and a list given the same key twice can
+ * go round in circles over it until the memory runs out.
+ */
+export function flattenPages(
   data?: InfiniteData<TransactionEntity[]>,
 ): TransactionEntity[] {
-  return data ? data.pages.flat() : [];
+  const byId = new Map<TransactionEntity['id'], TransactionEntity>();
+  for (const transaction of data?.pages.flat() ?? []) {
+    if (!byId.has(transaction.id)) {
+      byId.set(transaction.id, transaction);
+    }
+  }
+  return [...byId.values()];
 }

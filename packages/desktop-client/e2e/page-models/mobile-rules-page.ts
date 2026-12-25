@@ -9,10 +9,10 @@ export class MobileRulesPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.searchBox = page.getByPlaceholder('Filter rules…');
+    this.searchBox = page.getByRole('textbox', { name: 'Filter rules…' });
     this.addButton = page.getByRole('button', { name: 'Add new rule' });
     this.rulesList = page.getByRole('main');
-    this.emptyMessage = page.getByText('No rules found');
+    this.emptyMessage = page.getByText('Nenhuma regra');
   }
 
   async waitFor(options?: {
@@ -71,23 +71,5 @@ export class MobileRulesPage {
   async getRuleCount() {
     const rules = this.getAllRules();
     return await rules.count();
-  }
-
-  /**
-   * Check if a rule contains specific text
-   */
-  async ruleContainsText(index: number, text: string) {
-    const rule = this.getNthRule(index);
-    const ruleText = await rule.textContent();
-    return ruleText?.includes(text) || false;
-  }
-
-  /**
-   * Get the stage badge text for a rule (PRE/DEFAULT/POST)
-   */
-  async getRuleStage(index: number) {
-    const rule = this.getNthRule(index);
-    const stageBadge = rule.getByTestId('rule-stage-badge');
-    return await stageBadge.textContent();
   }
 }

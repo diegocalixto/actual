@@ -1,144 +1,66 @@
-import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 import { MobileAccountPage } from './mobile-account-page';
 import { MobileAccountsPage } from './mobile-accounts-page';
-import { MobileBankSyncPage } from './mobile-bank-sync-page';
 import { MobileBudgetPage } from './mobile-budget-page';
 import { MobilePayeesPage } from './mobile-payees-page';
-import { MobileReportsPage } from './mobile-reports-page';
 import { MobileRulesPage } from './mobile-rules-page';
 import { MobileSchedulesPage } from './mobile-schedules-page';
 import { MobileTransactionEntryPage } from './mobile-transaction-entry-page';
+import { MorePage } from './more-page';
+import type { MoreDestination } from './more-page';
 import { SettingsPage } from './settings-page';
+import { StartPage } from './start-page';
+import type { Place } from './start-page';
 
-const NAVBAR_ROWS = 3;
-const NAV_LINKS_HIDDEN_BY_DEFAULT = [
-  'Reports',
-  'Schedules',
-  'Payees',
-  'Rules',
-  'Bank Sync',
-  'Settings',
-];
-const ROUTES_BY_PAGE = {
-  Budget: '/budget',
-  Accounts: '/accounts',
-  Transaction: '/transactions/new',
-  Reports: '/reports',
-  Schedules: '/schedules',
-  Payees: '/payees',
-  Rules: '/rules',
-  'Bank Sync': '/bank-sync',
-  Settings: '/settings',
-};
+/**
+ * Where each destination is on the phone: one of the buttons of Início, or an
+ * entry behind "Mais".
+ */
+const DESTINATIONS = {
+  Budget: { route: '/budget', more: 'Orçamento' },
+  Accounts: { route: '/accounts', place: 'Contas' },
+  Schedules: { route: '/schedules', more: 'Agendamentos' },
+  Payees: { route: '/payees', more: 'Favorecidos' },
+  Rules: { route: '/rules', more: 'Regras' },
+  Settings: { route: '/settings', more: 'Configurações' },
+} satisfies Record<
+  string,
+  { route: string; place?: Place; more?: MoreDestination }
+>;
 
 export class MobileNavigation {
   readonly page: Page;
-  readonly heading: Locator;
-  readonly navbar: Locator;
-  readonly mainContentSelector: string;
-  readonly navbarSelector: string;
+  private readonly start: StartPage;
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading');
-    this.navbar = page.getByRole('navigation');
-    this.mainContentSelector = '[role=main]';
-    this.navbarSelector = '[role=navigation]';
-  }
-
-  async dragNavbarUp() {
-    const mainContentBoundingBox = await this.page
-      .locator(this.mainContentSelector)
-      .boundingBox();
-
-    if (!mainContentBoundingBox) {
-      throw new Error('Unable to get bounding box of main content.');
-    }
-
-    const navbarBoundingBox = await this.page
-      .locator(this.navbarSelector)
-      .boundingBox();
-
-    if (!navbarBoundingBox) {
-      throw new Error('Unable to get bounding box of navbar.');
-    }
-
-    await this.page.dragAndDrop(this.navbarSelector, this.mainContentSelector, {
-      sourcePosition: { x: 1, y: 0 },
-      targetPosition: {
-        x: 1,
-        y: mainContentBoundingBox.height - navbarBoundingBox.height,
-      },
-    });
-  }
-
-  async dragNavbarDown() {
-    const boundingBox = await this.page
-      .locator(this.navbarSelector)
-      .boundingBox();
-
-    if (!boundingBox) {
-      throw new Error('Unable to get bounding box of navbar.');
-    }
-
-    await this.page.dragAndDrop(this.navbarSelector, this.navbarSelector, {
-      sourcePosition: { x: 1, y: 0 },
-      targetPosition: {
-        x: 1,
-        // Only scroll until bottom of screen i.e. bottom of first navbar row.
-        y: boundingBox.height / NAVBAR_ROWS,
-      },
-    });
-
-    await expect(this.navbar).not.toHaveAttribute('data-navbar-state', 'open');
-  }
-
-  async hasNavbarState(...states: string[]) {
-    if ((await this.navbar.count()) === 0) {
-      // No navbar on page.
-      return false;
-    }
-
-    const dataNavbarState = await this.navbar.getAttribute('data-navbar-state');
-    if (!dataNavbarState) {
-      throw new Error('Navbar does not have data-navbar-state attribute.');
-    }
-    return states.includes(dataNavbarState);
+    this.start = new StartPage(page);
   }
 
   async navigateToPage<T extends { waitFor: Locator['waitFor'] }>(
-    pageName: keyof typeof ROUTES_BY_PAGE,
+    pageName: keyof typeof DESTINATIONS,
     pageModelFactory: () => T,
   ): Promise<T> {
     const pageInstance = pageModelFactory();
+    const destination: {
+      route: string;
+      place?: Place;
+      more?: MoreDestination;
+    } = DESTINATIONS[pageName];
 
-    if (this.page.url().endsWith(ROUTES_BY_PAGE[pageName])) {
+    if (this.page.url().endsWith(destination.route)) {
       // Already on the page.
       return pageInstance;
     }
 
-    await this.navbar.waitFor();
-
-    const navbarStates = NAV_LINKS_HIDDEN_BY_DEFAULT.includes(pageName)
-      ? ['default', 'hidden']
-      : ['hidden'];
-
-    if (await this.hasNavbarState(...navbarStates)) {
-      await this.dragNavbarUp();
+    if (destination.place) {
+      await this.start.goTo(destination.place);
+    } else if (destination.more) {
+      await new MorePage(this.page).goTo(destination.more);
     }
-
-    const link = this.navbar.getByRole('link', { name: pageName });
-    // Click via evaluate: the navbar uses react-spring transforms, so
-    // Playwright's viewport-stability check rejects mid-animation clicks.
-    await link.evaluate(el => (el as HTMLElement).click());
 
     await pageInstance.waitFor();
-
-    if (await this.hasNavbarState('open')) {
-      await this.dragNavbarDown();
-    }
 
     return pageInstance;
   }
@@ -158,24 +80,22 @@ export class MobileNavigation {
   }
 
   async goToUncategorizedPage() {
-    const button = this.page.getByRole('button', { name: 'Categorize' });
-    await button.click();
+    // The budget is where what has no category stands in the way: its banner
+    // is named "Categorizar transações sem categoria".
+    await this.goToBudgetPage();
+    await this.page.getByRole('button', { name: /^Categoriz/ }).click();
 
     return new MobileAccountPage(this.page);
   }
 
+  /** By hand is the exception, so the form is one step away: in Contas. */
   async goToTransactionEntryPage() {
-    return await this.navigateToPage(
-      'Transaction',
-      () => new MobileTransactionEntryPage(this.page),
-    );
-  }
+    await this.goToAccountsPage();
+    await this.page.getByRole('button', { name: 'Lançar à mão' }).click();
 
-  async goToReportsPage() {
-    return await this.navigateToPage(
-      'Reports',
-      () => new MobileReportsPage(this.page),
-    );
+    const entryPage = new MobileTransactionEntryPage(this.page);
+    await entryPage.waitFor();
+    return entryPage;
   }
 
   async goToPayeesPage() {
@@ -196,13 +116,6 @@ export class MobileNavigation {
     return await this.navigateToPage(
       'Rules',
       () => new MobileRulesPage(this.page),
-    );
-  }
-
-  async goToBankSyncPage() {
-    return await this.navigateToPage(
-      'Bank Sync',
-      () => new MobileBankSyncPage(this.page),
     );
   }
 

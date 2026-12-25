@@ -6,7 +6,6 @@ import { AlignedText } from '@actual-app/components/aligned-text';
 import { Block } from '@actual-app/components/block';
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { Paragraph } from '@actual-app/components/paragraph';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
@@ -25,6 +24,7 @@ import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MobilePageHeader, Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { Change } from '#components/reports/Change';
+import { localizeDefaultWidgetName } from '#components/reports/defaultDashboardText';
 import { CashFlowGraph } from '#components/reports/graphs/CashFlowGraph';
 import { Header } from '#components/reports/Header';
 import { LoadingIndicator } from '#components/reports/LoadingIndicator';
@@ -51,12 +51,16 @@ export const defaultTimeFrame = {
 
 export function CashFlow() {
   const params = useParams();
-  const { data: widget, isPending } = useDashboardWidget<CashFlowWidget>({
+  const { data: widget, isLoading } = useDashboardWidget<CashFlowWidget>({
     id: params.id,
     type: 'cash-flow-card',
   });
 
-  if (isPending) {
+  // `isLoading`, not `isPending`: opened on its own address the report has no
+  // widget, the query for one is disabled, and a disabled query stays pending
+  // for good. Read as "pending", that was a spinner that never left for anyone
+  // who had not passed through the dashboard first.
+  if (isLoading) {
     return <LoadingIndicator />;
   }
 
@@ -223,7 +227,9 @@ function CashFlowInner({ widget }: CashFlowInnerProps) {
     );
   }
 
-  const title = widget?.meta?.name || t('Cash Flow');
+  const title =
+    localizeDefaultWidgetName(widget?.meta?.name, 'cash-flow-card', t) ||
+    t('Cash Flow');
   const onSaveWidgetName = async (newName: string) => {
     if (!widget) {
       throw new Error('No widget that could be saved.');
@@ -381,25 +387,6 @@ function CashFlowInner({ widget }: CashFlowInnerProps) {
           isConcise={isConcise}
           showBalance={showBalance}
         />
-
-        <View
-          style={{
-            marginTop: 30,
-            userSelect: 'none',
-          }}
-        >
-          <Trans>
-            <Paragraph>
-              <strong>How is cash flow calculated?</strong>
-            </Paragraph>
-            <Paragraph>
-              Cash flow shows the balance of your budgeted accounts over time,
-              and the amount of expenses/income each day or month. Your budgeted
-              accounts are considered to be "cash on hand," so this gives you a
-              picture of how available money fluctuates.
-            </Paragraph>
-          </Trans>
-        </View>
       </View>
     </Page>
   );

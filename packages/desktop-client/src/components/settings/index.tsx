@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
-import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Input } from '@actual-app/components/input';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
@@ -14,11 +14,11 @@ import { isElectron } from '@actual-app/core/shared/environment';
 import { css } from '@emotion/css';
 
 import { getLatestAppVersion } from '#app/appSlice';
+import { forkConfig } from '#app/forkConfig';
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { Link } from '#components/common/Link';
 import { Checkbox, FormField, FormLabel } from '#components/forms';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
-import { Page } from '#components/Page';
+import { KitPage } from '#components/kit/KitPage';
 import { useServerVersion } from '#components/ServerContext';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useGlobalPref } from '#hooks/useGlobalPref';
@@ -38,7 +38,7 @@ import { LanguageSettings } from './LanguageSettings';
 import { RepairTransactions } from './RepairTransactions';
 import { ResetCache, ResetSync } from './Reset';
 import { ThemeSettings } from './Themes';
-import { AdvancedToggle, Setting } from './UI';
+import { Setting, SettingGroup } from './UI';
 
 function About() {
   const version = useServerVersion();
@@ -48,15 +48,13 @@ function About() {
       void dispatch(getLatestAppVersion());
     });
   const dispatch = useDispatch();
+  // Upstream's release check is off in this fork (see `forkConfig`), so there
+  // is no status to show and no notification to opt out of.
+  const showUpdateStatus =
+    forkConfig.announceUpstreamReleases && notifyWhenUpdateIsAvailable;
 
   return (
     <Setting>
-      <Text>
-        <Trans>
-          <strong>Actual</strong> is a super fast privacy-focused app for
-          managing your finances.
-        </Trans>
-      </Text>
       <View
         style={{
           flexDirection: 'column',
@@ -82,7 +80,7 @@ function About() {
           <Trans>Server version: {{ version }}</Trans>
         </Text>
 
-        {notifyWhenUpdateIsAvailable && versionInfo?.isOutdated ? (
+        {showUpdateStatus && versionInfo?.isOutdated ? (
           <Link
             variant="external"
             to="https://actualbudget.org/docs/releases"
@@ -92,9 +90,7 @@ function About() {
           </Link>
         ) : (
           <Text style={{ color: theme.noticeText, fontWeight: 600 }}>
-            {notifyWhenUpdateIsAvailable ? (
-              <Trans>You're up to date!</Trans>
-            ) : null}
+            {showUpdateStatus ? <Trans>You're up to date!</Trans> : null}
           </Text>
         )}
         <Text>
@@ -107,20 +103,22 @@ function About() {
           </Link>
         </Text>
       </View>
-      <View>
-        <Text style={{ display: 'flex' }}>
-          <Checkbox
-            id="settings-notifyWhenUpdateIsAvailable"
-            checked={notifyWhenUpdateIsAvailable}
-            onChange={e =>
-              setNotifyWhenUpdateIsAvailablePref(e.currentTarget.checked)
-            }
-          />
-          <label htmlFor="settings-notifyWhenUpdateIsAvailable">
-            <Trans>Display a notification when updates are available</Trans>
-          </label>
-        </Text>
-      </View>
+      {forkConfig.announceUpstreamReleases && (
+        <View>
+          <Text style={{ display: 'flex' }}>
+            <Checkbox
+              id="settings-notifyWhenUpdateIsAvailable"
+              checked={notifyWhenUpdateIsAvailable}
+              onChange={e =>
+                setNotifyWhenUpdateIsAvailablePref(e.currentTarget.checked)
+              }
+            />
+            <label htmlFor="settings-notifyWhenUpdateIsAvailable">
+              <Trans>Display a notification when updates are available</Trans>
+            </label>
+          </Text>
+        </View>
+      )}
     </Setting>
   );
 }
@@ -139,9 +137,7 @@ function AdvancedAbout() {
       <Text>
         <Trans>
           <strong>IDs</strong> are the names Actual uses to identify your budget
-          internally. There are several different IDs associated with your
-          budget. The Budget ID is used to identify your budget file. The Sync
-          ID is used to access the budget on the server.
+          internally.
         </Trans>
       </Text>
       <Text>
@@ -165,16 +161,49 @@ function AdvancedAbout() {
   );
 }
 
+/** The open file: its name, and the way to another one. */
+function BudgetFile() {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const [budgetName, setBudgetName] = useMetadataPref('budgetName');
+
+  return (
+    <View
+      style={{
+        gap: 10,
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        width: '100%',
+      }}
+    >
+      <FormField style={{ flex: 1 }}>
+        <FormLabel title={t('Budget name')} htmlFor="budget-name" />
+        <Input
+          id="budget-name"
+          data-testid="budget-name"
+          defaultValue={budgetName}
+          onUpdate={name => {
+            if (name.trim() !== '' && name !== budgetName) {
+              setBudgetName(name.trim());
+            }
+          }}
+        />
+      </FormField>
+      <Button
+        onPress={() => void dispatch(closeBudget())}
+        style={{ flexShrink: 0 }}
+      >
+        <Trans>Switch file</Trans>
+      </Button>
+    </View>
+  );
+}
+
 export function Settings() {
   const { t } = useTranslation();
-  const [floatingSidebar] = useGlobalPref('floatingSidebar');
-  const [budgetName] = useMetadataPref('budgetName');
+  const { hash } = useLocation();
   const dispatch = useDispatch();
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
-
-  const onCloseBudget = () => {
-    void dispatch(closeBudget());
-  };
 
   useEffect(() => {
     const unlisten = listen('prefs-updated', () => {
@@ -191,67 +220,43 @@ export function Settings() {
     }
   }, [dispatch, isCurrencyExperimentalEnabled]);
 
-  const { isNarrowWidth } = useResponsive();
-
   return (
-    <Page
-      header={t('Settings')}
-      style={{
-        marginInline: floatingSidebar && !isNarrowWidth ? 'auto' : 0,
-      }}
-    >
-      <View
-        data-testid="settings"
-        style={{
-          marginTop: 10,
-          flexShrink: 0,
-          maxWidth: 530,
-          width: '100%',
-          gap: 30,
-          paddingBottom: MOBILE_NAV_HEIGHT,
-        }}
-      >
-        {isNarrowWidth && (
-          <View
-            style={{
-              gap: 10,
-              flexDirection: 'row',
-              alignItems: 'flex-end',
-              width: '100%',
-            }}
-          >
-            {/* The only spot to close a budget on mobile */}
-            <FormField style={{ flex: 1 }}>
-              <FormLabel title={t('Budget name')} />
-              <Input
-                value={budgetName}
-                disabled
-                style={{ color: theme.buttonNormalDisabledText }}
-              />
-            </FormField>
-            <Button onPress={onCloseBudget} style={{ flexShrink: 0 }}>
-              <Trans>Switch file</Trans>
-            </Button>
-          </View>
-        )}
-        <About />
-        <ThemeSettings />
-        <FormatSettings />
-        {isCurrencyExperimentalEnabled && <CurrencySettings />}
-        <LanguageSettings />
-        <AuthSettings />
-        <EncryptionSettings />
-        <BudgetTypeSettings />
-        {isElectron() && <Backups />}
-        <ExportBudget />
-        <AdvancedToggle>
+    <KitPage title={t('Settings')} place="more">
+      <View data-testid="settings" style={{ gap: 'var(--kit-gap)' }}>
+        {!forkConfig.isAlwaysDark && <ThemeSettings />}
+        <SettingGroup
+          look={{ glyph: 'calculator', color: '#4f6fa8' }}
+          title={t('Números, datas e idioma')}
+        >
+          <FormatSettings />
+          {isCurrencyExperimentalEnabled && <CurrencySettings />}
+          <LanguageSettings />
+        </SettingGroup>
+        <SettingGroup
+          look={{ glyph: 'download', color: '#14866b' }}
+          title={t('Baixar meus dados')}
+        >
+          <ExportBudget />
+          {isElectron() && <Backups />}
+        </SettingGroup>
+        <SettingGroup
+          look={{ glyph: 'wrench', color: '#5c6b82' }}
+          title={t('Avançado')}
+          isOpenAtFirst={hash === '#advanced'}
+          data-testid="advanced-settings"
+        >
+          <BudgetFile />
+          <BudgetTypeSettings />
+          <AuthSettings />
+          <EncryptionSettings />
+          <About />
           <AdvancedAbout />
           <ResetCache />
           <ResetSync />
           <RepairTransactions />
           <ExperimentalFeatures />
-        </AdvancedToggle>
+        </SettingGroup>
       </View>
-    </Page>
+    </KitPage>
   );
 }

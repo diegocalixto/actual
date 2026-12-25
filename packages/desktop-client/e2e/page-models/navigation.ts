@@ -1,13 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { AccountPage } from './account-page';
-import { BankSyncPage } from './bank-sync-page';
 import { BudgetPage } from './budget-page';
+import { MorePage } from './more-page';
 import { PayeesPage } from './payees-page';
 import { ReportsPage } from './reports-page';
 import { RulesPage } from './rules-page';
 import { SchedulesPage } from './schedules-page';
 import { SettingsPage } from './settings-page';
+import { StartPage } from './start-page';
 
 type AccountEntry = {
   name: string;
@@ -64,29 +65,65 @@ async function fillReactInput(locator: Locator, value: string): Promise<void> {
   }, value);
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export class Navigation {
   readonly page: Page;
+  private readonly start: StartPage;
+  private readonly more: MorePage;
 
   constructor(page: Page) {
     this.page = page;
+    this.start = new StartPage(page);
+    this.more = new MorePage(page);
   }
 
+  /**
+   * Accounts are not links in a sidebar: each one is a card of the page
+   * Contas, and that card is what opens its register. The combined register,
+   * the sidebar's "All accounts", is a place of its own: Extrato.
+   */
   async goToAccountPage(accountName: string) {
-    await this.page
-      .getByRole('link', { name: new RegExp(`^${accountName}`) })
-      .click();
+    if (accountName === 'All accounts') {
+      await this.start.goTo('Extrato');
+    } else {
+      await this.start.goTo('Contas');
+      await this.page
+        .getByRole('main')
+        .getByRole('button', {
+          // A card says its name and then its balance.
+          name: new RegExp(`^${escapeRegExp(accountName)} [−\\dR]`),
+        })
+        .click();
+    }
 
-    return new AccountPage(this.page);
+    // One register gives way to another on the same screen, and forgets what
+    // was searched in it as it does: wait for the one that was asked for.
+    const accountPage = new AccountPage(this.page);
+    await accountPage.accountName
+      .filter({
+        hasText: accountName === 'All accounts' ? 'Extrato' : accountName,
+      })
+      .waitFor();
+    await accountPage.waitFor();
+    return accountPage;
   }
 
+  /** The dashboard of widgets, which the page Relatórios leads to. */
   async goToReportsPage() {
-    await this.page.getByRole('link', { name: 'Reports' }).click();
+    await this.start.goTo('Relatórios');
+    await this.page
+      .getByRole('main')
+      .getByRole('link', { name: 'Painel', exact: true })
+      .click();
 
     return new ReportsPage(this.page);
   }
 
   async goToBudgetPage() {
-    await this.page.getByRole('link', { name: 'Budget', exact: true }).click();
+    await this.more.goTo('Orçamento');
 
     const budgetPage = new BudgetPage(this.page);
     await budgetPage.waitFor({ state: 'visible' });
@@ -94,65 +131,37 @@ export class Navigation {
   }
 
   async goToSchedulesPage() {
-    await this.page.getByRole('link', { name: 'Schedules' }).click();
+    await this.more.goTo('Agendamentos');
 
     return new SchedulesPage(this.page);
   }
 
   async goToRulesPage() {
-    const rulesLink = this.page.getByRole('link', { name: 'Rules' });
-
-    // Expand the "more" menu only if it is not already expanded
-    if (!(await rulesLink.isVisible())) {
-      await this.page.getByRole('button', { name: 'More' }).click();
-    }
-
-    await rulesLink.click();
+    await this.more.goTo('Regras');
 
     return new RulesPage(this.page);
   }
 
   async goToPayeesPage() {
-    const payeesLink = this.page.getByRole('link', { name: 'Payees' });
-
-    // Expand the "More" menu only if the Payees link is not visible
-    if (!(await payeesLink.isVisible())) {
-      await this.page.getByRole('button', { name: 'More' }).click();
-    }
-
-    await payeesLink.click();
+    await this.more.goTo('Favorecidos');
 
     return new PayeesPage(this.page);
   }
 
-  async goToBankSyncPage() {
-    const bankSyncLink = this.page.getByRole('link', { name: 'Bank Sync' });
-
-    // Expand the "more" menu only if it is not already expanded
-    if (!(await bankSyncLink.isVisible())) {
-      await this.page.getByRole('button', { name: 'More' }).click();
-    }
-
-    await bankSyncLink.click();
-
-    return new BankSyncPage(this.page);
-  }
-
   async goToSettingsPage() {
-    const settingsLink = this.page.getByRole('link', { name: 'Settings' });
-
-    // Expand the "more" menu only if it is not already expanded
-    if (!(await settingsLink.isVisible())) {
-      await this.page.getByRole('button', { name: 'More' }).click();
-    }
-
-    await settingsLink.click();
+    await this.more.goTo('Configurações');
 
     return new SettingsPage(this.page);
   }
 
   async createAccount(data: AccountEntry) {
-    await this.page.getByRole('button', { name: 'Add account' }).click();
+    // "Adicionar conta" lives on the page Contas, not in a sidebar that is
+    // always on screen.
+    await this.start.goTo('Contas');
+    await this.page
+      .getByRole('main')
+      .getByRole('button', { name: 'Adicionar conta', exact: true })
+      .click();
 
     // Wait for the form heading to confirm it is fully mounted before
     // touching any fields.
@@ -181,15 +190,5 @@ export class Navigation {
 
   async clickOnNoServer() {
     await this.page.getByRole('button', { name: 'No server' }).click();
-  }
-
-  async rightClickAccount(accountName: string) {
-    await this.page
-      .getByRole('link', { name: new RegExp(`^${accountName}`) })
-      .click({ button: 'right' });
-  }
-
-  async rightClickBudgetName() {
-    await this.page.getByTestId('budget-name').click({ button: 'right' });
   }
 }

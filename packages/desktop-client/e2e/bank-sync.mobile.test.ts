@@ -1,30 +1,24 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { BankSyncPage } from './page-models/bank-sync-page';
 import { ConfigurationPage } from './page-models/configuration-page';
-import type { MobileBankSyncPage } from './page-models/mobile-bank-sync-page';
-import { MobileNavigation } from './page-models/mobile-navigation';
 
 test.describe('Mobile Bank Sync', () => {
   let page: Page;
-  let navigation: MobileNavigation;
-  let bankSyncPage: MobileBankSyncPage;
-  let configurationPage: ConfigurationPage;
+  let bankSyncPage: BankSyncPage;
 
   test.beforeEach(async ({ browser }) => {
     page = await browser.newPage();
-    navigation = new MobileNavigation(page);
-    configurationPage = new ConfigurationPage(page);
-
     await page.setViewportSize({
       width: 350,
       height: 600,
     });
-
     await page.goto('/');
-    await configurationPage.createTestFile();
+    await new ConfigurationPage(page).createTestFile();
 
-    bankSyncPage = await navigation.goToBankSyncPage();
+    bankSyncPage = new BankSyncPage(page);
+    await bankSyncPage.goTo();
   });
 
   test.afterEach(async () => {
@@ -32,33 +26,16 @@ test.describe('Mobile Bank Sync', () => {
   });
 
   test('checks the page visuals', async () => {
-    await bankSyncPage.waitToLoad();
-
+    await expect(bankSyncPage.accounts).toHaveCount(8);
     await expect(
-      page.getByRole('heading', { name: 'Bank Sync' }),
-    ).toBeVisible();
-
-    await expect(bankSyncPage.searchBox).toBeVisible();
-    await expect(bankSyncPage.searchBox).toHaveAttribute(
-      'placeholder',
-      'Filter accounts…',
-    );
-
+      bankSyncPage.accounts.filter({ hasText: 'HSBC' }),
+    ).toContainText('Não ligada a um banco');
     await expect(page).toMatchThemeScreenshots();
   });
 
-  test('searches for accounts', async () => {
-    await bankSyncPage.searchFor('Checking');
-    await expect(bankSyncPage.searchBox).toHaveValue('Checking');
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  test('page handles empty state gracefully', async () => {
-    await bankSyncPage.searchFor('NonExistentAccount123456789');
-
-    const emptyMessage = page.getByText(/No accounts found/);
-    await expect(emptyMessage).toBeVisible();
-
-    await expect(page).toMatchThemeScreenshots();
+  test('the ways to connect a bank open when they are asked for', async () => {
+    await expect(bankSyncPage.ways).toHaveCount(0);
+    await bankSyncPage.connectButton.click();
+    await expect(bankSyncPage.ways).toBeVisible();
   });
 });

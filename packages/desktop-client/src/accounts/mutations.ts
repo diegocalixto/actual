@@ -17,6 +17,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
 
 import { sync } from '#app/appSlice';
+import { PATIENCE_MS } from '#app/watchServer';
 import { useAccounts } from '#hooks/useAccounts';
 import { addNotification } from '#notifications/notificationsSlice';
 import { payeeQueries } from '#payees';
@@ -31,6 +32,7 @@ import {
   setAccountsSyncing,
 } from './accountsSlice';
 import { accountQueries } from './queries';
+import { whyUnreachable } from './whyUnreachable';
 
 const invalidateQueries = (queryClient: QueryClient, queryKey?: QueryKey) => {
   void queryClient.invalidateQueries({
@@ -703,6 +705,12 @@ export function useSyncAccountsMutation() {
         dispatch(setAccountsSyncing({ ids: accountIdsToSync.slice(idx + 1) }));
       }
 
+      // What came in is filed, linked and checked before it is announced.
+      if (isSyncSuccess) {
+        await send('autopilot-run', { trigger: 'app' });
+        invalidateQueries(queryClient, payeeQueries.lists());
+      }
+
       // Set new transactions
       dispatch(
         setNewTransactions({
@@ -792,6 +800,15 @@ function handleSyncResponse(
   return newTransactions.length > 0 || matchedTransactions.length > 0;
 }
 
+/**
+ * A computer that is asleep does not refuse the call, it says nothing, and the
+ * browser would wait a minute for it. Whoever pressed the button should not.
+ */
+async function noAnswer() {
+  await new Promise(resolve => setTimeout(resolve, PATIENCE_MS));
+  return { error: { reason: 'network-failure', meta: undefined } };
+}
+
 type SyncAndDownloadPayload = {
   id?: AccountEntity['id'];
 };
@@ -810,8 +827,25 @@ export function useSyncAndDownloadMutation() {
       // clients have already made, so that imported transactions can be
       // reconciled against them. Otherwise, two clients will each add
       // new transactions from the bank and create duplicate ones.
-      const syncState = await dispatch(sync()).unwrap();
+      const syncState = await Promise.race([
+        dispatch(sync()).unwrap(),
+        noAnswer(),
+      ]);
       if (syncState.error) {
+        // The rest of what can go wrong with a sync has a notice of its own
+        // (`sync-events`). This one had none, and a button that was pressed
+        // has to answer something.
+        if (syncState.error.reason === 'network-failure') {
+          dispatch(
+            addNotification({
+              notification: {
+                type: 'warning',
+                id: 'server-unreachable',
+                message: whyUnreachable(t, syncState.error.meta),
+              },
+            }),
+          );
+        }
         return { error: syncState.error };
       }
 

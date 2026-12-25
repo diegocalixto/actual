@@ -12,7 +12,6 @@ import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { SvgCalendar, SvgChart } from '@actual-app/components/icons/v1';
 import { Menu } from '@actual-app/components/menu';
-import { Paragraph } from '@actual-app/components/paragraph';
 import { Popover } from '@actual-app/components/popover';
 import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
@@ -28,6 +27,7 @@ import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MobilePageHeader, Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { Change } from '#components/reports/Change';
+import { localizeDefaultWidgetName } from '#components/reports/defaultDashboardText';
 import { NetWorthGraph } from '#components/reports/graphs/NetWorthGraph';
 import { Header } from '#components/reports/Header';
 import { LoadingIndicator } from '#components/reports/LoadingIndicator';
@@ -264,7 +264,9 @@ function NetWorthInner({ widget }: NetWorthInnerProps) {
   const navigate = useNavigate();
   const { isNarrowWidth } = useResponsive();
 
-  const title = widget?.meta?.name || t('Net Worth');
+  const title =
+    localizeDefaultWidgetName(widget?.meta?.name, 'net-worth-card', t) ||
+    t('Net Worth');
   const onSaveWidgetName = async (newName: string) => {
     if (!widget) {
       throw new Error('No widget that could be saved.');
@@ -381,23 +383,6 @@ function NetWorthInner({ widget }: NetWorthInnerProps) {
           interval={interval}
           mode={graphMode}
         />
-
-        <View style={{ marginTop: 30, userSelect: 'none' }}>
-          <Paragraph>
-            <strong>
-              <Trans>How is net worth calculated?</Trans>
-            </strong>
-          </Paragraph>
-          <Paragraph>
-            <Trans>
-              Net worth shows the balance of all accounts over time, including
-              all of your investments. Your "net worth" is considered to be the
-              amount you'd have if you sold all your assets and paid off as much
-              debt as possible. If you hover over the graph, you can also see
-              the amount of assets and debt individually.
-            </Trans>
-          </Paragraph>
-        </View>
       </View>
     </Page>
   );

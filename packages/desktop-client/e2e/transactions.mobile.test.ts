@@ -26,7 +26,7 @@ test.describe('Mobile Transactions', () => {
     await page?.close();
   });
 
-  test('creates a transaction via footer button', async () => {
+  test('creates a transaction by hand from the accounts page', async () => {
     const transactionEntryPage = await navigation.goToTransactionEntryPage();
     await expect(page).toMatchThemeScreenshots();
 
@@ -62,26 +62,24 @@ test.describe('Mobile Transactions', () => {
     );
     // Note: no easy way to test cleared checkbox
     await expect(page.getByTestId('transaction-form'))
-      .toMatchAriaSnapshot(`- text: Amount
-- textbox
-- text: 23.42 Payee
-- button "Kroger" [disabled]
-- text: Category
-- button "Food" [disabled]
-- button "Split" [disabled]:
+      .toMatchAriaSnapshot(`- textbox
+- text: "23.42"
+- 'button "Payee: Kroger" [disabled]': Kroger
+- 'button "Category: Food" [disabled]': Food
+- 'button "Account: HSBC" [disabled]': HSBC
+- textbox "Date" [disabled]: 2025-10-31
+- textbox "Notes" [disabled]:
+  - /placeholder: Add a note (optional)
+  - text: just a note
+- button "Add tag":
   - img
-  - text: Split
-- text: Account
-- button "HSBC" [disabled]
-- text: Date
-- textbox [disabled]: 2025-10-31
-- text: Cleared Notes
-- textbox [disabled]: just a note`);
+- text: Cleared
+- button "Split" [disabled]`);
   });
 
   test('creates a transaction from `/accounts/:id` page', async () => {
     const accountsPage = await navigation.goToAccountsPage();
-    const accountPage = await accountsPage.openNthAccount(2);
+    const accountPage = await accountsPage.openAccount('Ally Savings');
     const transactionEntryPage = await accountPage.clickCreateTransaction();
 
     await expect(transactionEntryPage.header).toHaveText('New Transaction');
@@ -101,9 +99,7 @@ test.describe('Mobile Transactions', () => {
 
     await transactionEntryPage.createTransaction();
 
-    await expect(accountPage.transactions.nth(0)).toHaveText(
-      'KrogerClothing-12.34',
-    );
+    await expect(accountPage.transactions.nth(0)).toHaveText('Kroger12,34');
   });
 
   test('creates an uncategorized transaction from `/categories/uncategorized` page', async () => {
@@ -134,7 +130,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(uncategorizedPage.transactions.nth(0)).toHaveText(
-      'KrogerUncategorized-12.34',
+      'Kroger12,34',
     );
     await expect(page).toMatchThemeScreenshots();
   });
@@ -171,7 +167,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(uncategorizedPage.transactions.nth(0)).toHaveText(
-      '(No payee)Uncategorized-12.35',
+      '(No payee)12,35',
     );
     await expect(page).toMatchThemeScreenshots();
   });

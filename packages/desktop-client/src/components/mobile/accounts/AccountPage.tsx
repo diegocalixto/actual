@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
-import { styles } from '@actual-app/components/styles';
-import type { CSSProperties } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
+import { SvgCheveronDown } from '@actual-app/components/icons/v1';
+import { TextOneLine } from '@actual-app/components/text-one-line';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
@@ -13,7 +12,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
 import { isAccountFailedSync } from '#accounts/syncStatus';
-import { MobileBackButton } from '#components/mobile/MobileBackButton';
+import { MobilePrivacyToggle } from '#components/mobile/MobilePrivacyToggle';
 import { AddTransactionButton } from '#components/mobile/transactions/AddTransactionButton';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useAccount } from '#hooks/useAccount';
@@ -52,7 +51,7 @@ export function AccountPage() {
         case 'closed':
           return t('Closed Accounts');
         default:
-          return t('All Accounts');
+          return t('Extrato');
       }
     },
     [t],
@@ -66,11 +65,15 @@ export function AccountPage() {
             account ? (
               <AccountHeader account={account} />
             ) : (
-              <NameOnlyHeader name={nameFromId(accountIdParam)} />
+              nameFromId(accountIdParam)
             )
           }
-          leftContent={<MobileBackButton />}
-          rightContent={<AddTransactionButton accountId={account?.id} />}
+          rightContent={
+            <>
+              <AddTransactionButton accountId={account?.id} />
+              <MobilePrivacyToggle />
+            </>
+          }
         />
       }
       padding={0}
@@ -224,52 +227,49 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
     <View
       style={{
         flexDirection: 'row',
+        alignItems: 'center',
+        minWidth: 0,
       }}
     >
-      {account.bank && (
+      {/* Only while there is something to say: that the reading went well is
+          written under the balance, with what the bank answered. */}
+      {account.bank && (pending || failed) && (
         <View
           style={{
-            margin: 'auto',
-            marginRight: 5,
             width: 8,
             height: 8,
             borderRadius: 8,
             flexShrink: 0,
             backgroundColor: pending
               ? theme.sidebarItemBackgroundPending
-              : failed
-                ? theme.sidebarItemBackgroundFailed
-                : theme.sidebarItemBackgroundPositive,
-            transition: 'transform .3s',
+              : theme.sidebarItemBackgroundFailed,
           }}
         />
       )}
-      <Button variant="bare" onPress={onClick}>
-        <Text
-          style={{
-            fontSize: 17,
-            fontWeight: 500,
-            ...styles.underlinedText,
-            ...(styles.lineClamp(2) as CSSProperties),
-          }}
-        >
+      <Button
+        variant="bare"
+        onPress={onClick}
+        style={{
+          // Gives way to the controls on either side of it.
+          flexShrink: 1,
+          minWidth: 0,
+          minHeight: 44,
+          gap: 6,
+          padding: '0 6px 0 0',
+        }}
+      >
+        <TextOneLine style={{ minWidth: 0, fontSize: 18, fontWeight: 650 }}>
           {account.closed
             ? t('Closed: {{accountName}}', { accountName: account.name })
             : account.name}
-        </Text>
+        </TextOneLine>
+        <SvgCheveronDown
+          aria-hidden="true"
+          width={14}
+          height={14}
+          style={{ flexShrink: 0, opacity: 0.6 }}
+        />
       </Button>
-    </View>
-  );
-}
-
-function NameOnlyHeader({ name }: { readonly name: string }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-      }}
-    >
-      <Text style={{ ...(styles.lineClamp(2) as CSSProperties) }}>{name}</Text>
     </View>
   );
 }

@@ -10,7 +10,6 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Trans } from 'react-i18next';
 import { Navigate, useLocation, useParams } from 'react-router';
 
-import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
@@ -772,7 +771,7 @@ class AccountInternal extends PureComponent<
         addNotification({
           notification: {
             type: 'error',
-            message: 'Failed to apply rules to transactions',
+            message: t('Failed to apply rules to transactions'),
           },
         }),
       );
@@ -1018,7 +1017,7 @@ class AccountInternal extends PureComponent<
       } else if (id === 'uncategorized') {
         return t('Uncategorized');
       } else if (!id) {
-        return t('All Accounts');
+        return t('Extrato');
       }
       return null;
     }
@@ -1840,7 +1839,13 @@ class AccountInternal extends PureComponent<
             registerDispatch={dispatch => (this.dispatchSelected = dispatch)}
             selectAllFilter={selectAllFilter}
           >
-            <View style={styles.page}>
+            <View
+              style={{
+                flex: 1,
+                // On a very short window the page scrolls, not the table alone.
+                '@media (max-height: 550px)': { minHeight: 700 },
+              }}
+            >
               <AccountHeader
                 tableRef={this.table}
                 isNameEditable={isNameEditable ?? false}
@@ -1899,7 +1904,7 @@ class AccountInternal extends PureComponent<
                 onMergeTransactions={this.onMergeTransactions}
               />
 
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, margin: '0 24px' }}>
                 <TransactionList
                   headerContent={undefined}
                   // @ts-expect-error - fix me
@@ -2026,7 +2031,13 @@ function AccountHack(props: AccountHackProps) {
 }
 
 export function Account() {
-  const params = useParams();
+  const rawParams = useParams();
+  // `/accounts/all` is how the Accounts overview links to the combined
+  // register now that `/accounts` shows the overview instead. Normalising it
+  // back to `undefined` here means this component — and every preference key
+  // derived from the id — behaves exactly as it did before.
+  const params =
+    rawParams.id === 'all' ? { ...rawParams, id: undefined } : rawParams;
   const location = useLocation();
 
   const { data: { grouped: categoryGroups } = { grouped: [] } } =

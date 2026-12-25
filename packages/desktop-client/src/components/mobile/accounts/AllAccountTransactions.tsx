@@ -6,7 +6,9 @@ import type { Query } from '@actual-app/core/shared/query';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
 import type { TransactionEntity } from '@actual-app/core/types/models';
 
+import { useSyncAndDownloadMutation } from '#accounts/mutations';
 import { TransactionListWithBalances } from '#components/mobile/transactions/TransactionListWithBalances';
+import { MissingChip } from '#components/review/MissingChip';
 import { SchedulesProvider } from '#hooks/useCachedSchedules';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useNavigate } from '#hooks/useNavigate';
@@ -17,7 +19,6 @@ import { useTransactionsSearch } from '#hooks/useTransactionsSearch';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
 import * as queries from '#queries';
 import { useDispatch } from '#redux';
-import * as bindings from '#spreadsheet/bindings';
 
 export function AllAccountTransactions() {
   const schedulesQuery = useMemo(() => getSchedulesQuery(), []);
@@ -53,6 +54,8 @@ function TransactionListWithPreviews() {
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
+  const syncAndDownload = useSyncAndDownloadMutation();
 
   const { isSearching, search: onSearch } = useTransactionsSearch({
     updateQuery: setTransactionsQuery,
@@ -112,16 +115,16 @@ function TransactionListWithPreviews() {
     [dispatch, navigate],
   );
 
-  const balanceBindings = useMemo(
-    () => ({
-      balance: bindings.allAccountBalance(),
-    }),
-    [],
-  );
-
   const transactionsToDisplay = !isSearching
-    ? // Do not render child transactions in the list, unless searching
-      previewTransactions.concat(transactions.filter(t => !t.is_child))
+    ? // Do not render child transactions in the list, unless searching. Money
+      // that went from one account to another shows once, where it left: this
+      // list holds both ends, and the second only repeats the first.
+      previewTransactions.concat(
+        transactions.filter(
+          ({ is_child, transfer_id, amount }) =>
+            !is_child && !(transfer_id && amount > 0),
+        ),
+      )
     : transactions;
 
   return (
@@ -130,7 +133,8 @@ function TransactionListWithPreviews() {
         isSearching ? isTransactionsLoading : isPreviewTransactionsLoading
       }
       transactions={transactionsToDisplay}
-      balance={balanceBindings.balance}
+      chips={<MissingChip />}
+      onRefresh={() => syncAndDownload.mutate({})}
       isLoadingMore={isLoadingMoreTransactions}
       onLoadMore={fetchMoreTransactions}
       searchPlaceholder={t('Search All Accounts')}

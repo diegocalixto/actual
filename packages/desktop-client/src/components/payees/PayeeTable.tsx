@@ -8,14 +8,14 @@ import {
 } from 'react';
 import type { ComponentProps, ComponentRef } from 'react';
 
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { PayeeEntity } from '@actual-app/core/types/models';
 
 import { Table, useTableNavigator } from '#components/table';
+import { usePayeeLook } from '#hooks/usePayeeLook';
 import { useSelectedItems } from '#hooks/useSelected';
 
-import { PayeeTableRow } from './PayeeTableRow';
+import { PAYEE_ROW_HEIGHT, PayeeTableRow } from './PayeeTableRow';
 
 // Table items require an ID to work, it's optional in the loot-core
 // model so would need to verify accuracy of that before changing there
@@ -38,6 +38,7 @@ export const PayeeTable = forwardRef<
     ref,
   ) => {
     const [hovered, setHovered] = useState(null);
+    const lookFor = usePayeeLook();
     const selectedItems = useSelectedItems();
 
     const onScrollToSelected = useEffectEvent(() => {
@@ -67,11 +68,13 @@ export const PayeeTable = forwardRef<
           navigator={tableNavigator}
           ref={ref}
           items={payees}
-          backgroundColor={theme.tableBackground}
+          rowHeight={PAYEE_ROW_HEIGHT}
+          backgroundColor="transparent"
           renderItem={({ item, editing, focusedField, onEdit }) => {
             return (
               <PayeeTableRow
                 payee={item}
+                look={lookFor(item)}
                 ruleCount={ruleCounts.get(item.id) || 0}
                 selected={selectedItems.has(item.id)}
                 editing={editing}

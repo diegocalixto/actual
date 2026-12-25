@@ -62,11 +62,10 @@ export function ReconcilingBanner({
       style={{
         flexShrink: 0,
         display: 'grid',
-        backgroundColor: theme.tableBackground,
-        ...styles.shadow,
-        borderRadius: 4,
-        margin: '10px 10px 0 10px',
-        padding: 10,
+        margin: '14px 16px 0',
+        padding: 14,
+        borderRadius: 18,
+        backgroundColor: 'var(--dfl-surface-raised)',
       }}
     >
       <View

@@ -10,7 +10,7 @@ export function TagsHeader() {
   const dispatchSelected = useSelectedDispatch();
 
   return (
-    <TableHeader>
+    <TableHeader style={{ backgroundColor: 'transparent' }}>
       <SelectCell
         exposed
         focused={false}

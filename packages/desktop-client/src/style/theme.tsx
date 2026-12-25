@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { useTranslation } from 'react-i18next';
 
 import darkThemeCss from '@actual-app/components/themes/dark.css?inline';
 import lightThemeCss from '@actual-app/components/themes/light.css?inline';
@@ -6,6 +7,7 @@ import midnightThemeCss from '@actual-app/components/themes/midnight.css?inline'
 import paletteCss from '@actual-app/components/themes/palette.css?inline';
 import type { DarkTheme, Theme } from '@actual-app/core/types/prefs';
 
+import { forkConfig } from '#app/forkConfig';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 
 import {
@@ -24,6 +26,30 @@ const themes = {
 
 type ThemeKey = keyof typeof themes;
 
+/**
+ * The names above are module constants, so they cannot be translated where they
+ * are declared. Translate by the theme's stable key at render time; anything
+ * else (a custom theme) keeps the name its author gave it.
+ */
+export function translateThemeName(
+  theme: string,
+  name: string,
+  t: ReturnType<typeof useTranslation>['t'],
+) {
+  switch (theme) {
+    case 'light':
+      return t('Light');
+    case 'dark':
+      return t('Dark');
+    case 'midnight':
+      return t('Midnight');
+    case 'auto':
+      return t('System default');
+    default:
+      return name;
+  }
+}
+
 export const themeOptions = Object.entries(themes).map(
   ([key, { name }]) => [key, name] as [Theme, string],
 );
@@ -35,7 +61,8 @@ export const darkThemeOptions = Object.entries({
 
 export function useTheme() {
   const [theme = 'auto', setThemePref] = useGlobalPref('theme');
-  return [theme, setThemePref] as const;
+  const shown: Theme = forkConfig.isAlwaysDark ? 'dark' : theme;
+  return [shown, setThemePref] as const;
 }
 
 export function usePreferredDarkTheme() {

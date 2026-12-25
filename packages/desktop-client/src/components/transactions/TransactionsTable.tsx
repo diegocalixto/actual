@@ -2,6 +2,7 @@ import {
   createElement,
   createRef,
   forwardRef,
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -64,6 +65,7 @@ import {
 import {
   amountToCurrency,
   currencyToAmount,
+  getChangedValues,
   integerToCurrency,
   titleFirst,
 } from '@actual-app/core/shared/util';
@@ -85,6 +87,7 @@ import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocompl
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
 import { TagAutocomplete } from '#components/autocomplete/TagAutocomplete';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { TransactionTile } from '#components/mobile/transactions/TransactionTile';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -131,6 +134,8 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { useSplitsExpanded } from '#hooks/useSplitsExpanded';
 import type { SplitsExpandedContextValue } from '#hooks/useSplitsExpanded';
 import { useSyncedPref } from '#hooks/useSyncedPref';
+import { formatDay } from '#insights/format';
+import { readStatementNote } from '#insights/statementNote';
 import { pushModal } from '#modals/modalsSlice';
 import { NotesTagFormatter } from '#notes/NotesTagFormatter';
 import { addNotification } from '#notifications/notificationsSlice';
@@ -166,14 +171,14 @@ type AmountColumnWidths = {
 };
 
 export const DEFAULT_AMOUNT_COLUMN_WIDTHS: AmountColumnWidths = {
-  amount: 100,
-  balance: 103,
+  amount: 112,
+  balance: 118,
 };
 
 // Tabular numerals (styles.tnum) make every digit glyph the same width, so a
 // per-character estimate is a good enough proxy for the pixel width for a
 // formatted amount. This would need to be adjusted with the font size.
-const AMOUNT_COLUMN_CHAR_WIDTH = 7;
+const AMOUNT_COLUMN_CHAR_WIDTH = 8;
 const AMOUNT_COLUMN_PADDING = 16;
 
 function measureAmountColumnWidth(values: string[], minWidth: number) {
@@ -210,6 +215,47 @@ export function useAmountColumnWidths(
       DEFAULT_AMOUNT_COLUMN_WIDTHS.balance,
     ),
   };
+}
+
+/** Tall enough for a drawing and for a finger on a touch screen. */
+const REGISTER_ROW_HEIGHT = 46;
+const TILE_SIZE = 32;
+const CELL_TEXT = { fontSize: 14.5 } as const;
+
+/** The drawing before a name: no column of its own, so it has no title. */
+function TileCell({
+  isBare = false,
+  children,
+}: {
+  /** In the header, which has no lines to go on with. */
+  isBare?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        flexShrink: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: TILE_SIZE + 12,
+        ...(!isBare && {
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: theme.tableBorder,
+        }),
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** "21 dez", and the year only when it is another one. */
+function shortDate(date: string): string {
+  const year = date.slice(0, 4);
+  return year === monthUtils.currentDay().slice(0, 4)
+    ? formatDay(date)
+    : `${formatDay(date)} ${year}`;
 }
 
 type TransactionHeaderProps = {
@@ -332,11 +378,7 @@ const TransactionHeader = memo(
           fontWeight: 300,
           zIndex: 200,
           color: theme.tableHeaderText,
-          backgroundColor: theme.tableHeaderBackground,
           paddingRight: `${5 + (scrollWidth ?? 0)}px`,
-          borderTopWidth: 1,
-          borderBottomWidth: 1,
-          borderColor: theme.tableBorder,
         }}
         data-testid="transaction-table-header"
       >
@@ -370,27 +412,34 @@ const TransactionHeader = memo(
         {columns.map(columnId => {
           const { sortDirection, ...cellProps } = headerConfig[columnId];
           return (
-            <HeaderCell
-              key={columnId}
-              id={columnId}
-              {...cellProps}
-              icon={
-                sortDirection
-                  ? field === columnId
-                    ? ascDesc
-                    : 'clickable'
-                  : undefined
-              }
-              onClick={
-                sortDirection
-                  ? () =>
-                      onSort(
-                        columnId,
-                        selectAscDesc(field, ascDesc, columnId, sortDirection),
-                      )
-                  : undefined
-              }
-            />
+            <Fragment key={columnId}>
+              {columnId === 'payee' && <TileCell isBare />}
+              <HeaderCell
+                id={columnId}
+                {...cellProps}
+                icon={
+                  sortDirection
+                    ? field === columnId
+                      ? ascDesc
+                      : 'clickable'
+                    : undefined
+                }
+                onClick={
+                  sortDirection
+                    ? () =>
+                        onSort(
+                          columnId,
+                          selectAscDesc(
+                            field,
+                            ascDesc,
+                            columnId,
+                            sortDirection,
+                          ),
+                        )
+                    : undefined
+                }
+              />
+            </Fragment>
           );
         })}
       </Row>
@@ -625,6 +674,8 @@ type PayeeCellProps = {
   transaction: SerializedTransaction;
   importedPayee?: PayeeEntity['id'];
   isPreview: boolean;
+  /** Whether the name is followed by what the notes add to it. */
+  hasDetail: boolean;
   onEdit: TransactionEditFunction;
   onUpdate: TransactionUpdateFunction;
   onCreatePayee: (name: string) => Promise<null | PayeeEntity['id']>;
@@ -644,6 +695,7 @@ function PayeeCell({
   transaction,
   importedPayee,
   isPreview,
+  hasDetail,
   onEdit,
   onUpdate,
   onCreatePayee,
@@ -731,9 +783,6 @@ function PayeeCell({
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
               minWidth: 0,
-              borderBottom: importedPayee
-                ? `1px dashed ${theme.pageTextSubdued}`
-                : 'none',
             }}
           >
             {importedPayee ? (
@@ -790,16 +839,7 @@ function PayeeCell({
         return displayPayee;
       }}
       unexposedContent={props => {
-        const payeeName = (
-          <UnexposedCellContent
-            {...props}
-            style={
-              importedPayee
-                ? { borderBottom: `1px dashed ${theme.pageTextSubdued}` }
-                : {}
-            }
-          />
-        );
+        const payeeName = <UnexposedCellContent {...props} />;
 
         return (
           <>
@@ -842,6 +882,7 @@ function PayeeCell({
                 payeeName
               )}
             </div>
+            {hasDetail && <EntryDetail transaction={transaction} />}
           </>
         );
       }}
@@ -874,6 +915,41 @@ function PayeeCell({
       )}
     </CustomCell>
   );
+}
+
+/**
+ * What the name does not say: which installment it is, or what a person wrote.
+ * The bank's own words, which only repeat the name, stay in the notes column.
+ */
+function EntryDetail({ transaction }: { transaction: SerializedTransaction }) {
+  const { t } = useTranslation();
+  const displayPayee = useDisplayPayee({ transaction });
+  const { text, installment } = readStatementNote({
+    notes: transaction.notes,
+    names: [displayPayee, transaction.imported_payee],
+    isImported: Boolean(transaction.imported_id),
+  });
+  const detail = [
+    installment && t('{{number}} de {{total}}', installment),
+    text,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return detail ? (
+    <Text
+      style={{
+        minWidth: 0,
+        paddingLeft: 10,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        fontSize: 13,
+        color: theme.pageTextSubdued,
+      }}
+    >
+      {detail}
+    </Text>
+  ) : null;
 }
 
 const payeeIconButtonStyle = {
@@ -1030,7 +1106,6 @@ type TransactionProps = {
   ascDesc?: 'asc' | 'desc';
   onDragChange?: OnDragChangeCallback<TransactionEntity>;
   onDrop?: OnDropCallback;
-  index: number;
   amountColumnWidths: AmountColumnWidths;
 };
 
@@ -1089,7 +1164,6 @@ const Transaction = memo(function Transaction({
   ascDesc,
   onDragChange,
   onDrop,
-  index,
   amountColumnWidths,
 }: TransactionProps) {
   const { t } = useTranslation();
@@ -1260,10 +1334,11 @@ const Transaction = memo(function Transaction({
     ) {
       setTransaction(newTransaction);
     } else {
-      const deserialized = deserializeTransaction(
-        newTransaction,
-        originalTransaction,
-      );
+      const deserialized = deserializeTransaction(newTransaction, {
+        ...originalTransaction,
+        // The one typed a moment ago may not have come back in the original yet
+        amount: transaction.amount,
+      });
       // Run the transaction through the formatting so that we know
       // it's always showing the formatted result
       setTransaction(serializeTransaction(deserialized, showZeroInDeposit));
@@ -1359,9 +1434,10 @@ const Transaction = memo(function Transaction({
   const isBudgetTransfer = transferAcct && transferAcct.offbudget === 0;
   const isOffBudget = account && account.offbudget === 1;
 
-  const valueStyle = added
-    ? { fontWeight: 600, color: theme.tableTextItemAdded }
-    : null;
+  const valueStyle = {
+    ...CELL_TEXT,
+    ...(added && { fontWeight: 600, color: theme.tableTextItemAdded }),
+  };
   const backgroundFocus = focusedField === 'select';
   const amountStyle = hideFraction ? { letterSpacing: -0.5 } : null;
 
@@ -1606,9 +1682,7 @@ const Transaction = memo(function Transaction({
             exposed={focusedField === 'date'}
             value={date}
             valueStyle={valueStyle}
-            formatter={date =>
-              date ? formatDate(parseISO(date), dateFormat) : ''
-            }
+            formatter={date => (date ? shortDate(date) : '')}
             onExpose={name => {
               if (!isPreview) {
                 onEdit(id, name);
@@ -1671,7 +1745,7 @@ const Transaction = memo(function Transaction({
               }
               return '';
             }}
-            valueStyle={valueStyle}
+            valueStyle={{ ...valueStyle, color: theme.pageTextLight }}
             exposed={focusedField === 'account'}
             onExpose={name => !isPreview && onEdit(id, name)}
             onUpdate={async value => {
@@ -1691,6 +1765,9 @@ const Transaction = memo(function Transaction({
             }) => (
               <AccountAutocomplete
                 includeClosedAccounts={false}
+                /* Filter out the other side of a transfer as moving the
+                   transaction there would transfer the account to itself */
+                hiddenAccounts={transferAcct ? [transferAcct.id] : undefined}
                 value={accountId}
                 shouldSaveFromKey={shouldSaveFromKey}
                 clearOnBlur={false}
@@ -1704,30 +1781,59 @@ const Transaction = memo(function Transaction({
         );
       case 'payee':
         return (
-          <PayeeCell
-            key={columnId}
-            /* Payee field for all transactions */
-            id={id}
-            payee={payee}
-            focused={focusedField === 'payee'}
-            /* Filter out the account we're currently in as it is not a valid transfer */
-            accounts={accounts.filter(account => account.id !== accountId)}
-            payees={payees.filter(
-              payee =>
-                !payee.transfer_acct || payee.transfer_acct !== accountId,
-            )}
-            valueStyle={valueStyle}
-            transaction={transaction}
-            transferAccountsByTransaction={transferAccountsByTransaction}
-            importedPayee={importedPayee}
-            isPreview={isPreview}
-            onEdit={onEdit}
-            onUpdate={onUpdate}
-            onCreatePayee={onCreatePayee}
-            onManagePayees={onManagePayees}
-            onNavigateToTransferAccount={onNavigateToTransferAccount}
-            onNavigateToSchedule={onNavigateToSchedule}
-          />
+          <Fragment key={columnId}>
+            <TileCell>
+              {!isTemporaryId(id) && (
+                <TransactionTile
+                  kind={
+                    isPreview
+                      ? 'upcoming'
+                      : isParent
+                        ? 'split'
+                        : isBudgetTransfer
+                          ? 'transfer'
+                          : 'entry'
+                  }
+                  category={
+                    categoryId
+                      ? {
+                          id: categoryId,
+                          name:
+                            getCategoriesById(categoryGroups)[categoryId]
+                              ?.name ?? '',
+                        }
+                      : null
+                  }
+                  size={TILE_SIZE}
+                />
+              )}
+            </TileCell>
+            <PayeeCell
+              /* Payee field for all transactions */
+              id={id}
+              payee={payee}
+              focused={focusedField === 'payee'}
+              /* Filter out the account we're currently in as it is not a valid transfer */
+              accounts={accounts.filter(account => account.id !== accountId)}
+              payees={payees.filter(
+                payee =>
+                  !payee.transfer_acct || payee.transfer_acct !== accountId,
+              )}
+              valueStyle={valueStyle}
+              transaction={transaction}
+              transferAccountsByTransaction={transferAccountsByTransaction}
+              importedPayee={importedPayee}
+              isPreview={isPreview}
+              // With a column of their own, the notes are not said twice.
+              hasDetail={!isPreview && !columns.includes('notes')}
+              onEdit={onEdit}
+              onUpdate={onUpdate}
+              onCreatePayee={onCreatePayee}
+              onManagePayees={onManagePayees}
+              onNavigateToTransferAccount={onNavigateToTransferAccount}
+              onNavigateToSchedule={onNavigateToSchedule}
+            />
+          </Fragment>
         );
       case 'notes':
         return (
@@ -1909,12 +2015,13 @@ const Transaction = memo(function Transaction({
             valueStyle={
               !categoryId
                 ? {
+                    ...CELL_TEXT,
                     // uncategorized transaction
                     fontStyle: 'italic',
                     fontWeight: 300,
                     color: theme.formInputTextHighlight,
                   }
-                : valueStyle
+                : { ...valueStyle, color: theme.pageTextLight }
             }
             onUpdate={async value => {
               if (value === 'split') {
@@ -2005,7 +2112,7 @@ const Transaction = memo(function Transaction({
               // reformat value so since we might have kept decimals
               value ? amountToCurrency(currencyToAmount(value) || 0) : ''
             }
-            valueStyle={valueStyle}
+            valueStyle={{ ...valueStyle, color: theme.numberPositive }}
             textAlign="right"
             title={credit}
             onExpose={name => !isPreview && onEdit(id, name)}
@@ -2036,6 +2143,7 @@ const Transaction = memo(function Transaction({
                 : integerToCurrency(runningBalance)
             }
             valueStyle={{
+              ...CELL_TEXT,
               color:
                 runningBalance < 0
                   ? theme.numberNegative
@@ -2087,14 +2195,13 @@ const Transaction = memo(function Transaction({
       <Row
         ref={rowRef}
         {...dragProps}
+        height={REGISTER_ROW_HEIGHT}
         style={{
           backgroundColor: selected
             ? theme.tableRowBackgroundHighlight
             : backgroundFocus
               ? theme.tableRowBackgroundHover
-              : index % 2 === 0
-                ? theme.tableBackground
-                : theme.tableRowBackgroundAlternate,
+              : theme.tableBackground,
           ':hover': !(backgroundFocus || selected) && {
             backgroundColor: theme.tableRowBackgroundHover,
           },
@@ -2438,10 +2545,9 @@ function NewTransaction({
         }
       }}
     >
-      {transactions.map((transaction, index) => (
+      {transactions.map(transaction => (
         <Transaction
           key={transaction.id}
-          index={index}
           amountColumnWidths={amountColumnWidths}
           editing={editingTransaction === transaction.id}
           transaction={transaction}
@@ -2818,7 +2924,6 @@ function TransactionTableInner({
         ascDesc={props.ascDesc}
         onDragChange={props.onDragChange}
         onDrop={props.onDrop}
-        index={index}
       />
     );
   };
@@ -2896,6 +3001,7 @@ function TransactionTableInner({
           ref={tableRef}
           listContainerRef={listContainerRef}
           items={transactionsToRender}
+          rowHeight={REGISTER_ROW_HEIGHT}
           renderItem={renderRow}
           renderEmpty={renderEmpty}
           loadMore={props.loadMoreTransactions}
@@ -3215,6 +3321,8 @@ export const TransactionTable = forwardRef(
       transactions: [],
     });
     const savePending = useRef(false);
+    // How many changes to the new transaction are still going through the rules
+    const rulesRunning = useRef(0);
     const afterSaveFunc = useRef<null | (() => void)>(null);
     const [_, forceRerender] = useState({});
     const selectedItems = useSelectedItems();
@@ -3275,6 +3383,11 @@ export const TransactionTable = forwardRef(
     }
 
     useEffect(() => {
+      // Anything can render the table while the rules run. Adding before they
+      // are done would add the transaction as it was before the last changes.
+      if (rulesRunning.current > 0) {
+        return;
+      }
       if (savePending.current && afterSaveFunc.current) {
         const func = afterSaveFunc.current;
         afterSaveFunc.current = null;
@@ -3459,11 +3572,34 @@ export const TransactionTable = forwardRef(
           : transaction;
 
         if (isTemporaryId(transaction.id)) {
-          if (onApplyRulesProp) {
-            groupedTransaction = await onApplyRulesProp(
-              groupedTransaction,
-              updatedFieldName,
+          const findLatest = () =>
+            latestState.current.newTransactions.find(
+              ({ id }) => id === transaction.id,
             );
+          const original = findLatest();
+          const edited = groupedTransaction;
+
+          if (onApplyRulesProp) {
+            rulesRunning.current += 1;
+            try {
+              groupedTransaction = await onApplyRulesProp(
+                edited,
+                updatedFieldName,
+              );
+            } finally {
+              rulesRunning.current -= 1;
+            }
+          }
+
+          // Several changes can be going through the rules at once, each made
+          // on what the row had by then: it only brings what it changed.
+          const latest = findLatest();
+          if (!subtransactions && original && latest) {
+            groupedTransaction = {
+              ...latest,
+              ...getChangedValues(original, edited),
+              ...getChangedValues(edited, groupedTransaction),
+            };
           }
 
           const newTrans = latestState.current.newTransactions;

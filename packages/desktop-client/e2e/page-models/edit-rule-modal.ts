@@ -68,6 +68,8 @@ export class EditRuleModal {
 
     if (data.splits) {
       let idx = data.actions?.length ?? 0;
+      // Splitting is under the fold of what few rules need.
+      await this.locator.getByRole('button', { name: 'Avançado' }).click();
       for (const splitActions of data.splits) {
         await this.splitIntoMultipleTransactionsButton.click();
         await this.fillEditorFields(splitActions, this.actionList.nth(idx));

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useInRouterContext } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { styles } from '@actual-app/components/styles';
@@ -8,7 +9,23 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
+import { HeaderLeading } from '#components/appshell/HeaderLeading';
+import { shellColors } from '#components/appshell/shellTheme';
+import { PLACE_COLORS } from '#components/kit/places';
+import type { PlaceId } from '#components/kit/places';
+import { usePlace } from '#hooks/usePlace';
+
 const HEADER_HEIGHT = 50;
+
+// The app opts into `viewport-fit=cover` and ships `display: standalone`, so on
+// an iPhone the web content is laid out *under* the status bar and the Dynamic
+// Island. Reserve that strip above the header's useful height rather than
+// inside it: the padding pushes the title row down, and the matching extra
+// height keeps that row exactly HEADER_HEIGHT tall. Both terms collapse to the
+// current layout wherever the inset resolves to 0 (desktop, Android, a plain
+// Safari tab).
+const SAFE_AREA_TOP = 'env(safe-area-inset-top, 0px)';
+const HEADER_BOX_HEIGHT = `calc(${HEADER_HEIGHT}px + ${SAFE_AREA_TOP})`;
 
 type PageHeaderProps = {
   title: ReactNode;
@@ -46,62 +63,71 @@ type MobilePageHeaderProps = {
   rightContent?: ReactNode;
 };
 
-export function MobilePageHeader({
+/**
+ * The phone's bar: the way back, where one is, and what can be done here, in
+ * the colour of the place the page belongs to.
+ */
+export function MobilePageHeader(props: MobilePageHeaderProps) {
+  // Outside the router there is no place to tell: tests, the file manager.
+  return useInRouterContext() ? (
+    <PlacedHeader {...props} />
+  ) : (
+    <HeaderBar {...props} place={null} />
+  );
+}
+
+function PlacedHeader(props: MobilePageHeaderProps) {
+  return <HeaderBar {...props} place={usePlace()} />;
+}
+
+function HeaderBar({
   title,
   style,
   leftContent,
   rightContent,
-}: MobilePageHeaderProps) {
+  place,
+}: MobilePageHeaderProps & { place: PlaceId | null }) {
   return (
     <View
       style={{
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,
-        height: HEADER_HEIGHT,
-        backgroundColor: theme.mobileHeaderBackground,
+        gap: 2,
+        height: HEADER_BOX_HEIGHT,
+        padding: `${SAFE_AREA_TOP} 6px 0`,
+        backgroundColor: place ? PLACE_COLORS[place].top : shellColors.canvas,
         '& *': {
-          color: theme.mobileHeaderText,
+          color: place ? '#ffffff' : shellColors.textPrimary,
         },
         '& button[data-pressed]': {
-          backgroundColor: theme.mobileHeaderTextHover,
+          backgroundColor: place
+            ? 'rgba(255, 255, 255, 0.16)'
+            : shellColors.surfaceSunken,
         },
         ...style,
       }}
     >
-      <View
-        style={{
-          flexBasis: '25%',
-          justifyContent: 'flex-start',
-          flexDirection: 'row',
-        }}
-      >
-        {leftContent}
-      </View>
+      {/* Pages that bring their own leading control keep it. */}
+      {leftContent ?? <HeaderLeading />}
       <h1
         style={{
-          textAlign: 'center',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'row',
-          flexBasis: '50%',
-          fontSize: 17,
-          fontWeight: 500,
-          overflowY: 'auto',
           display: 'flex',
+          flex: 1,
+          minWidth: 0,
+          alignItems: 'center',
+          fontSize: 18,
+          fontWeight: 650,
+          letterSpacing: -0.2,
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
           margin: 0,
           padding: 0,
         }}
       >
         {title}
       </h1>
-      <View
-        style={{
-          flexBasis: '25%',
-          justifyContent: 'flex-end',
-          flexDirection: 'row',
-        }}
-      >
+      <View style={{ flexShrink: 0, flexDirection: 'row' }}>
         {rightContent}
       </View>
     </View>
@@ -144,8 +170,8 @@ export function MobilePageHeaderSlot({ style }: MobilePageHeaderSlotProps) {
       ref={slotRef ?? undefined}
       style={{
         flexShrink: 0,
-        minHeight: HEADER_HEIGHT,
-        backgroundColor: theme.mobileHeaderBackground,
+        minHeight: HEADER_BOX_HEIGHT,
+        backgroundColor: shellColors.canvas,
         ...style,
       }}
     />

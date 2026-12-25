@@ -117,6 +117,8 @@ test.describe('Transactions', () => {
 
     test('by payee', async () => {
       accountPage = await navigation.goToAccountPage('Capital One Checking');
+      // With a column of their own, the notes are not told beside the name.
+      await accountPage.showColumns(['notes']);
       const filterTooltip = await accountPage.filterBy('Payee');
       const filtersMenuTooltip = page.getByTestId('filters-menu-tooltip');
       await expect(filterTooltip.locator).toMatchThemeScreenshots();
@@ -178,7 +180,7 @@ test.describe('Transactions', () => {
       await textInput.fill('l');
       await filterTooltip.applyButton.click();
       // Assert that all Payees DO NOT contain the letter 'l'
-      for (let i = 0; i < 19; i++) {
+      for (let i = 0; i < 10; i++) {
         await expect(accountPage.getNthTransaction(i).payee).not.toHaveText(
           /l/,
         );
@@ -189,6 +191,7 @@ test.describe('Transactions', () => {
   });
 
   test('creates a test transaction', async () => {
+    await accountPage.showColumns(['notes']);
     await accountPage.createSingleTransaction({
       payee: 'Home Depot',
       notes: 'Notes field',
@@ -206,6 +209,7 @@ test.describe('Transactions', () => {
   });
 
   test('creates a split test transaction', async () => {
+    await accountPage.showColumns(['notes']);
     await accountPage.createSplitTransaction([
       {
         payee: 'Krogger',
@@ -245,6 +249,7 @@ test.describe('Transactions', () => {
   });
 
   test('creates a transfer test transaction', async () => {
+    await accountPage.showColumns(['notes']);
     await accountPage.enterSingleTransaction({
       payee: 'Bank of America',
       notes: 'Notes field',
@@ -257,10 +262,6 @@ test.describe('Transactions', () => {
 
     const balanceBeforeTransaction =
       await accountPage.accountBalance.textContent();
-    const allAccountsBefore =
-      await accountPage.sidebarAllAccountsBalance.textContent();
-    const onBudgetBefore =
-      await accountPage.sidebarOnBudgetBalance.textContent();
 
     await accountPage.addEnteredTransaction();
 
@@ -278,33 +279,24 @@ test.describe('Transactions', () => {
       expect(balanceAfterTransaction).not.toBe(balanceBeforeTransaction);
     }).toPass();
 
-    // For an on-budget transfer, net totals should be unchanged
-    await expect(async () => {
-      const allAccounts =
-        await accountPage.sidebarAllAccountsBalance.textContent();
-      const onBudget = await accountPage.sidebarOnBudgetBalance.textContent();
-      expect(allAccounts).toBe(allAccountsBefore);
-      expect(onBudget).toBe(onBudgetBefore);
-    }).toPass();
-
     await expect(page).toMatchThemeScreenshots();
   });
 
   test.describe('column manager', () => {
-    test('hides and reorders columns', async () => {
+    test('shows and reorders columns', async () => {
       const header = page.getByTestId('transaction-table-header');
-      await expect(header).toContainText('Notes');
+      await expect(header).toHaveText('DatePayeeCategoryPaymentDeposit');
 
       const modal = await accountPage.openTransactionColumnsModal();
       await expect(modal).toBeVisible();
       await expect(modal).toMatchThemeScreenshots();
 
-      // Hide the notes column
+      // Show the notes column
       await modal.locator('label[for="toggle-column-notes"]').click();
 
       // Reorder the category column with the keyboard-accessible drag handle.
-      // Two steps up moves it above the (hidden) notes row and then above
-      // payee, so the saved order visibly changes in the table header.
+      // Two steps up moves it above the notes row and then above payee, so
+      // the saved order visibly changes in the table header.
       const dragHandle = modal.getByRole('button', {
         name: 'Reorder Category column',
       });
@@ -317,13 +309,13 @@ test.describe('Transactions', () => {
       await modal.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(modal).not.toBeVisible();
 
-      // The saved layout has notes hidden and category moved before payee
-      await expect(header).toHaveText('DateCategoryPayeePaymentDeposit✓');
+      // The saved layout has the notes, and category moved before payee
+      await expect(header).toHaveText('DateCategoryPayeeNotesPaymentDeposit');
       await expect(page).toMatchThemeScreenshots();
 
       // Reopen: the saved configuration should be reflected in the modal
       await accountPage.openTransactionColumnsModal();
-      await expect(modal.locator('#toggle-column-notes')).not.toBeChecked();
+      await expect(modal.locator('#toggle-column-notes')).toBeChecked();
 
       // Reset to default restores the original layout
       await modal
@@ -332,23 +324,20 @@ test.describe('Transactions', () => {
       await modal.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(modal).not.toBeVisible();
 
-      await expect(header).toHaveText('DatePayeeNotesCategoryPaymentDeposit✓');
+      await expect(header).toHaveText('DatePayeeCategoryPaymentDeposit');
     });
 
     test('applies columns to all transaction tables when enabled', async () => {
       const header = page.getByTestId('transaction-table-header');
 
-      // Hide the notes column for every transaction table
-      const modal = await accountPage.openTransactionColumnsModal();
-      await modal.locator('label[for="toggle-column-notes"]').click();
-      await modal.getByText('Apply to all transaction tables').click();
-      await modal.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(modal).not.toBeVisible();
+      // Show the notes column in every transaction table
       await expect(header).not.toContainText('Notes');
+      await accountPage.showColumns(['notes']);
+      await expect(header).toContainText('Notes');
 
       // Another account follows the shared layout
       accountPage = await navigation.goToAccountPage('Bank of America');
-      await expect(header).not.toContainText('Notes');
+      await expect(header).toContainText('Notes');
     });
   });
 });

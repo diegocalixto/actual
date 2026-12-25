@@ -5,10 +5,11 @@ import type { GridListItemProps } from 'react-aria-components';
 import { animated, config, useSpring } from 'react-spring';
 
 import { Button } from '@actual-app/components/button';
-import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import type { WithRequired } from '@actual-app/core/types/util';
 import { useDrag } from '@use-gesture/react';
+
+import { shellColors } from '#components/appshell/shellTheme';
 
 type ActionableGridListItemProps<T> = {
   actions?: ReactNode | ((params: { close: () => void }) => ReactNode);
@@ -92,11 +93,9 @@ export function ActionableGridListItem<T extends object>({
       value={value}
       textValue={textValue}
       style={{
-        ...styles.mobileListItem,
-        padding: 0,
-        backgroundColor: hasActions
-          ? actionsBackgroundColor
-          : (styles.mobileListItem.backgroundColor ?? 'transparent'),
+        // The colour of what a swipe reveals stays with what it reveals: on
+        // the row itself it showed under every one as a red line.
+        backgroundColor: shellColors.canvas,
         overflow: 'hidden',
       }}
     >
@@ -116,13 +115,16 @@ export function ActionableGridListItem<T extends object>({
           variant="bare"
           style={{
             flex: 1,
-            backgroundColor: theme.tableBackground,
             minWidth: '100%',
-            padding: 16,
+            minHeight: 68,
+            padding: '9px 20px',
+            color: 'inherit',
+            backgroundColor: shellColors.canvas,
             textAlign: 'left',
+            whiteSpace: 'normal',
             borderRadius: 0,
             justifyContent: 'flex-start',
-            alignItems: 'flex-start',
+            alignItems: 'center',
           }}
           onPressStart={e => e.continuePropagation()}
           onClick={handleAction}

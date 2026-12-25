@@ -44,12 +44,8 @@ test.describe('Mobile Schedules', () => {
     // Check that the add button is present
     await expect(schedulesPage.addButton).toBeVisible();
 
-    // Check that the search box is present with proper placeholder
+    // Check that the search box is present, under the name of what it searches
     await expect(schedulesPage.searchBox).toBeVisible();
-    await expect(schedulesPage.searchBox).toHaveAttribute(
-      'placeholder',
-      'Filter schedules…',
-    );
 
     await expect(page).toMatchThemeScreenshots();
   });
@@ -76,10 +72,10 @@ test.describe('Mobile Schedules', () => {
     // Click on the first schedule
     await schedulesPage.clickSchedule(0);
 
-    // Wait for the edit page to load
-    await expect(
-      page.getByRole('heading', { name: 'Edit Schedule' }),
-    ).toBeVisible();
+    // The page is named after the schedule, or who it pays.
+    await expect(page).toHaveURL(/\/schedules\/.+/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/.+/);
+    await expect(page.getByLabel('Schedule Name')).toBeVisible();
 
     // Check that the save button is present
     await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();

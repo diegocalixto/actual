@@ -6,13 +6,15 @@ export class RulesPage {
   readonly page: Page;
   readonly searchBox: Locator;
   readonly createNewRuleButton: Locator;
+  readonly rules: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.searchBox = page.getByPlaceholder('Filter rules...');
+    this.searchBox = page.getByRole('textbox', { name: 'Filter rules…' });
     this.createNewRuleButton = page.getByRole('button', {
       name: 'Create new rule',
     });
+    this.rules = page.getByTestId('table').getByTestId('row');
   }
 
   /**
@@ -24,16 +26,12 @@ export class RulesPage {
   }
 
   /**
-   * Retrieve the data for the nth-rule.
+   * The nth-rule, which reads as one line: what it looks for, and what
+   * becomes of what it finds.
    * 0-based index
    */
   getNthRule(index: number) {
-    const row = this.page.getByTestId('table').getByTestId('row').nth(index);
-
-    return {
-      conditions: row.getByTestId('conditions').locator(':scope > div'),
-      actions: row.getByTestId('actions').locator(':scope > div'),
-    };
+    return this.rules.nth(index).getByRole('button');
   }
 
   async searchFor(text: string) {
@@ -41,10 +39,6 @@ export class RulesPage {
   }
 
   async rightClickNthRule(index: number) {
-    await this.page
-      .getByTestId('table')
-      .getByTestId('row')
-      .nth(index)
-      .click({ button: 'right' });
+    await this.rules.nth(index).click({ button: 'right' });
   }
 }

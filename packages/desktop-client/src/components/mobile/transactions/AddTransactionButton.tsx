@@ -1,9 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SvgAdd } from '@actual-app/components/icons/v1';
-
+import { IconButton } from '#components/kit/PlaceHead';
 import { useNavigate } from '#hooks/useNavigate';
 
 type AddTransactionButtonProps = {
@@ -20,15 +18,10 @@ export function AddTransactionButton({
   const { t } = useTranslation();
   const navigate = useNavigate();
   return (
-    <Button
-      variant="bare"
-      aria-label={t('Add transaction')}
-      style={{ margin: 10 }}
-      onPress={() => {
-        void navigate(to, { state: { accountId, categoryId } });
-      }}
-    >
-      <SvgAdd width={20} height={20} />
-    </Button>
+    <IconButton
+      icon="plus"
+      label={t('Add transaction')}
+      onPress={() => void navigate(to, { state: { accountId, categoryId } })}
+    />
   );
 }

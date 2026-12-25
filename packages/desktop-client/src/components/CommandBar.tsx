@@ -1,25 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ComponentType, ReactNode, SVGProps } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import {
-  SvgCog,
-  SvgLibrary,
-  SvgPiggyBank,
-  SvgReports,
-  SvgStoreFront,
-  SvgTag,
-  SvgTuning,
-  SvgWallet,
-} from '@actual-app/components/icons/v1';
-import {
-  SvgCalendar3,
-  SvgHelp,
-  SvgNotesPaperText,
-} from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
+import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import { css } from '@emotion/css';
 import { Command } from 'cmdk';
 
@@ -32,13 +18,22 @@ import { useReports } from '#hooks/useReports';
 import type { Binding, SheetFields, SheetNames } from '#spreadsheet';
 import {
   accountBalance,
-  allAccountBalance,
   offBudgetAccountBalance,
   onBudgetAccountBalance,
 } from '#spreadsheet/bindings';
 
+import { useMoreItems, usePrimaryNav } from './appshell/navigation';
+import { BankTile, IconTile } from './kit/IconTile';
+import { LOOK } from './kit/looks';
+import type { Look } from './kit/looks';
+import { PLACE_COLORS } from './kit/places';
+import { localizeDefaultDashboardPageName } from './reports/defaultDashboardText';
 import { CellValue, CellValueText } from './spreadsheet/CellValue';
 import { useTour } from './tour/TourProvider';
+
+const ICON_SIZE = 28;
+const REPORT: Look = { glyph: 'bars', color: PLACE_COLORS.reports.top };
+const HELP: Look = { glyph: 'question', color: PLACE_COLORS.more.top };
 
 type SearchableItem = {
   id: string;
@@ -50,7 +45,7 @@ type SearchableItem = {
    * Meant for complex items that want to display more than just static text.
    */
   content?: ReactNode;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  icon: ReactNode;
 };
 
 type SearchSection = {
@@ -101,40 +96,18 @@ export function CommandBar() {
   const { modalStack } = useModalState();
   const { startTour } = useTour();
 
-  const navigationItems = useMemo(
-    () => [
-      { id: 'budget', name: t('Budget'), path: '/budget', Icon: SvgWallet },
-      {
-        id: 'reports-nav',
-        name: t('Reports'),
-        path: '/reports',
-        Icon: SvgReports,
-      },
-      {
-        id: 'schedules',
-        name: t('Schedules'),
-        path: '/schedules',
-        Icon: SvgCalendar3,
-      },
-      { id: 'payees', name: t('Payees'), path: '/payees', Icon: SvgStoreFront },
-      { id: 'rules', name: t('Rules'), path: '/rules', Icon: SvgTuning },
-      { id: 'tags', name: t('Tags'), path: '/tags', Icon: SvgTag },
-      { id: 'settings', name: t('Settings'), path: '/settings', Icon: SvgCog },
-      {
-        id: 'accounts',
-        name: t('All Accounts'),
-        path: '/accounts',
-        content: (
-          <BalanceRow<'account', 'accounts-balance'>
-            label={t('All Accounts')}
-            binding={allAccountBalance()}
-          />
-        ),
-        Icon: SvgLibrary,
-      },
-    ],
-    [t],
-  );
+  // The product's own list, so the bar never offers a page the navigation
+  // does not have, or calls one by another name.
+  const primary = usePrimaryNav();
+  const navigationItems = [
+    ...primary.filter(({ id }) => id !== 'more'),
+    ...useMoreItems(),
+  ].map(({ id, label, to, look }) => ({
+    id,
+    name: label,
+    path: to,
+    icon: <IconTile look={look} size={ICON_SIZE} />,
+  }));
 
   useEffect(() => {
     // Reset search when closing
@@ -195,7 +168,7 @@ export function CommandBar() {
               binding={onBudgetAccountBalance()}
             />
           ),
-          Icon: SvgLibrary,
+          icon: <IconTile look={LOOK.bank} size={ICON_SIZE} />,
         },
         {
           id: 'offbudget',
@@ -206,7 +179,7 @@ export function CommandBar() {
               binding={offBudgetAccountBalance()}
             />
           ),
-          Icon: SvgLibrary,
+          icon: <IconTile look={LOOK.bank} size={ICON_SIZE} />,
         },
         ...accounts.map(account => ({
           ...account,
@@ -216,7 +189,7 @@ export function CommandBar() {
               binding={accountBalance(account.id)}
             />
           ),
-          Icon: SvgPiggyBank,
+          icon: <BankTile name={account.name} size={ICON_SIZE} />,
         })),
       ],
       onSelect: ({ id }) => handleNavigate(`/accounts/${id}`),
@@ -226,7 +199,8 @@ export function CommandBar() {
       heading: t('Reports'),
       items: dashboardPages.map(dashboardPage => ({
         ...dashboardPage,
-        Icon: SvgReports,
+        name: localizeDefaultDashboardPageName(dashboardPage.name, t),
+        icon: <IconTile look={REPORT} size={ICON_SIZE} />,
       })),
       onSelect: ({ id }) => handleNavigate(`/reports/${id}`),
     },
@@ -235,7 +209,7 @@ export function CommandBar() {
       heading: t('Custom Reports'),
       items: customReports.map(report => ({
         ...report,
-        Icon: SvgNotesPaperText,
+        icon: <IconTile look={REPORT} size={ICON_SIZE} />,
       })),
       onSelect: ({ id }) => handleNavigate(`/reports/custom/${id}`),
     },
@@ -245,8 +219,8 @@ export function CommandBar() {
       items: [
         {
           id: 'start-tour',
-          name: t('Take a tour of {{appName}}', { appName: 'Actual' }),
-          Icon: SvgHelp,
+          name: t('Take a tour'),
+          icon: <IconTile look={HELP} size={ICON_SIZE} />,
         },
       ],
       onSelect: () => {
@@ -256,11 +230,12 @@ export function CommandBar() {
     },
   ];
 
-  const searchLower = search.toLowerCase();
+  // "orcamento" finds "Orçamento": nobody stops to type an accent in a search.
+  const searched = getNormalisedString(search);
   const filteredSections = sections.map(section => ({
     ...section,
     items: section.items.filter(item =>
-      item.name.toLowerCase().includes(searchLower),
+      getNormalisedString(item.name).includes(searched),
     ),
   }));
   const hasResults = filteredSections.some(section => !!section.items.length);
@@ -339,7 +314,7 @@ export function CommandBar() {
                   },
                 })}
               >
-                {section.items.map(({ id, name, Icon, content }) => (
+                {section.items.map(({ id, name, icon, content }) => (
                   <Command.Item
                     key={id}
                     onSelect={() => section.onSelect({ id })}
@@ -367,7 +342,7 @@ export function CommandBar() {
                       },
                     })}
                   >
-                    <Icon width={16} height={16} />
+                    {icon}
                     {content || name}
                   </Command.Item>
                 ))}

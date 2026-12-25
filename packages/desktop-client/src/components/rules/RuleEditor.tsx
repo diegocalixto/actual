@@ -5,22 +5,13 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import {
-  SvgAdd,
-  SvgDelete,
-  SvgSubtract,
-} from '@actual-app/components/icons/v0';
-import {
-  SvgCode,
-  SvgInformationOutline,
-} from '@actual-app/components/icons/v1';
+import { SvgCode } from '@actual-app/components/icons/v1';
 import { Menu } from '@actual-app/components/menu';
 import { Select } from '@actual-app/components/select';
 import { SpaceBetween } from '@actual-app/components/space-between';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
-import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -45,6 +36,16 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { TagMultiAutocomplete } from '#components/autocomplete/TagMultiAutocomplete';
 import { FinancialText } from '#components/FinancialText';
+import {
+  FormFold,
+  FormLine,
+  formSkinClass,
+  PressLine,
+} from '#components/kit/FormLine';
+import { KitButton } from '#components/kit/KitButton';
+import { LineIcon } from '#components/kit/LineIcon';
+import { FIELD_LOOK } from '#components/kit/looks';
+import { FormFoot } from '#components/mobile/FormPage';
 import { StatusBadge } from '#components/schedules/StatusBadge';
 import { SimpleTransactionsTable } from '#components/transactions/SimpleTransactionsTable';
 import { BetweenAmountInput } from '#components/util/AmountInput';
@@ -209,6 +210,14 @@ function SplitAmountMethodSelect({
   );
 }
 
+const EDITOR_BUTTON_STYLE = {
+  width: 36,
+  height: 40,
+  padding: 0,
+  borderRadius: 10,
+  color: 'var(--dfl-text-2)',
+} as const;
+
 function EditorButtons({ onAdd, onDelete }) {
   const { t } = useTranslation();
   return (
@@ -217,20 +226,20 @@ function EditorButtons({ onAdd, onDelete }) {
         <Button
           variant="bare"
           onPress={onDelete}
-          style={{ padding: 7 }}
+          style={EDITOR_BUTTON_STYLE}
           aria-label={t('Delete entry')}
         >
-          <SvgSubtract style={{ width: 8, height: 8, color: 'inherit' }} />
+          <LineIcon name="close" size={17} weight={2.4} />
         </Button>
       )}
       {onAdd && (
         <Button
           variant="bare"
           onPress={onAdd}
-          style={{ padding: 7 }}
+          style={EDITOR_BUTTON_STYLE}
           aria-label={t('Add entry')}
         >
-          <SvgAdd style={{ width: 10, height: 10, color: 'inherit' }} />
+          <LineIcon name="plus" size={19} weight={2.4} />
         </Button>
       )}
     </>
@@ -262,6 +271,31 @@ function Editor({ error, style, children }) {
     </View>
   );
 }
+
+/**
+ * Where the value of a line is written. On a phone it has the line under the
+ * words to itself: beside them there is room for half a name.
+ */
+function ValueCell({ children }: { children: ReactNode }) {
+  const { isNarrowWidth } = useResponsive();
+  return (
+    <View
+      style={
+        isNarrowWidth
+          ? { order: 1, flex: '1 0 100%', minWidth: 0 }
+          : { flex: 1, minWidth: 80 }
+      }
+    >
+      {children}
+    </View>
+  );
+}
+
+const EDITOR_END_STYLE = {
+  flexShrink: 0,
+  flexDirection: 'row',
+  marginLeft: 'auto',
+} as const;
 
 function ConditionEditor({
   ops,
@@ -345,14 +379,14 @@ function ConditionEditor({
       />
       <OpSelect ops={ops} value={op} type={type} onChange={onChange} />
 
-      <View style={{ flex: 1, minWidth: 80 }}>{valueEditor}</View>
+      <ValueCell>{valueEditor}</ValueCell>
 
-      <SpaceBetween direction="horizontal" gap={0}>
+      <View style={EDITOR_END_STYLE}>
         <EditorButtons
           onAdd={onAdd}
           onDelete={isSchedule && field === 'date' ? null : onDelete}
         />
-      </SpaceBetween>
+      </View>
     </Editor>
   );
 }
@@ -530,7 +564,7 @@ function ActionEditor({
             onChange={value => onChange('field', value)}
           />
 
-          <View style={{ flex: 1 }}>
+          <ValueCell>
             <View style={{ flex: 1 }}>
               {hasFormula ? (
                 <FormulaActionEditor
@@ -568,7 +602,7 @@ function ActionEditor({
                 </Trans>
               </Text>
             )}
-          </View>
+          </ValueCell>
           {/*Due to that these fields have id's as value it is not helpful to have templating here*/}
           {isFormulaEnabled &&
             ['payee', 'category', 'account'].indexOf(field) === -1 && (
@@ -714,7 +748,7 @@ function ActionEditor({
             onChange={onChange}
           />
 
-          <View style={{ flex: 1 }}>
+          <ValueCell>
             <GenericInput
               key={inputKey}
               // @ts-expect-error fix this
@@ -724,7 +758,7 @@ function ActionEditor({
               value={value}
               onChange={v => onChange('value', v)}
             />
-          </View>
+          </ValueCell>
         </>
       ) : op === 'delete-transaction' ? (
         <OpSelect
@@ -735,7 +769,7 @@ function ActionEditor({
       ) : null}
 
       {op !== 'delete-transaction' && (
-        <SpaceBetween gap={0} style={{ flexShrink: 0 }}>
+        <View style={EDITOR_END_STYLE}>
           <EditorButtons
             onAdd={onAdd}
             onDelete={
@@ -745,67 +779,65 @@ function ActionEditor({
               onDelete
             }
           />
-        </SpaceBetween>
+        </View>
       )}
     </Editor>
   );
 }
 
-function StageInfo() {
+/** Which rules run before which: all but a few are in the middle. */
+function StagePicker({
+  stage,
+  onChange,
+}: {
+  stage: RuleEntity['stage'];
+  onChange: (stage: RuleEntity['stage']) => void;
+}) {
+  const { t } = useTranslation();
+  const stages = [
+    ['pre', t('Primeiro')],
+    [null, t('Normal')],
+    ['post', t('Por último')],
+  ] as const;
   return (
-    <View style={{ position: 'relative', marginLeft: 5 }}>
-      <Tooltip
-        content={
-          <Trans>
-            The stage of a rule allows you to force a specific order. Pre rules
-            always run first, and post rules always run last. Within each stage
-            rules are automatically ordered from least to most specific.
-          </Trans>
-        }
-        placement="bottom start"
-        style={{
-          ...styles.tooltip,
-          padding: 10,
-          color: theme.pageTextLight,
-          maxWidth: 450,
-          lineHeight: 1.5,
-        }}
+    <FormLine look={FIELD_LOOK.repeat}>
+      <View
+        role="group"
+        aria-label={t('Ordem da regra')}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}
       >
-        <SvgInformationOutline
-          style={{ width: 11, height: 11, color: theme.pageTextLight }}
-        />
-      </Tooltip>
-    </View>
+        {stages.map(([value, name]) => (
+          <KitButton
+            key={name}
+            size="small"
+            look={stage === value ? 'soft' : 'quiet'}
+            aria-pressed={stage === value}
+            onPress={() => onChange(value)}
+          >
+            {name}
+          </KitButton>
+        ))}
+      </View>
+    </FormLine>
   );
 }
 
-type StageButtonProps = {
-  selected: boolean;
-  children: ReactNode;
-  style?: CSSProperties;
-  onSelect: () => void;
-};
-function StageButton({
-  selected,
-  children,
-  style,
-  onSelect,
-}: StageButtonProps) {
+/** What a part of the rule is: when it applies, and what it does then. */
+function PartTitle({ children }: { children: ReactNode }) {
   return (
-    <Button
-      variant="bare"
+    <View
       style={{
-        fontSize: 'inherit',
-        ...(selected && {
-          backgroundColor: theme.pillBackgroundSelected,
-          ':hover': { backgroundColor: theme.pillBackgroundSelected },
-        }),
-        ...style,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        minHeight: 30,
+        fontSize: 17,
+        fontWeight: 650,
+        letterSpacing: -0.2,
       }}
-      onPress={onSelect}
     >
       {children}
-    </Button>
+    </View>
   );
 }
 
@@ -956,9 +988,11 @@ function ConditionsList({
   }
 
   return conditions.length === 0 ? (
-    <Button style={{ alignSelf: 'flex-start' }} onPress={addInitialCondition}>
-      <Trans>Add condition</Trans>
-    </Button>
+    <View style={{ alignItems: 'flex-start' }}>
+      <KitButton onPress={addInitialCondition}>
+        <Trans>Add condition</Trans>
+      </KitButton>
+    </View>
   ) : (
     <SpaceBetween direction="vertical" gap={10} data-testid="condition-list">
       {conditions.map((cond, i) => {
@@ -1325,268 +1359,235 @@ export function RuleEditor({
     }
   }
 
-  // Enable editing existing split rules even if the feature has since been disabled.
-  const showSplitButton = actionSplits.length > 0;
+  const { isNarrowWidth } = useResponsive();
+  const hasSplits = actionSplits.length > 1;
+  const editorStyle = {
+    padding: 6,
+    borderRadius: 16,
+    color: 'var(--dfl-text)',
+    backgroundColor: 'var(--dfl-inset)',
+  };
 
   return (
     <View style={style}>
       <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          marginBottom: 15,
-          padding: '0 20px',
-        }}
-      >
-        <Text style={{ marginRight: 15 }}>
-          <Trans>Stage of rule:</Trans>
-        </Text>
-
-        <SpaceBetween gap={5} style={{ alignItems: 'center' }}>
-          <StageButton
-            selected={stage === 'pre'}
-            onSelect={() => onChangeStage('pre')}
-          >
-            <Trans>Pre</Trans>
-          </StageButton>
-          <StageButton
-            selected={stage === null}
-            onSelect={() => onChangeStage(null)}
-          >
-            <Trans>Default</Trans>
-          </StageButton>
-          <StageButton
-            selected={stage === 'post'}
-            onSelect={() => onChangeStage('post')}
-          >
-            <Trans>Post</Trans>
-          </StageButton>
-
-          <StageInfo />
-        </SpaceBetween>
-      </View>
-
-      <View
         innerRef={scrollableEl}
+        className={formSkinClass}
         style={{
-          borderBottom: '1px solid ' + theme.tableBorder,
-          padding: '0 20px 20px 20px',
+          flex: 1,
+          minHeight: 0,
           overflow: 'auto',
-          maxHeight: 'calc(100% - 300px)',
-          minHeight: 100,
-          position: 'relative',
-          zIndex: 2,
+          padding: isNarrowWidth ? '18px 0 24px' : '10px 10px 20px',
         }}
       >
-        <View style={{ flexShrink: 0 }}>
-          <View style={{ marginBottom: 30 }}>
-            <Text style={{ marginBottom: 15 }}>
-              <Trans>
-                If{' '}
-                <FieldSelect
-                  data-testid="conditions-op"
-                  style={{ display: 'inline-flex' }}
-                  fields={[
-                    ['and', t('all')],
-                    ['or', t('any')],
-                  ]}
-                  value={conditionsOp}
-                  onChange={onChangeConditionsOp}
-                />
-                {{ allOrAny: '' }} of these conditions match:
-              </Trans>
-            </Text>
-
-            <ConditionsList
-              conditionsOp={conditionsOp}
-              conditions={conditions}
-              editorStyle={styles.editorPill}
-              isSchedule={isSchedule}
-              onChangeConditions={conds => setConditions(conds)}
-            />
-          </View>
-
-          <Text style={{ marginBottom: 15 }}>
-            <Trans>Then apply these actions:</Trans>
-          </Text>
-          <View style={{ flex: 1 }}>
-            {actionSplits.length === 0 && (
-              <Button
-                style={{ alignSelf: 'flex-start' }}
-                onPress={addInitialAction}
-              >
-                <Trans>Add action</Trans>
-              </Button>
+        <View
+          style={{
+            flexShrink: 0,
+            gap: 12,
+            padding: isNarrowWidth ? '0 16px' : 0,
+          }}
+        >
+          <PartTitle>
+            <Trans>Quando</Trans>
+            {conditions.length > 1 && (
+              <FieldSelect
+                data-testid="conditions-op"
+                fields={[
+                  ['and', t('tudo isto valer')],
+                  ['or', t('qualquer uma valer')],
+                ]}
+                value={conditionsOp}
+                onChange={onChangeConditionsOp}
+              />
             )}
-            <SpaceBetween
-              direction="vertical"
-              gap={10}
-              data-testid="action-split-list"
-            >
-              {actionSplits.map(({ id, actions }, splitIndex) => (
-                <View
-                  key={id}
-                  style={{ width: '100%' }}
-                  nativeStyle={
-                    actionSplits.length > 1
-                      ? {
-                          borderColor: theme.tableBorder,
-                          borderWidth: '1px',
-                          borderRadius: '5px',
-                          padding: '5px',
-                        }
-                      : {}
-                  }
-                >
-                  {actionSplits.length > 1 && (
-                    <SpaceBetween
-                      gap={5}
-                      style={{ justifyContent: 'space-between' }}
-                    >
-                      <Text
-                        style={{
-                          ...styles.smallText,
-                          marginBottom: '10px',
-                        }}
-                      >
-                        {splitIndex === 0
-                          ? t('Apply to all')
-                          : `${t('Split')} ${splitIndex}`}
-                      </Text>
-                      {splitIndex && (
-                        <Button
-                          variant="bare"
-                          onPress={() => onRemoveSplit(splitIndex)}
-                          style={{
-                            width: 20,
-                            height: 20,
-                          }}
-                          aria-label={t('Delete split')}
-                        >
-                          <SvgDelete
-                            style={{
-                              width: 8,
-                              height: 8,
-                              color: 'inherit',
-                            }}
-                          />
-                        </Button>
-                      )}
-                    </SpaceBetween>
-                  )}
-                  <SpaceBetween
-                    direction="vertical"
-                    gap={10}
-                    data-testid="action-list"
-                  >
-                    {actions.map((action, actionIndex) => (
-                      <View key={actionIndex} style={{ width: '100%' }}>
-                        <ActionEditor
-                          action={action}
-                          editorStyle={styles.editorPill}
-                          onChange={(name, value, extraOptions) =>
-                            onChangeAction(action, name, value, extraOptions)
-                          }
-                          onDelete={() => onRemoveAction(action)}
-                          onAdd={() =>
-                            addActionToSplitAfterIndex(splitIndex, actionIndex)
-                          }
-                        />
-                      </View>
-                    ))}
-                  </SpaceBetween>
+          </PartTitle>
+          <ConditionsList
+            conditionsOp={conditionsOp}
+            conditions={conditions}
+            editorStyle={editorStyle}
+            isSchedule={isSchedule}
+            onChangeConditions={conds => setConditions(conds)}
+          />
 
-                  {actions.length === 0 && (
-                    <Button
-                      style={{ alignSelf: 'flex-start', marginTop: 5 }}
+          <View style={{ height: 8 }} />
+          <PartTitle>
+            <Trans>Então</Trans>
+          </PartTitle>
+          {actionSplits.length === 0 && (
+            <View style={{ alignItems: 'flex-start' }}>
+              <KitButton onPress={addInitialAction}>
+                <Trans>Add action</Trans>
+              </KitButton>
+            </View>
+          )}
+          <SpaceBetween
+            direction="vertical"
+            gap={10}
+            data-testid="action-split-list"
+          >
+            {actionSplits.map(({ id, actions }, splitIndex) => (
+              <View
+                key={id}
+                style={{
+                  width: '100%',
+                  gap: 10,
+                  ...(hasSplits && {
+                    padding: 10,
+                    border: '1px solid var(--dfl-line)',
+                    borderRadius: 18,
+                  }),
+                }}
+              >
+                {hasSplits && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text
+                      style={{
+                        flex: 1,
+                        paddingLeft: 6,
+                        fontSize: 14,
+                        fontWeight: 600,
+                        color: 'var(--dfl-text-2)',
+                      }}
+                    >
+                      {splitIndex === 0
+                        ? t('Apply to all')
+                        : t('Parte {{number}}', { number: splitIndex })}
+                    </Text>
+                    {splitIndex > 0 && (
+                      <Button
+                        variant="bare"
+                        onPress={() => onRemoveSplit(splitIndex)}
+                        style={EDITOR_BUTTON_STYLE}
+                        aria-label={t('Delete split')}
+                      >
+                        <LineIcon name="close" size={17} weight={2.4} />
+                      </Button>
+                    )}
+                  </View>
+                )}
+                <SpaceBetween
+                  direction="vertical"
+                  gap={10}
+                  data-testid="action-list"
+                >
+                  {actions.map((action, actionIndex) => (
+                    <View key={actionIndex} style={{ width: '100%' }}>
+                      <ActionEditor
+                        action={action}
+                        editorStyle={editorStyle}
+                        onChange={(name, value, extraOptions) =>
+                          onChangeAction(action, name, value, extraOptions)
+                        }
+                        onDelete={() => onRemoveAction(action)}
+                        onAdd={() =>
+                          addActionToSplitAfterIndex(splitIndex, actionIndex)
+                        }
+                      />
+                    </View>
+                  ))}
+                </SpaceBetween>
+                {actions.length === 0 && (
+                  <View style={{ alignItems: 'flex-start' }}>
+                    <KitButton
                       onPress={() => addActionToSplitAfterIndex(splitIndex, -1)}
                     >
                       <Trans>Add action</Trans>
-                    </Button>
-                  )}
-                </View>
-              ))}
-            </SpaceBetween>
-            {showSplitButton && (
-              <Button
-                style={{ alignSelf: 'flex-start', marginTop: 15 }}
-                onPress={() => {
-                  addActionToSplitAfterIndex(actionSplits.length, -1);
-                }}
-                data-testid="add-split-transactions"
+                    </KitButton>
+                  </View>
+                )}
+              </View>
+            ))}
+          </SpaceBetween>
+
+          <SelectedProvider instance={selectedInst}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: 34,
+                marginTop: 12,
+              }}
+            >
+              <Text
+                style={{ flex: 1, fontSize: 14.5, color: 'var(--dfl-text-2)' }}
               >
-                {actionSplits.length > 1
+                {transactions.length === 0
+                  ? t('Nenhum lançamento é assim ainda')
+                  : t('Vale para {{count}} lançamentos', {
+                      count: transactions.length,
+                    })}
+              </Text>
+              {selectedInst.items.size > 0 && (
+                <KitButton size="small" look="solid" onPress={onApply}>
+                  {t('Aplicar em {{count}}', {
+                    count: selectedInst.items.size,
+                  })}
+                </KitButton>
+              )}
+            </View>
+            {transactions.length > 0 && (
+              <SimpleTransactionsTable
+                transactions={transactions}
+                renderEmpty={null}
+                fields={getTransactionFields(
+                  conditions,
+                  getActions(actionSplits),
+                ).filter(field => !isNarrowWidth || field !== 'imported_payee')}
+                style={{
+                  ...styles.tableContainer,
+                  height: Math.min(240, 40 + 32 * transactions.length),
+                  borderRadius: 12,
+                }}
+              />
+            )}
+          </SelectedProvider>
+        </View>
+
+        <View style={{ flexShrink: 0, marginTop: 16, gap: 8 }}>
+          <FormFold title={t('Avançado')}>
+            <StagePicker stage={stage} onChange={onChangeStage} />
+            <View data-testid="add-split-transactions">
+              <PressLine
+                look={FIELD_LOOK.split}
+                onPress={() =>
+                  addActionToSplitAfterIndex(actionSplits.length, -1)
+                }
+              >
+                {hasSplits
                   ? t('Add another split')
                   : t('Split into multiple transactions')}
-              </Button>
-            )}
-          </View>
+              </PressLine>
+            </View>
+          </FormFold>
+          {isNarrowWidth && onDelete && (
+            <PressLine look={FIELD_LOOK.remove} onPress={onDelete}>
+              <Trans>Excluir regra</Trans>
+            </PressLine>
+          )}
         </View>
       </View>
 
-      <SelectedProvider instance={selectedInst}>
+      {isNarrowWidth ? (
+        <FormFoot onSave={() => void onSave()} />
+      ) : (
         <View
           style={{
-            padding: '20px',
-            flex: 1,
-            position: 'relative',
-            zIndex: 1,
+            flexShrink: 0,
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+            gap: 10,
+            paddingTop: 14,
           }}
         >
-          <SpaceBetween
-            gap={5}
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'nowrap',
-              justifyContent: 'space-between',
-              marginBottom: 12,
-            }}
-          >
-            <Text style={{ color: theme.pageTextLight, marginBottom: 0 }}>
-              <Trans>This rule applies to these transactions:</Trans>
-            </Text>
-
-            <Button
-              isDisabled={selectedInst.items.size === 0}
-              onPress={onApply}
-            >
-              <Trans>Apply actions</Trans> ({selectedInst.items.size})
-            </Button>
-          </SpaceBetween>
-
-          {/* @ts-expect-error fix this */}
-          <SimpleTransactionsTable
-            transactions={transactions}
-            fields={getTransactionFields(conditions, getActions(actionSplits))}
-            style={{
-              border: '1px solid ' + theme.tableBorder,
-              borderRadius: '6px 6px 0 0',
-            }}
-          />
-
-          <SpaceBetween
-            style={{
-              marginTop: 20,
-              justifyContent: onDelete ? 'space-between' : 'flex-end',
-            }}
-          >
-            {onDelete && (
-              <Button onPress={onDelete}>
-                <Trans>Delete</Trans>
-              </Button>
-            )}
-
-            <SpaceBetween>
-              <Button onPress={onCancel}>
-                <Trans>Cancel</Trans>
-              </Button>
-              <Button variant="primary" onPress={onSave}>
-                <Trans>Save</Trans>
-              </Button>
-            </SpaceBetween>
-          </SpaceBetween>
+          <KitButton onPress={onCancel}>
+            <Trans>Cancel</Trans>
+          </KitButton>
+          <KitButton look="solid" onPress={() => void onSave()}>
+            <Trans>Save</Trans>
+          </KitButton>
         </View>
-      </SelectedProvider>
+      )}
     </View>
   );
 }

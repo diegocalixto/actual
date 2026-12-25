@@ -9,7 +9,7 @@ export class MobilePayeesPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.searchBox = page.getByPlaceholder('Filter payees…');
+    this.searchBox = page.getByRole('textbox', { name: 'Filter payees…' });
     this.payeesList = page.getByRole('grid', { name: 'Payees' });
     this.emptyMessage = page.getByText('No payees found.');
     this.loadingIndicator = page.getByTestId('animated-loading');

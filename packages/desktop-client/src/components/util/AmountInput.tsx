@@ -259,7 +259,7 @@ export function BetweenAmountInput({
           setNum1(value);
           onChange({ num1: value, num2 });
         }}
-        style={{ color: theme.formInputText }}
+        style={{ color: theme.formInputText, borderRadius: 12 }}
       />
       <View style={{ margin: '0 5px' }}>{t('and')}</View>
       <AmountInput
@@ -268,7 +268,7 @@ export function BetweenAmountInput({
           setNum2(value);
           onChange({ num1, num2: value });
         }}
-        style={{ color: theme.formInputText }}
+        style={{ color: theme.formInputText, borderRadius: 12 }}
       />
     </View>
   );

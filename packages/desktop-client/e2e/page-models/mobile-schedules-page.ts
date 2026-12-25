@@ -10,12 +10,10 @@ export class MobileSchedulesPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.searchBox = page.getByPlaceholder('Filter schedules…');
+    this.searchBox = page.getByRole('textbox', { name: 'Filter schedules…' });
     this.addButton = page.getByRole('button', { name: 'Add new schedule' });
     this.schedulesList = page.getByRole('grid', { name: 'Schedules' });
-    this.emptyMessage = page.getByText(
-      'No schedules found. Create your first schedule to get started!',
-    );
+    this.emptyMessage = page.getByText('Nenhum agendamento');
     this.loadingIndicator = page.getByTestId('animated-loading');
   }
 

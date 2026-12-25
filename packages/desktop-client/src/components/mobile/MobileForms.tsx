@@ -68,9 +68,29 @@ const iconFieldWrapperClassName = css({
   },
 });
 
+/**
+ * A field that is a line of a list: the drawing says what it is, so nothing is
+ * written above it.
+ */
+const lineFieldStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 14,
+  width: '100%',
+  minHeight: 66,
+  padding: '8px 20px',
+  border: 0,
+  borderRadius: 0,
+  backgroundColor: 'transparent',
+} as const;
+
+const lineTextStyle = { fontSize: 16.5, fontWeight: 600 } as const;
+
 type InputFieldProps = ComponentPropsWithRef<typeof Input> & {
   iconStart?: ReactNode;
   iconEnd?: ReactNode;
+  /** The drawing of a field that is a line of a list. */
+  tile?: ReactNode;
 };
 
 const iconStyle: CSSProperties = {
@@ -88,20 +108,27 @@ export function InputField({
   onUpdate,
   iconStart,
   iconEnd,
+  tile,
   className,
   ref,
   ...props
 }: InputFieldProps) {
-  if (iconStart || iconEnd) {
+  if (iconStart || iconEnd || tile) {
     return (
       <View
-        className={iconFieldWrapperClassName}
-        nativeStyle={{
-          backgroundColor: disabled
-            ? theme.formInputTextReadOnlySelection
-            : theme.tableBackground,
-        }}
+        className={tile ? undefined : iconFieldWrapperClassName}
+        style={tile ? lineFieldStyle : undefined}
+        nativeStyle={
+          tile
+            ? undefined
+            : {
+                backgroundColor: disabled
+                  ? theme.formInputTextReadOnlySelection
+                  : theme.tableBackground,
+              }
+        }
       >
+        {tile}
         {iconStart && <View style={iconStyle}>{iconStart}</View>}
         <Input
           ref={ref}
@@ -117,6 +144,7 @@ export function InputField({
             padding: 0,
             textAlign: 'left',
             color: disabled ? theme.tableTextInactive : theme.tableText,
+            ...(tile && { ...lineTextStyle, minHeight: 44 }),
             ...style,
             borderRadius: 0,
             boxShadow: 'none',
@@ -161,6 +189,8 @@ InputField.displayName = 'InputField';
 
 type TapFieldProps = ComponentPropsWithRef<typeof Button> & {
   icon?: ReactNode;
+  /** The drawing of a field that is a line of a list. */
+  tile?: ReactNode;
   placeholder?: string;
   rightContent?: ReactNode;
   alwaysShowRightContent?: boolean;
@@ -185,11 +215,30 @@ const defaultTapFieldClassName = () =>
     },
   });
 
+const lineTapFieldClassName = () =>
+  css({
+    ...lineFieldStyle,
+    justifyContent: 'flex-start',
+    color: theme.pageText,
+    whiteSpace: 'normal',
+    '&[data-hovered], &[data-disabled]': {
+      color: theme.pageText,
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+    },
+    '&[data-pressed]': {
+      color: theme.pageText,
+      backgroundColor: 'var(--dfl-inset)',
+      boxShadow: 'none',
+    },
+  });
+
 export function TapField({
   value,
   children,
   className,
   icon,
+  tile,
   placeholder,
   rightContent,
   alwaysShowRightContent,
@@ -204,7 +253,7 @@ export function TapField({
       bounce={false}
       className={renderProps =>
         cx(
-          defaultTapFieldClassName(),
+          tile ? lineTapFieldClassName() : defaultTapFieldClassName(),
           typeof className === 'function' ? className(renderProps) : className,
         )
       }
@@ -214,6 +263,7 @@ export function TapField({
         children
       ) : (
         <>
+          {tile}
           {icon && (
             <View
               style={{
@@ -233,6 +283,7 @@ export function TapField({
               color: showPlaceholder
                 ? theme.formInputTextPlaceholder
                 : undefined,
+              ...(tile && lineTextStyle),
               ...textStyle,
             }}
           >

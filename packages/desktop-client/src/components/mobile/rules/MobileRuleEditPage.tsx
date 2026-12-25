@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router';
 
-import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import { q } from '@actual-app/core/shared/query';
 import type { NewRuleEntity, RuleEntity } from '@actual-app/core/types/models';
 
+import { KIT_CLASS } from '#components/kit/KitStyle';
+import { PlaceHead } from '#components/kit/PlaceHead';
+import { FormPage, FormPageNote } from '#components/mobile/FormPage';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MobilePageHeader, Page } from '#components/Page';
 import { RuleEditor } from '#components/rules/RuleEditor';
@@ -150,31 +151,13 @@ export function MobileRuleEditPage() {
       ? t('Edit Rule')
       : t('Create Rule');
 
-  // Show loading state while fetching rule
   if (isLoading) {
     return (
-      <Page
-        header={
-          <MobilePageHeader
-            title={t('Loading...')}
-            leftContent={<MobileBackButton onPress={handleCancel} />}
-          />
-        }
-        padding={0}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: theme.mobilePageBackground,
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <Text>
-            <Trans>Loading rule...</Trans>
-          </Text>
-        </View>
-      </Page>
+      <FormPage title={t('Rule')} onBack={handleCancel}>
+        <FormPageNote>
+          <Trans>Loading rule...</Trans>
+        </FormPageNote>
+      </FormPage>
     );
   }
 
@@ -188,17 +171,16 @@ export function MobileRuleEditPage() {
       }
       padding={0}
     >
-      <RuleEditor
-        rule={defaultRule}
-        onSave={handleSave}
-        onCancel={handleCancel}
-        onDelete={isEditing && !isLinkedToSchedule ? handleDelete : undefined}
-        style={{
-          paddingTop: 10,
-          flex: 1,
-          backgroundColor: theme.mobilePageBackground,
-        }}
-      />
+      <View className={KIT_CLASS} style={{ flex: 1, minHeight: 0 }}>
+        <PlaceHead place="more" title={pageTitle} />
+        <RuleEditor
+          rule={defaultRule}
+          onSave={handleSave}
+          onCancel={handleCancel}
+          onDelete={isEditing && !isLinkedToSchedule ? handleDelete : undefined}
+          style={{ flex: 1, minHeight: 0, color: 'var(--dfl-text)' }}
+        />
+      </View>
     </Page>
   );
 }

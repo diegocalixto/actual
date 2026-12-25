@@ -6,6 +6,7 @@ import type {
   HTMLProps,
   Ref,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import type { CSSProperties as EmotionCSSProperties } from '@actual-app/components/styles';
@@ -173,6 +174,7 @@ export type FocusableAmountInputProps = Omit<AmountInputProps, 'onFocus'> & {
   focused?: boolean;
   disabled?: boolean;
   focusedStyle?: CSSProperties;
+  signStyle?: CSSProperties;
   buttonProps?: Omit<ComponentPropsWithRef<typeof Button>, 'style'> & {
     style?: EmotionCSSProperties;
   };
@@ -188,12 +190,14 @@ export const FocusableAmountInput = memo(function FocusableAmountInput({
   textStyle,
   style,
   focusedStyle,
+  signStyle,
   buttonProps,
   onFocus,
   onBlur,
   onChangeValue,
   ...props
 }: FocusableAmountInputProps) {
+  const { t } = useTranslation();
   const [isNegative, setIsNegative] = useState(true);
   const [liveValue, setLiveValue] = useState(Math.abs(value));
 
@@ -266,7 +270,9 @@ export const FocusableAmountInput = memo(function FocusableAmountInput({
               position: 'absolute',
               right: 'calc(100% + 5px)',
               top: '8px',
+              ...signStyle,
             }}
+            aria-label={isNegative ? t('Saiu') : t('Entrou')}
             onPress={toggleIsNegative}
           >
             {isNegative ? '-' : '+'}

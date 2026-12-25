@@ -3,19 +3,16 @@ import { memo, useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  SvgArrowThinRight,
-  SvgBookmark,
-  SvgLightBulb,
-} from '@actual-app/components/icons/v1';
+import { SvgBookmark, SvgLightBulb } from '@actual-app/components/icons/v1';
 import { theme } from '@actual-app/components/theme';
 import { Tooltip } from '@actual-app/components/tooltip';
 import type { PayeeEntity } from '@actual-app/core/types/models';
 
+import { IconTile } from '#components/kit/IconTile';
+import type { Look } from '#components/kit/looks';
 import {
   Cell,
   CellButton,
-  CustomCell,
   InputCell,
   Row,
   SelectCell,
@@ -24,40 +21,50 @@ import { useContextMenu } from '#hooks/useContextMenu';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
-import { PayeeRuleCountLabel } from './PayeeRuleCountLabel';
+export const PAYEE_ROW_HEIGHT = 48;
 
 type RuleButtonProps = {
   ruleCount: number;
+  isShown: boolean;
   focused: boolean;
   onEdit: () => void;
   onClick: () => void;
 };
 
-function RuleButton({ ruleCount, focused, onEdit, onClick }: RuleButtonProps) {
+/** The rules of a payee, where it has any; the way to a first one, on hover. */
+function RuleButton({
+  ruleCount,
+  isShown,
+  focused,
+  onEdit,
+  onClick,
+}: RuleButtonProps) {
+  const { t } = useTranslation();
   return (
     <Cell
       name="rule-count"
       width="auto"
       focused={focused}
-      style={{ padding: '0 10px' }}
+      style={{ padding: '0 14px', border: 0 }}
       plain
     >
       <CellButton
         style={{
-          borderRadius: 4,
-          padding: '3px 6px',
-          backgroundColor: theme.noticeBackground,
-          border: '1px solid ' + theme.noticeBackground,
-          color: theme.noticeTextDark,
-          fontSize: 12,
+          padding: '5px 12px',
+          borderRadius: 999,
+          backgroundColor: theme.pillBackground,
+          color: theme.pillText,
+          fontSize: 13,
+          fontWeight: 600,
           cursor: 'pointer',
-          ':hover': { backgroundColor: theme.noticeBackgroundLight },
+          opacity: ruleCount > 0 || isShown || focused ? 1 : 0,
         }}
         onEdit={onEdit}
         onSelect={onClick}
       >
-        <PayeeRuleCountLabel count={ruleCount} style={{ paddingRight: 5 }} />
-        <SvgArrowThinRight style={{ width: 8, height: 8 }} />
+        {ruleCount > 0
+          ? t('{{count}} associated rules', { count: ruleCount })
+          : t('Create rule')}
       </CellButton>
     </Cell>
   );
@@ -70,6 +77,7 @@ type EditablePayeeFields = keyof Pick<
 
 type PayeeTableRowProps = {
   payee: PayeeEntity;
+  look: Look;
   ruleCount: number;
   selected: boolean;
   hovered: boolean;
@@ -91,6 +99,7 @@ type PayeeTableRowProps = {
 export const PayeeTableRow = memo(
   ({
     payee,
+    look,
     ruleCount,
     selected,
     hovered,
@@ -113,9 +122,6 @@ export const PayeeTableRow = memo(
       return Array.from(new Set(ids));
     }, [payee, selectedItems]);
 
-    const borderColor = selected
-      ? theme.tableBorderSelected
-      : theme.tableBorder;
     const backgroundFocus = hovered || focusedField === 'select';
     const [learnCategories = 'true'] = useSyncedPref('learn-categories');
     const isLearnCategoriesEnabled = String(learnCategories) === 'true';
@@ -173,19 +179,13 @@ export const PayeeTableRow = memo(
         style={{
           alignItems: 'stretch',
           ...style,
-          borderColor,
-          backgroundColor: hovered
-            ? theme.tableRowBackgroundHover
-            : selected
-              ? theme.tableRowBackgroundHighlight
-              : backgroundFocus
-                ? theme.tableRowBackgroundHover
-                : theme.tableBackground,
-          ...(selected && {
-            backgroundColor: theme.tableRowBackgroundHighlight,
-            zIndex: 100,
-          }),
+          backgroundColor: selected
+            ? theme.tableRowBackgroundHighlight
+            : backgroundFocus
+              ? theme.tableRowBackgroundHover
+              : undefined,
         }}
+        height={PAYEE_ROW_HEIGHT}
         data-focus-key={payee.id}
         onMouseEnter={() => onHover && onHover(payee.id)}
       >
@@ -195,6 +195,7 @@ export const PayeeTableRow = memo(
           }
           focused={focusedField === 'select'}
           selected={selected}
+          style={{ width: 30, border: 0 }}
           onSelect={e => {
             if (payee.transfer_acct != null) {
               return;
@@ -206,29 +207,9 @@ export const PayeeTableRow = memo(
             });
           }}
         />
-        <CustomCell
-          width={20}
-          exposed={!payee.transfer_acct}
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            flexDirection: 'row',
-          }}
-        >
-          {() => {
-            return (
-              <>
-                {payee.favorite ? <SvgBookmark style={{ width: 10 }} /> : null}
-                {isLearnCategoriesEnabled && !payee.learn_categories && (
-                  <Tooltip content={t('Category learning disabled')}>
-                    <SvgLightBulb style={{ color: 'red', width: 10 }} />
-                  </Tooltip>
-                )}
-              </>
-            );
-          }}
-        </CustomCell>
+        <Cell plain width={52} style={{ border: 0 }}>
+          <IconTile look={look} size={34} />
+        </Cell>
         <InputCell
           value={(payee.transfer_acct ? t('Transfer: ') : '') + payee.name}
           valueStyle={
@@ -239,14 +220,36 @@ export const PayeeTableRow = memo(
           }
           exposed={focusedField === 'name'}
           width="flex"
+          style={{ border: 0, fontSize: 15 }}
           onUpdate={value =>
             !payee.transfer_acct && onUpdate(id, 'name', value)
           }
           onExpose={() => onEdit(id, 'name')}
           inputProps={{ readOnly: !!payee.transfer_acct }}
         />
+        {(payee.favorite ||
+          (isLearnCategoriesEnabled && !payee.learn_categories)) && (
+          <Cell
+            plain
+            width="auto"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              border: 0,
+            }}
+          >
+            {payee.favorite && <SvgBookmark style={{ width: 12 }} />}
+            {isLearnCategoriesEnabled && !payee.learn_categories && (
+              <Tooltip content={t('Category learning disabled')}>
+                <SvgLightBulb style={{ color: theme.warningText, width: 12 }} />
+              </Tooltip>
+            )}
+          </Cell>
+        )}
         <RuleButton
           ruleCount={ruleCount}
+          isShown={hovered}
           focused={focusedField === 'rule-count'}
           onEdit={() => onEdit(id, 'rule-count')}
           onClick={() =>

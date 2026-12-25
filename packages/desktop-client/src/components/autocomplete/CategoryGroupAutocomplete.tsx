@@ -8,17 +8,14 @@ import type {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { styles } from '@actual-app/components/styles';
-import { TextOneLine } from '@actual-app/components/text-one-line';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { CategoryGroupEntity } from '@actual-app/core/types/models';
-import { css, cx } from '@emotion/css';
 
 import { useCategories } from '#hooks/useCategories';
 
 import { Autocomplete } from './Autocomplete';
+import { PickerItem } from './PickerItem';
 
 type CategoryGroupAutocompleteItem = CategoryGroupEntity;
 
@@ -67,7 +64,7 @@ function CategoryGroupList({
           overflowY: 'auto',
           willChange: 'transform',
           padding: '5px 0',
-          ...(!embedded && { maxHeight: 175 }),
+          ...(!embedded && { maxHeight: 300 }),
         }}
       >
         {categoryGroups.map(item => (
@@ -167,47 +164,18 @@ function CategoryGroupItem({
   ...props
 }: CategoryGroupItemProps) {
   const { t } = useTranslation();
-  const { isNarrowWidth } = useResponsive();
-  const narrowStyle = isNarrowWidth
-    ? {
-        ...styles.mobileMenuItem,
-        borderRadius: 0,
-        borderTop: `1px solid ${theme.pillBorder}`,
-      }
-    : {};
 
   return (
-    <button
-      type="button"
+    <PickerItem
+      className={className}
       style={style}
-      className={cx(
-        className,
-        css({
-          backgroundColor: highlighted
-            ? theme.menuAutoCompleteBackgroundHover
-            : 'transparent',
-          color: highlighted
-            ? theme.menuAutoCompleteItemTextHover
-            : theme.menuAutoCompleteItemText,
-          padding: 4,
-          paddingLeft: 20,
-          borderRadius: embedded ? 4 : 0,
-          border: 'none',
-          font: 'inherit',
-          ...narrowStyle,
-        }),
-      )}
+      tile={null}
+      name={`${item.name}${item.hidden ? ` ${t('(hidden)')}` : ''}`}
+      highlighted={highlighted}
+      embedded={embedded}
       data-testid={`${item.name}-category-group-item`}
-      data-highlighted={highlighted || undefined}
       {...props}
-    >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <TextOneLine>
-          {item.name}
-          {item.hidden ? ' ' + t('(hidden)') : ''}
-        </TextOneLine>
-      </View>
-    </button>
+    />
   );
 }
 

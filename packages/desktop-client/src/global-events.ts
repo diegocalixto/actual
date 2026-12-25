@@ -6,6 +6,7 @@ import { t } from 'i18next';
 
 import { accountQueries } from './accounts';
 import { setAppState } from './app/appSlice';
+import { watchServer } from './app/watchServer';
 import { categoryQueries } from './budget';
 import { closeBudgetUI } from './budgetfiles/budgetfilesSlice';
 import { closeModal, pushModal, replaceModal } from './modals/modalsSlice';
@@ -49,6 +50,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
   });
 
   const unlistenSync = syncEvents.listenForSyncEvent(store, queryClient);
+  const unwatchServer = watchServer(store);
 
   const unlistenUndo = listen('undo-event', undoState => {
     const { tables, undoTag } = undoState;
@@ -129,12 +131,13 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
       addNotification({
         notification: {
           type: 'error',
-          title: 'Unable to save changes',
+          title: t('Unable to save changes'),
           sticky: true,
-          message:
+          message: t(
             'This browser only supports using the app in one tab at a time, ' +
-            'and another tab has opened the app. No changes will be saved ' +
-            'from this tab; please close it and continue working in the other one.',
+              'and another tab has opened the app. No changes will be saved ' +
+              'from this tab; please close it and continue working in the other one.',
+          ),
         },
       }),
     );
@@ -183,6 +186,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
     unlistenOrphanedPayees();
     unlistenSchedulesOffline();
     unlistenSync();
+    unwatchServer();
     unlistenUndo();
     unlistenFallbackWriteError();
     unlistenIndexeddbQuotaError();

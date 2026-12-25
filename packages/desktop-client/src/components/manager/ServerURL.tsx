@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trans } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
@@ -8,6 +8,7 @@ import { Link } from '#components/common/Link';
 import { useServerURL } from '#components/ServerContext';
 
 export function ServerURL() {
+  const { t } = useTranslation();
   const url = useServerURL();
 
   return (
@@ -25,9 +26,11 @@ export function ServerURL() {
     >
       <Text>
         {url ? (
-          <Trans>
-            Using server: <strong>{url}</strong>
-          </Trans>
+          // The address sits outside the sentence: inside it, it would be part
+          // of the key, and no address has a translation.
+          <>
+            {t('Servidor:')} <strong>{url}</strong>
+          </>
         ) : (
           <Trans>Using this device only</Trans>
         )}

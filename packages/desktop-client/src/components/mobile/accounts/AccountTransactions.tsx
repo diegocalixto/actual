@@ -25,6 +25,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { ReconcilingBanner } from '#components/mobile/accounts/ReconcilingBanner';
 import { TransactionListWithBalances } from '#components/mobile/transactions/TransactionListWithBalances';
+import { WalletChips } from '#components/wallet/WalletChips';
 import { useAccountPreviewTransactions } from '#hooks/useAccountPreviewTransactions';
 import { SchedulesProvider } from '#hooks/useCachedSchedules';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -38,6 +39,7 @@ import {
   useTransactions,
 } from '#hooks/useTransactions';
 import { useTransactionsSearch } from '#hooks/useTransactionsSearch';
+import { useWalletAccount } from '#insights/useInsights';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
 import * as queries from '#queries';
 import { useDispatch } from '#redux';
@@ -298,6 +300,9 @@ function TransactionListWithPreviews({
     [account],
   );
 
+  const walletAccount = useWalletAccount(account.id);
+  const showsCleared = isReconciling || !account.account_sync_source;
+
   const previewTransactionsToDisplay = isReconciling ? [] : previewTransactions;
 
   const transactionsToDisplay = !isSearching
@@ -306,38 +311,42 @@ function TransactionListWithPreviews({
     : transactions;
 
   return (
-    <>
-      {isReconciling && (
-        <ReconcilingBanner
-          account={account}
-          targetBalance={reconcileAmount}
-          onDone={onDoneReconciling}
-          onCreateTransaction={onCreateReconciliationTransaction}
-        />
-      )}
-      <TransactionListWithBalances
-        isLoading={
-          isSearching || isReconciling
-            ? isTransactionsLoading
-            : isTransactionsLoading || isPreviewTransactionsLoading
-        }
-        transactions={transactionsToDisplay}
-        balance={balanceBindings.balance}
-        balanceCleared={balanceBindings.cleared}
-        balanceUncleared={balanceBindings.uncleared}
-        runningBalances={allBalances}
-        showRunningBalances={shouldCalculateRunningBalances}
-        isLoadingMore={isLoadingMoreTransactions}
-        onLoadMore={fetchMoreTransactions}
-        searchPlaceholder={t('Search {{accountName}}', {
-          accountName: account.name,
-        })}
-        onSearch={onSearch}
-        onOpenTransaction={onOpenTransaction}
-        onRefresh={onRefresh}
-        isReconciling={isReconciling}
-        onToggleTransactionCleared={onToggleTransactionCleared}
-      />
-    </>
+    <TransactionListWithBalances
+      isLoading={
+        isSearching || isReconciling
+          ? isTransactionsLoading
+          : isTransactionsLoading || isPreviewTransactionsLoading
+      }
+      transactions={transactionsToDisplay}
+      balance={balanceBindings.balance}
+      // What is cleared is the reader's own tally. An account the bank feeds
+      // has the bank to agree with, which a chip tells instead.
+      balanceCleared={showsCleared ? balanceBindings.cleared : undefined}
+      balanceUncleared={showsCleared ? balanceBindings.uncleared : undefined}
+      isOwed={walletAccount?.isCard}
+      chips={walletAccount && <WalletChips entry={walletAccount} />}
+      banner={
+        isReconciling && (
+          <ReconcilingBanner
+            account={account}
+            targetBalance={reconcileAmount}
+            onDone={onDoneReconciling}
+            onCreateTransaction={onCreateReconciliationTransaction}
+          />
+        )
+      }
+      runningBalances={allBalances}
+      showRunningBalances={shouldCalculateRunningBalances}
+      isLoadingMore={isLoadingMoreTransactions}
+      onLoadMore={fetchMoreTransactions}
+      searchPlaceholder={t('Search {{accountName}}', {
+        accountName: account.name,
+      })}
+      onSearch={onSearch}
+      onOpenTransaction={onOpenTransaction}
+      onRefresh={onRefresh}
+      isReconciling={isReconciling}
+      onToggleTransactionCleared={onToggleTransactionCleared}
+    />
   );
 }

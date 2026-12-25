@@ -95,7 +95,25 @@ const updateSW = IS_DEV
   : registerSW({
       immediate: true,
       onNeedRefresh: markUpdateReadyForDownload,
+      onRegisteredSW: (_url, registration) => lookForUpdates(registration),
     });
+
+// The browser looks for a new version when a page loads, and an installed app
+// or a tab can stay open for weeks. This looks again when one is returned to.
+function lookForUpdates(registration) {
+  const AN_HOUR = 60 * 60 * 1000;
+  let lookedAt = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (
+      document.visibilityState === 'visible' &&
+      Date.now() - lookedAt > AN_HOUR
+    ) {
+      lookedAt = Date.now();
+      // Offline, it is found the next time.
+      registration?.update().catch(() => undefined);
+    }
+  });
+}
 
 global.Actual = {
   IS_DEV,

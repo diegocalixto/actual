@@ -1,29 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
-import { getNormalisedString } from '@actual-app/core/shared/normalisation';
-import { q } from '@actual-app/core/shared/query';
 import type { RuleEntity } from '@actual-app/core/types/models';
 
-import { Search } from '#components/common/Search';
-import { ruleToString } from '#components/ManageRules';
-import { MobilePageHeader, Page } from '#components/Page';
-import { useAccounts } from '#hooks/useAccounts';
-import { useCategories } from '#hooks/useCategories';
+import { IconButton } from '#components/kit/PlaceHead';
+import { ToolPage } from '#components/tools/ToolPage';
 import { useNavigate } from '#hooks/useNavigate';
-import { usePayees } from '#hooks/usePayees';
-import { useSchedules } from '#hooks/useSchedules';
+import { useRuleReadings } from '#hooks/useRuleReadings';
 import { useUndo } from '#hooks/useUndo';
 import { useUrlParam } from '#hooks/useUrlParam';
 import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
+import { isScheduleRule } from '#util/readRule';
 
-import { AddRuleButton } from './AddRuleButton';
 import { RulesList } from './RulesList';
 
 export function MobileRulesPage() {
@@ -36,47 +27,14 @@ export function MobileRulesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('');
 
-  const { schedules = [] } = useSchedules({
-    query: useMemo(() => q('schedules').select('*'), []),
-  });
-  const { data: { list: categories } = { list: [] } } = useCategories();
-  const { data: payees = [] } = usePayees();
-  const { data: accounts = [] } = useAccounts();
-  const filterData = useMemo(
-    () => ({
-      payees,
-      accounts,
-      schedules,
-      categories,
-    }),
-    [payees, accounts, schedules, categories],
+  const isChosen = visibleRulesParam && visibleRulesParam.trim() !== '';
+  const chosen = visibleRulesParam?.split(',').map(id => id.trim()) ?? [];
+  const readings = useRuleReadings(
+    isChosen
+      ? allRules.filter(({ id }) => chosen.includes(id))
+      : allRules.filter(rule => !isScheduleRule(rule)),
+    filter,
   );
-
-  const visibleRules = useMemo(() => {
-    if (!visibleRulesParam || visibleRulesParam.trim() === '') {
-      return allRules;
-    }
-
-    const visibleRuleIdsSet = new Set(
-      visibleRulesParam.split(',').map(id => id.trim()),
-    );
-    return allRules.filter(rule => visibleRuleIdsSet.has(rule.id));
-  }, [allRules, visibleRulesParam]);
-
-  const filteredRules = useMemo(() => {
-    const rules = visibleRules.filter(rule => {
-      const schedule = schedules.find(schedule => schedule.rule === rule.id);
-      return schedule ? schedule.completed === false : true;
-    });
-
-    return filter === ''
-      ? rules
-      : rules.filter(rule =>
-          getNormalisedString(ruleToString(rule, filterData)).includes(
-            getNormalisedString(filter),
-          ),
-        );
-  }, [visibleRules, filter, filterData, schedules]);
 
   const loadRules = useCallback(async () => {
     try {
@@ -115,13 +73,6 @@ export function MobileRulesPage() {
       void navigate(`/rules/${rule.id}`);
     },
     [navigate],
-  );
-
-  const onSearchChange = useCallback(
-    (value: string) => {
-      setFilter(value);
-    },
-    [setFilter],
   );
 
   const handleRuleDelete = useCallback(
@@ -166,42 +117,27 @@ export function MobileRulesPage() {
   );
 
   return (
-    <Page
-      header={
-        <MobilePageHeader title={t('Rules')} rightContent={<AddRuleButton />} />
-      }
-      padding={0}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: theme.mobilePageBackground,
-          padding: 10,
-          width: '100%',
-          borderBottomWidth: 2,
-          borderBottomStyle: 'solid',
-          borderBottomColor: theme.tableBorder,
-        }}
-      >
-        <Search
-          placeholder={t('Filter rules…')}
-          value={filter}
-          onChange={onSearchChange}
-          width="100%"
-          height={styles.mobileMinHeight}
-          style={{
-            backgroundColor: theme.tableBackground,
-            borderColor: theme.formInputBorder,
-          }}
+    <ToolPage
+      title={t('Rules')}
+      search={{
+        label: t('Filter rules…'),
+        value: filter,
+        onSearch: setFilter,
+      }}
+      actions={
+        <IconButton
+          icon="plus"
+          label={t('Add new rule')}
+          onPress={() => void navigate('/rules/new')}
         />
-      </View>
+      }
+    >
       <RulesList
-        rules={filteredRules}
+        rules={readings}
         isLoading={isLoading}
         onRulePress={handleRulePress}
         onRuleDelete={handleRuleDelete}
       />
-    </Page>
+    </ToolPage>
   );
 }

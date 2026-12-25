@@ -39,12 +39,8 @@ test.describe('Mobile Payees', () => {
     // Check that the header is present
     await expect(page.getByRole('heading', { name: 'Payees' })).toBeVisible();
 
-    // Check that the search box is present with proper placeholder
+    // Check that the search box is present, under the name of what it searches
     await expect(payeesPage.searchBox).toBeVisible();
-    await expect(payeesPage.searchBox).toHaveAttribute(
-      'placeholder',
-      'Filter payees…',
-    );
 
     const payeeCount = await payeesPage.getPayeeCount();
     expect(payeeCount).toBeGreaterThan(0);
@@ -73,11 +69,12 @@ test.describe('Mobile Payees', () => {
     // Should navigate to payee edit page
     await expect(page).toHaveURL(/\/payees\/.+/);
 
-    // Check that the edit page elements are visible
-    await expect(
-      page.getByRole('heading', { name: 'Edit Payee' }),
-    ).toBeVisible();
-    await expect(page.getByPlaceholder('Payee name')).toBeVisible();
+    // The page is named after the payee, whose name is there to be changed.
+    const name = page.getByPlaceholder('Payee name');
+    await expect(name).toHaveValue(/.+/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      await name.inputValue(),
+    );
     await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
 
     await expect(page).toMatchThemeScreenshots();

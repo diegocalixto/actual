@@ -15,19 +15,14 @@ import { Button } from '@actual-app/components/button';
 import { SvgHash, SvgSplit } from '@actual-app/components/icons/v0';
 import {
   SvgAdd,
-  SvgCalendar,
   SvgCheveronDown,
   SvgLocation,
   SvgPiggyBank,
   SvgTag,
   SvgTrash,
   SvgUser,
-  SvgWallet,
 } from '@actual-app/components/icons/v1';
-import {
-  SvgNotesPaper,
-  SvgPencilWriteAlternate,
-} from '@actual-app/components/icons/v2';
+import { SvgNotesPaper } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
@@ -56,7 +51,6 @@ import {
   groupById,
   integerToAmount,
   integerToCurrency,
-  titleFirst,
 } from '@actual-app/core/shared/util';
 import type {
   AccountEntity,
@@ -72,6 +66,9 @@ import {
   parseISO,
 } from 'date-fns';
 
+import { BankTile, IconTile } from '#components/kit/IconTile';
+import { FIELD_LOOK } from '#components/kit/looks';
+import { PlaceHead } from '#components/kit/PlaceHead';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import {
   FieldLabel,
@@ -93,6 +90,7 @@ import { useLocalPref } from '#hooks/useLocalPref';
 import { useLocationPermission } from '#hooks/useLocationPermission';
 import { useNavigate } from '#hooks/useNavigate';
 import { useNearbyPayees } from '#hooks/useNearbyPayees';
+import { usePayeeLook } from '#hooks/usePayeeLook';
 import { usePayees } from '#hooks/usePayees';
 import {
   SingleActiveEditFormProvider,
@@ -102,20 +100,32 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useTagCSS } from '#hooks/useTagCSS';
 import { useFilteredTags } from '#hooks/useTags';
 import { pushModal } from '#modals/modalsSlice';
-import { addNotification } from '#notifications/notificationsSlice';
+import {
+  addNotification,
+  releaseNotificationInset,
+  setNotificationInset,
+} from '#notifications/notificationsSlice';
 import { useSavePayeeLocationMutation } from '#payees';
 import { locationService } from '#payees/location';
 import { aqlQuery } from '#queries/aqlQuery';
 import { useDispatch, useSelector } from '#redux';
 import { setLastTransaction } from '#transactions/transactionsSlice';
-import { getStatusLabel } from '#util/schedule';
 
 import { AmountInput } from './AmountInput';
 import { SplitAmountInput } from './SplitAmountInput';
+import { TransactionTile } from './TransactionTile';
 
 function getFieldName(transactionId: TransactionEntity['id'], field: string) {
   return `${field}-${transactionId}`;
 }
+
+/**
+ * How far from the foot of the screen a notice is shown while the form is up:
+ * clear of the form's one action, which is fixed there. A notice left by the
+ * transaction before this one would otherwise lie over it.
+ */
+const NOTIFICATION_BOTTOM_INSET =
+  'calc(76px + env(safe-area-inset-bottom, 0px))';
 
 function serializeTransaction(
   transaction: TransactionEntity,
@@ -184,48 +194,15 @@ const dropdownChevron = (
   />
 );
 
-export function Status({
-  status,
-  isSplit = false,
-}: {
-  status?: string;
-  isSplit?: boolean;
-}) {
-  const { t } = useTranslation();
+const LOCATION_BUTTON_STYLE = {
+  width: 40,
+  height: 40,
+  flexShrink: 0,
+  borderRadius: 999,
+  color: theme.pageTextSubdued,
+} as const;
 
-  let color: string | undefined;
-
-  switch (status) {
-    case 'missed':
-      color = theme.errorText;
-      break;
-    case 'due':
-      color = theme.warningText;
-      break;
-    case 'upcoming':
-      color = theme.tableHeaderText;
-      break;
-    default:
-      return null;
-  }
-
-  return (
-    <Text
-      style={{
-        fontSize: 11,
-        color,
-        fontStyle: 'italic',
-        textAlign: 'left',
-      }}
-    >
-      {isSplit
-        ? t('{{status}} (Split)', {
-            status: titleFirst(getStatusLabel(status)),
-          })
-        : titleFirst(getStatusLabel(status))}
-    </Text>
-  );
-}
+const LINE_STYLE = { gap: 14, minHeight: 66, padding: '8px 20px' } as const;
 
 type FooterProps = {
   transactions: TransactionEntity[];
@@ -275,9 +252,12 @@ function Footer({
         paddingRight: styles.mobileEditingPadding,
         paddingTop: 10,
         paddingBottom: 'calc(10px + env(safe-area-inset-bottom))',
-        backgroundColor: theme.tableHeaderBackground,
-        borderTopWidth: 1,
-        borderColor: theme.tableBorder,
+        backgroundColor: theme.mobilePageBackground,
+        '& button': { minHeight: 52, borderRadius: 999, fontSize: 16 },
+        '& button[data-disabled]': {
+          color: theme.pageTextSubdued,
+          backgroundColor: theme.pillBackground,
+        },
       }}
     >
       {transaction.error?.type === 'SplitTransactionError' ? (
@@ -361,13 +341,7 @@ function Footer({
           isDisabled={!!editingField}
           onPress={onSave}
         >
-          <SvgPencilWriteAlternate width={16} height={16} />
-          <Text
-            style={{
-              ...styles.text,
-              marginLeft: 6,
-            }}
-          >
+          <Text style={styles.text}>
             <Trans>Save changes</Trans>
           </Text>
         </Button>
@@ -585,6 +559,8 @@ type TransactionEditInnerProps = {
   dateFormat: string;
   transactions: TransactionEntity[];
   onSave: (transactions: TransactionEntity[]) => void;
+  /** Resolves once the changes made so far are in `transactions`. */
+  whenUpdated: () => Promise<unknown>;
   onUpdate: <Field extends keyof TransactionEntity>(
     transaction: TransactionEntity,
     field: Field,
@@ -609,6 +585,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
     dateFormat,
     transactions: unserializedTransactions,
     onSave,
+    whenUpdated,
     onUpdate,
     onDelete,
     onSplit,
@@ -652,6 +629,8 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       Record<TransactionEntity['id'], HTMLDivElement | null>
     >({});
     const hasAccountChanged = useRef(false);
+    const hasSaved = useRef(false);
+    const [isSaveAsked, setIsSaveAsked] = useState(false);
 
     const payeesById = useMemo(() => groupById(payees), [payees]);
     const accountsById = useMemo(() => groupById(accounts), [accounts]);
@@ -705,6 +684,12 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       const [unserializedTransaction] = unserializedTransactions;
 
       const onConfirmSave = () => {
+        // The form takes a moment to close, and a second tap fits in it.
+        if (hasSaved.current) {
+          return;
+        }
+        hasSaved.current = true;
+
         let transactionsToSave = unserializedTransactions;
         if (isAdding) {
           transactionsToSave = realizeTempTransactions(
@@ -840,6 +825,22 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       t,
     ]);
 
+    // What is typed in a new transaction goes through the rules before it is
+    // in `transactions`, which takes as long as the file is busy with something
+    // else. Saving waits for it, and for the render that has it: the last
+    // field filled in was otherwise left out without a word.
+    const onAskToSave = useCallback(async () => {
+      await whenUpdated();
+      setIsSaveAsked(true);
+    }, [whenUpdated]);
+
+    useEffect(() => {
+      if (isSaveAsked) {
+        setIsSaveAsked(false);
+        void onSaveInner();
+      }
+    }, [isSaveAsked, onSaveInner]);
+
     const onUpdateInner = useCallback(
       async <Field extends keyof TransactionEntity>(
         serializedTransaction: TransactionEntity,
@@ -917,6 +918,12 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                   modal: {
                     name: 'account-autocomplete',
                     options: {
+                      // The other side of a transfer this form holds is not
+                      // an account the transaction can move to: it would be
+                      // a transfer from an account to itself.
+                      hiddenAccounts: transactions.flatMap(
+                        t => getTransferAccount(t)?.id ?? [],
+                      ),
                       onSelect: accountId => {
                         void onUpdateInner(transactionToEdit, name, accountId);
                       },
@@ -934,6 +941,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                   modal: {
                     name: 'payee-autocomplete',
                     options: {
+                      transactionAccountId: transactionToEdit.account,
                       onSelect: payeeId => {
                         void onUpdateInner(transactionToEdit, name, payeeId);
                       },
@@ -982,6 +990,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       [
         categoryGroups,
         dispatch,
+        getTransferAccount,
         onUpdateInner,
         onClearActiveEdit,
         onRequestActiveEdit,
@@ -1092,6 +1101,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       [scrollChildTransactionIntoView],
     );
 
+    const lookFor = usePayeeLook();
     const account = getAccount(transaction);
     const isOffBudget = account ? !!account.offbudget : false;
     const title = getPrettyPayee({
@@ -1124,8 +1134,8 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
           <Footer
             transactions={transactions}
             isAdding={isAdding}
-            onAdd={onSaveInner}
-            onSave={onSaveInner}
+            onAdd={onAskToSave}
+            onSave={onAskToSave}
             onSplit={onSplit}
             onAddSplit={onAddSplit}
             onEmptySplitFound={onEmptySplitFound}
@@ -1137,36 +1147,42 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       >
         <View
           data-testid="transaction-form"
-          style={{ flexShrink: 0, marginTop: 20, marginBottom: 20 }}
+          style={{ flexShrink: 0, paddingBottom: 24 }}
         >
-          <View
-            style={{
-              alignItems: 'center',
-            }}
-          >
-            <FieldLabel title={t('Amount')} flush style={{ marginBottom: 0 }} />
-            <AmountInput
-              value={transaction.amount}
-              negate
-              disabled={
-                !!editingField &&
-                editingField !== getFieldName(transaction.id, 'amount')
-              }
-              autoFocus={isAdding}
-              disableNativeAutoFocusOnIOS
-              onFocus={() => {
-                onRequestActiveEdit(getFieldName(transaction.id, 'amount'));
-              }}
-              onBlur={() => onClearActiveEdit()}
-              onChange={onTotalAmountUpdate}
-              variant="large"
-            />
-          </View>
+          <PlaceHead place="entries" title={t('Amount')}>
+            <View style={{ alignItems: 'center', paddingBottom: 4 }}>
+              <AmountInput
+                value={transaction.amount}
+                negate
+                disabled={
+                  !!editingField &&
+                  editingField !== getFieldName(transaction.id, 'amount')
+                }
+                autoFocus={isAdding}
+                disableNativeAutoFocusOnIOS
+                onFocus={() => {
+                  onRequestActiveEdit(getFieldName(transaction.id, 'amount'));
+                }}
+                onBlur={() => onClearActiveEdit()}
+                onChange={onTotalAmountUpdate}
+                variant="large"
+              />
+            </View>
+          </PlaceHead>
 
+          <View style={{ height: 10 }} />
           <View>
-            <FieldLabel title={t('Payee')} />
             <TapField
-              icon={<SvgUser width={17} height={17} />}
+              aria-label={`${t('Payee')}: ${title || ''}`}
+              tile={
+                <IconTile
+                  look={lookFor({
+                    id: transaction.payee,
+                    name: title,
+                    transfer_acct: getPayee(transaction)?.transfer_acct,
+                  })}
+                />
+              }
               placeholder={
                 transaction.amount > 0
                   ? t('Who paid you?')
@@ -1195,67 +1211,28 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                   <Button
                     variant="bare"
                     onPress={onSaveLocation}
-                    style={{
-                      backgroundColor: theme.buttonNormalBackground,
-                      border: `1px solid ${theme.buttonNormalBorder}`,
-                      color: theme.buttonNormalText,
-                      fontSize: '11px',
-                      padding: '4px 8px',
-                      borderRadius: 3,
-                      height: 'auto',
-                      minHeight: 'auto',
-                    }}
+                    aria-label={t('Save')}
+                    style={LOCATION_BUTTON_STYLE}
                   >
-                    <Trans>Save</Trans>
-                    <SvgLocation
-                      width={10}
-                      height={10}
-                      style={{ marginLeft: 4 }}
-                    />
+                    <SvgLocation width={18} height={18} />
                   </Button>
                 ) : nearestPayee && !transaction.payee ? (
                   <Button
                     variant="bare"
                     onPress={onSelectNearestPayee}
-                    style={{
-                      backgroundColor: theme.buttonNormalBackground,
-                      border: `1px solid ${theme.buttonNormalBorder}`,
-                      color: theme.buttonNormalText,
-                      fontSize: '11px',
-                      padding: '4px 8px',
-                      borderRadius: 3,
-                      height: 'auto',
-                      minHeight: 'auto',
-                    }}
+                    aria-label={t('Nearby')}
+                    style={LOCATION_BUTTON_STYLE}
                   >
-                    <Trans>Nearby</Trans>
-                    <SvgLocation
-                      width={10}
-                      height={10}
-                      style={{ marginLeft: 4 }}
-                    />
+                    <SvgLocation width={18} height={18} />
                   </Button>
                 ) : onRequestLocation && !transaction.payee ? (
                   <Button
                     variant="bare"
                     onPress={onRequestLocation}
-                    style={{
-                      backgroundColor: theme.buttonNormalBackground,
-                      border: `1px solid ${theme.buttonNormalBorder}`,
-                      color: theme.buttonNormalText,
-                      fontSize: '11px',
-                      padding: '4px 8px',
-                      borderRadius: 3,
-                      height: 'auto',
-                      minHeight: 'auto',
-                    }}
+                    aria-label={t('Request Location')}
+                    style={LOCATION_BUTTON_STYLE}
                   >
-                    <Trans>Request Location</Trans>
-                    <SvgLocation
-                      width={10}
-                      height={10}
-                      style={{ marginLeft: 4 }}
-                    />
+                    <SvgLocation width={18} height={18} />
                   </Button>
                 ) : (
                   dropdownChevron
@@ -1266,9 +1243,22 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
 
           {!transaction.is_parent && (
             <View>
-              <FieldLabel title={t('Category')} />
               <TapField
-                icon={<SvgTag width={17} height={17} />}
+                aria-label={`${t('Category')}: ${getCategory(transaction, isOffBudget)}`}
+                tile={
+                  <TransactionTile
+                    kind={
+                      isOffBudget || isBudgetTransfer(transaction)
+                        ? 'transfer'
+                        : 'entry'
+                    }
+                    category={
+                      categories.find(
+                        ({ id }) => id === transaction.category,
+                      ) ?? null
+                    }
+                  />
+                }
                 placeholder={t('Select a category')}
                 rightContent={dropdownChevron}
                 style={{
@@ -1327,43 +1317,10 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             />
           ))}
 
-          {transaction.amount !== 0 && childTransactions.length === 0 && (
-            <View style={{ alignItems: 'center' }}>
-              <Button
-                variant="bare"
-                isDisabled={!!editingField}
-                style={{
-                  height: 40,
-                  borderWidth: 0,
-                  marginLeft: styles.mobileEditingPadding,
-                  marginRight: styles.mobileEditingPadding,
-                  marginTop: 10,
-                  backgroundColor: 'transparent',
-                }}
-                onPress={() => onSplit(transaction.id)}
-              >
-                <SvgSplit
-                  width={17}
-                  height={17}
-                  style={{ color: theme.formLabelText }}
-                />
-                <Text
-                  style={{
-                    marginLeft: 5,
-                    userSelect: 'none',
-                    color: theme.formLabelText,
-                  }}
-                >
-                  <Trans>Split</Trans>
-                </Text>
-              </Button>
-            </View>
-          )}
-
           <View>
-            <FieldLabel title={t('Account')} />
             <TapField
-              icon={<SvgWallet width={17} height={17} />}
+              aria-label={`${t('Account')}: ${account?.name ?? ''}`}
+              tile={<BankTile name={account?.name ?? ''} />}
               placeholder={t('Select an account')}
               rightContent={dropdownChevron}
               isDisabled={
@@ -1376,58 +1333,35 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             />
           </View>
 
-          <View style={{ flexDirection: 'row' }}>
-            <View style={{ flex: 1 }}>
-              <FieldLabel title={t('Date')} />
-              <InputField
-                type="date"
-                iconStart={<SvgCalendar width={17} height={17} />}
-                disabled={
-                  !!editingField &&
-                  editingField !== getFieldName(transaction.id, 'date')
-                }
-                required
-                style={{
-                  color: theme.tableText,
-                  minWidth: '150px',
-                  appearance: 'none',
-                }}
-                defaultValue={dateDefaultValue}
-                onBlur={() => onClearActiveEdit()}
-                onFocus={() =>
-                  onRequestActiveEdit(getFieldName(transaction.id, 'date'))
-                }
-                onChange={event =>
-                  onUpdateInner(
-                    transaction,
-                    'date',
-                    formatDate(parseISO(event.target.value), dateFormat),
-                  )
-                }
-              />
-            </View>
-            {transaction.reconciled ? (
-              <View style={{ alignItems: 'center' }}>
-                <FieldLabel title={t('Reconciled')} />
-                <Toggle id="Reconciled" isOn isDisabled />
-              </View>
-            ) : (
-              <View style={{ alignItems: 'center' }}>
-                <FieldLabel title={t('Cleared')} />
-                <ToggleField
-                  id="cleared"
-                  isOn={!!transaction.cleared}
-                  onToggle={on => onUpdateInner(transaction, 'cleared', on)}
-                />
-              </View>
-            )}
-          </View>
+          <InputField
+            type="date"
+            aria-label={t('Date')}
+            tile={<IconTile look={FIELD_LOOK.date} />}
+            disabled={
+              !!editingField &&
+              editingField !== getFieldName(transaction.id, 'date')
+            }
+            required
+            style={{ minWidth: 150, appearance: 'none' }}
+            defaultValue={dateDefaultValue}
+            onBlur={() => onClearActiveEdit()}
+            onFocus={() =>
+              onRequestActiveEdit(getFieldName(transaction.id, 'date'))
+            }
+            onChange={event =>
+              onUpdateInner(
+                transaction,
+                'date',
+                formatDate(parseISO(event.target.value), dateFormat),
+              )
+            }
+          />
 
           <View>
-            <FieldLabel title={t('Notes')} />
             <InputField
               ref={noteRef}
-              iconStart={<SvgNotesPaper width={17} height={17} />}
+              aria-label={t('Notes')}
+              tile={<IconTile look={FIELD_LOOK.note} />}
               iconEnd={<NoteInsertHashButton noteRef={noteRef} />}
               placeholder={t('Add a note (optional)')}
               disabled={
@@ -1446,36 +1380,46 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             <NoteTagAutocomplete inputRef={noteRef} />
           </View>
 
+          <View
+            style={{
+              ...LINE_STYLE,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <IconTile look={FIELD_LOOK.cleared} />
+            <label
+              htmlFor={transaction.reconciled ? 'Reconciled' : 'cleared'}
+              style={{ flex: 1, fontSize: 16.5, fontWeight: 600 }}
+            >
+              {transaction.reconciled ? t('Reconciled') : t('Cleared')}
+            </label>
+            {transaction.reconciled ? (
+              <Toggle id="Reconciled" isOn isDisabled />
+            ) : (
+              <ToggleField
+                id="cleared"
+                isOn={!!transaction.cleared}
+                onToggle={on => onUpdateInner(transaction, 'cleared', on)}
+              />
+            )}
+          </View>
+
+          {transaction.amount !== 0 && childTransactions.length === 0 && (
+            <TapField
+              tile={<IconTile look={FIELD_LOOK.split} />}
+              value={t('Split')}
+              isDisabled={!!editingField}
+              onPress={() => onSplit(transaction.id)}
+            />
+          )}
+
           {!isAdding && (
-            <View style={{ alignItems: 'center' }}>
-              <Button
-                variant="bare"
-                onPress={() => onDeleteInner(transaction.id)}
-                style={{
-                  height: 40,
-                  borderWidth: 0,
-                  marginLeft: styles.mobileEditingPadding,
-                  marginRight: styles.mobileEditingPadding,
-                  marginTop: 10,
-                  backgroundColor: 'transparent',
-                }}
-              >
-                <SvgTrash
-                  width={17}
-                  height={17}
-                  style={{ color: theme.errorText }}
-                />
-                <Text
-                  style={{
-                    color: theme.errorText,
-                    marginLeft: 5,
-                    userSelect: 'none',
-                  }}
-                >
-                  <Trans>Delete transaction</Trans>
-                </Text>
-              </Button>
-            </View>
+            <TapField
+              tile={<IconTile look={FIELD_LOOK.remove} />}
+              value={t('Delete transaction')}
+              onPress={() => onDeleteInner(transaction.id)}
+            />
           )}
         </View>
       </Page>
@@ -1496,7 +1440,14 @@ function NoteInsertHashButton({
     <Button
       variant="bare"
       aria-label={t('Add tag')}
-      style={{ color: 'inherit', padding: 1 }}
+      // Sits at the trailing edge of the notes field; the glyph stays 17px and
+      // only the box around it grows to something a thumb can hit.
+      style={{
+        color: 'inherit',
+        padding: 1,
+        minWidth: 40,
+        minHeight: 40,
+      }}
       onPointerDown={e => e.preventDefault()}
       onClick={() => {
         if (!noteRef.current) return;
@@ -1532,6 +1483,7 @@ function NoteTagAutocomplete({
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   // Yes, there is a lot of ref usages in this component. Here's the motivation
   // 1. This component purely modifies HTML Input state, app state is handled elsewhere
@@ -1575,7 +1527,7 @@ function NoteTagAutocomplete({
         addNotification({
           notification: {
             type: 'error',
-            message: 'Failed to add tag, check logs',
+            message: t('Failed to add tag, check logs'),
           },
         }),
       );
@@ -1702,8 +1654,35 @@ function TransactionEditUnconnected({
   const [fetchedTransactions, setFetchedTransactions] = useState<
     TransactionEntity[]
   >([]);
+  const [isMissing, setIsMissing] = useState(false);
   const isAdding = useRef(false);
   const isDeleted = useRef(false);
+
+  useEffect(() => {
+    const inset = { bottom: NOTIFICATION_BOTTOM_INSET };
+    dispatch(setNotificationInset({ inset }));
+    return () => {
+      dispatch(releaseNotificationInset({ inset }));
+    };
+  }, [dispatch]);
+
+  // What the form says once it has written to the file. It says it and no
+  // more: the application's undo takes back the last change made, whichever
+  // that was, and a notice that outlives its change would offer it for another.
+  const notify = useCallback(
+    (message: string) => {
+      dispatch(addNotification({ notification: { type: 'message', message } }));
+    },
+    [dispatch],
+  );
+
+  // A transfer and a payment are entered on this one form, and which of the
+  // two was recorded is what a person most needs to hear back.
+  const isTransfer = useCallback(
+    (transaction?: TransactionEntity) =>
+      !!payees.find(payee => payee.id === transaction?.payee)?.transfer_acct,
+    [payees],
+  );
 
   const searchParamCategory = useMemo(
     () => categories.find(c => c.name === searchParams.get('category'))?.id,
@@ -1753,6 +1732,7 @@ function TransactionEditUnconnected({
         const fetchedTransactions = ungroupTransactions(data);
         setTransactions(fetchedTransactions);
         setFetchedTransactions(fetchedTransactions);
+        setIsMissing(fetchedTransactions.length === 0);
       }
     }
     if (transactionId !== 'new') {
@@ -1809,11 +1789,15 @@ function TransactionEditUnconnected({
     searchParams,
   ]);
 
-  const onUpdate = useCallback(
+  // Resolves once every change made to the form so far is in `transactions`.
+  const lastUpdate = useRef<Promise<unknown>>(Promise.resolve());
+  const whenUpdated = useCallback(() => lastUpdate.current, []);
+
+  const applyUpdate = useCallback(
     async (
       serializedTransaction: TransactionEntity,
       updatedField: keyof TransactionEntity,
-    ) => {
+    ): Promise<TransactionEntity> => {
       const transaction = deserializeTransaction(
         serializedTransaction,
         null,
@@ -1882,6 +1866,19 @@ function TransactionEditUnconnected({
         }
         return updateTransaction(prevTransactions, merged).data;
       });
+      return newTransaction;
+    },
+    [dateFormat],
+  );
+
+  const onUpdate = useCallback(
+    async (
+      serializedTransaction: TransactionEntity,
+      updatedField: keyof TransactionEntity,
+    ) => {
+      const update = applyUpdate(serializedTransaction, updatedField);
+      lastUpdate.current = Promise.allSettled([lastUpdate.current, update]);
+      const newTransaction = await update;
 
       if (updatedField === 'payee') {
         setShouldShowSaveLocation(false);
@@ -1908,7 +1905,7 @@ function TransactionEditUnconnected({
         }
       }
     },
-    [dateFormat, isLocationGranted],
+    [applyUpdate, isLocationGranted],
   );
 
   const onSave = useCallback(
@@ -1935,6 +1932,21 @@ function TransactionEditUnconnected({
         //     updated: changes.updated.concat(remoteUpdates),
         //   });
         // }
+
+        // The form closes as it saves: say what was recorded, on the page it
+        // gives way to.
+        const [saved] = newTransactions;
+        if (isAdding.current) {
+          notify(
+            isTransfer(saved) ? t('Transfer added.') : t('Transaction added.'),
+          );
+        } else {
+          notify(
+            isTransfer(saved)
+              ? t('Transfer updated.')
+              : t('Transaction updated.'),
+          );
+        }
       }
 
       if (isAdding.current) {
@@ -1943,7 +1955,7 @@ function TransactionEditUnconnected({
         dispatch(setLastTransaction({ transaction: newTransactions[0] }));
       }
     },
-    [dispatch, fetchedTransactions],
+    [dispatch, fetchedTransactions, isTransfer, notify, t],
   );
 
   const onDelete = useCallback(
@@ -1961,11 +1973,22 @@ function TransactionEditUnconnected({
         // if (onTransactionsChange) {
         //   onTransactionsChange({ ...changes, updated: remoteUpdates });
         // }
+
+        // Of the transaction itself; a part of a split goes with a tap and
+        // stays on the form.
+        const [deleted] = transactions;
+        if (deleted?.id === id) {
+          notify(
+            isTransfer(deleted)
+              ? t('Transfer deleted.')
+              : t('Transaction deleted.'),
+          );
+        }
       }
 
       setTransactions(changes.data);
     },
-    [transactions],
+    [transactions, isTransfer, notify, t],
   );
 
   const onAddSplit = useCallback(
@@ -2120,6 +2143,40 @@ function TransactionEditUnconnected({
     );
   }
 
+  // It was deleted, or joined to another one, after the list that led here was
+  // read. An installed app has no button of its own to leave an empty page with.
+  if (isMissing) {
+    return (
+      <Page
+        header={
+          <MobilePageHeader
+            title={t('Lançamento')}
+            leftContent={<MobileBackButton />}
+          />
+        }
+        padding={0}
+      >
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            backgroundColor: theme.mobilePageBackground,
+          }}
+        >
+          <Text
+            style={{ fontSize: 15, textAlign: 'center', lineHeight: '1.5em' }}
+          >
+            <Trans>
+              Este lançamento não existe mais. Ele foi apagado ou era repetido.
+            </Trans>
+          </Text>
+        </View>
+      </Page>
+    );
+  }
+
   // This check ensures the component only renders after the transaction state
   // has been properly initialized. When creating a new transaction (transactionId === 'new'),
   // the transaction is created in a useEffect that runs after the component mounts.
@@ -2143,6 +2200,7 @@ function TransactionEditUnconnected({
         payees={payees}
         dateFormat={dateFormat}
         onUpdate={onUpdate}
+        whenUpdated={whenUpdated}
         onSave={onSave}
         onDelete={onDelete}
         onSplit={onSplit}

@@ -1,17 +1,15 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import { q } from '@actual-app/core/shared/query';
 import type { ScheduleEntity } from '@actual-app/core/types/models';
 
-import { Search } from '#components/common/Search';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
-import { Page } from '#components/Page';
+import { HintedButton } from '#components/kit/PlaceHead';
+import { ToolMenu } from '#components/tools/ToolMenu';
+import { ToolPage } from '#components/tools/ToolPage';
 import { useSchedules } from '#hooks/useSchedules';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
@@ -88,29 +86,37 @@ export function Schedules() {
 
   return (
     <ErrorBoundary FallbackComponent={FeatureErrorFallback}>
-      <Page header={t('Schedules')}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            padding: '0 0 15px',
-          }}
-        >
-          <View
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              justifyContent: 'flex-end',
-            }}
-          >
-            <Search
-              placeholder={t('Filter schedules…')}
-              value={filter}
-              onChange={setFilter}
+      <ToolPage
+        title={t('Schedules')}
+        search={{
+          label: t('Filter schedules…'),
+          value: filter,
+          onSearch: setFilter,
+        }}
+        actions={
+          <>
+            <HintedButton
+              icon="plus"
+              label={t('Add new schedule')}
+              onPress={onAdd}
             />
-          </View>
-        </View>
-
+            <ToolMenu
+              items={[
+                {
+                  name: 'discover',
+                  text: t('Find schedules'),
+                  onPress: onDiscover,
+                },
+                {
+                  name: 'upcoming-length',
+                  text: t('Change upcoming length'),
+                  onPress: onChangeUpcomingLength,
+                },
+              ]}
+            />
+          </>
+        }
+      >
         <SchedulesTable
           isLoading={isSchedulesLoading}
           schedules={schedules}
@@ -119,36 +125,9 @@ export function Schedules() {
           allowCompleted
           onSelect={onEdit}
           onAction={onAction}
-          style={{ backgroundColor: theme.tableBackground }}
+          style={{ paddingTop: 10 }}
         />
-
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            margin: '20px 0',
-            flexShrink: 0,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: '1em',
-            }}
-          >
-            <Button onPress={onDiscover}>
-              <Trans>Find schedules</Trans>
-            </Button>
-            <Button onPress={onChangeUpcomingLength}>
-              <Trans>Change upcoming length</Trans>
-            </Button>
-          </View>
-          <Button variant="primary" onPress={onAdd}>
-            <Trans>Add new schedule</Trans>
-          </Button>
-        </View>
-      </Page>
+      </ToolPage>
     </ErrorBoundary>
   );
 }

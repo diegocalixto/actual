@@ -26,9 +26,6 @@ export class AccountPage {
   readonly filterSelectTooltip: Locator;
   readonly selectButton: Locator;
   readonly selectTooltip: Locator;
-  readonly sidebarAllAccountsBalance: Locator;
-  readonly sidebarOnBudgetBalance: Locator;
-  readonly sidebarOffBudgetBalance: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -57,16 +54,6 @@ export class AccountPage {
 
     this.selectButton = this.page.getByTestId('transactions-select-button');
     this.selectTooltip = this.page.getByTestId('transactions-select-tooltip');
-
-    this.sidebarAllAccountsBalance = this.page.getByTestId(
-      'sidebar-all-accounts-balance',
-    );
-    this.sidebarOnBudgetBalance = this.page.getByTestId(
-      'sidebar-on-budget-balance',
-    );
-    this.sidebarOffBudgetBalance = this.page.getByTestId(
-      'sidebar-off-budget-balance',
-    );
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
@@ -168,6 +155,16 @@ export class AccountPage {
     await this.selectTooltip.getByRole('button', { name: action }).click();
   }
 
+  /** Chooses the file to import, which the account's menu asks for. */
+  async openImport(file: string) {
+    const fileChooserPromise = this.page.waitForEvent('filechooser');
+    await this.accountMenuButton.click();
+    await this.page
+      .getByRole('button', { name: 'Import', exact: true })
+      .click();
+    await (await fileChooserPromise).setFiles(file);
+  }
+
   /**
    * Open the modal for closing the account.
    */
@@ -186,6 +183,22 @@ export class AccountPage {
       .getByRole('button', { name: 'Manage table columns' })
       .click();
     return this.page.getByTestId('transaction-table-columns-modal');
+  }
+
+  /**
+   * Shows columns the table leaves out until they are asked for, in this
+   * register and in every other.
+   */
+  async showColumns(columnIds: string[]) {
+    const modal = await this.openTransactionColumnsModal();
+    for (const id of columnIds) {
+      if (!(await modal.locator(`#toggle-column-${id}`).isChecked())) {
+        await modal.locator(`label[for="toggle-column-${id}"]`).click();
+      }
+    }
+    await modal.getByText('Apply to all transaction tables').click();
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
   }
 
   /**

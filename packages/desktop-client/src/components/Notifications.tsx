@@ -19,6 +19,7 @@ import { removeNotification } from '#notifications/notificationsSlice';
 import type { NotificationWithId } from '#notifications/notificationsSlice';
 import { useDispatch, useSelector } from '#redux';
 
+import { PAGE_FOOT } from './appshell/shellTheme';
 import { Link } from './common/Link';
 import { MODAL_Z_INDEX } from './common/Modal';
 
@@ -383,7 +384,7 @@ export function Notifications({ style }: { style?: CSSProperties }) {
     <View
       style={{
         position: 'fixed',
-        bottom: notificationInset?.bottom || 20,
+        bottom: notificationInset?.bottom || `calc(${PAGE_FOOT} + 20px)`,
         top: notificationInset?.top,
         right: notificationInset?.right || 13,
         left: notificationInset?.left || (isNarrowWidth ? 13 : undefined),

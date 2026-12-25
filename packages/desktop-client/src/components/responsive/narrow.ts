@@ -1,6 +1,5 @@
 export { BudgetPage as Budget } from '#components/mobile/budget/BudgetPage';
 
-export { AccountsPage as Accounts } from '#components/mobile/accounts/AccountsPage';
 export { AccountPage as Account } from '#components/mobile/accounts/AccountPage';
 
 export { MobileRulesPage as Rules } from '#components/mobile/rules/MobileRulesPage';
@@ -13,5 +12,4 @@ export { CategoryPage as Category } from '#components/mobile/budget/CategoryPage
 export { MobilePayeesPage as Payees } from '#components/mobile/payees/MobilePayeesPage';
 export { MobilePayeeEditPage as PayeeEdit } from '#components/mobile/payees/MobilePayeeEditPage';
 
-export { MobileBankSyncPage as BankSync } from '#components/mobile/banksync/MobileBankSyncPage';
-export { MobileBankSyncAccountEditPage as BankSyncAccountEdit } from '#components/mobile/banksync/MobileBankSyncAccountEditPage';
+export { MobileTagsPage as Tags } from '#components/mobile/tags/MobileTagsPage';

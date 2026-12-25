@@ -8,18 +8,15 @@ import type {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { styles } from '@actual-app/components/styles';
-import { TextOneLine } from '@actual-app/components/text-one-line';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { AccountEntity } from '@actual-app/core/types/models';
-import { css, cx } from '@emotion/css';
 
+import { BankTile } from '#components/kit/IconTile';
 import { useAccounts } from '#hooks/useAccounts';
 
 import { Autocomplete } from './Autocomplete';
 import { ItemHeader } from './ItemHeader';
+import { PickerItem, usePickerTileSize } from './PickerItem';
 
 type AccountAutocompleteItem = AccountEntity;
 
@@ -91,7 +88,7 @@ function AccountList({
         style={{
           overflow: 'auto',
           padding: '5px 0',
-          ...(!embedded && { maxHeight: 175 }),
+          ...(!embedded && { maxHeight: 300 }),
         }}
       >
         {onBudgetAccounts.length > 0 && (
@@ -238,65 +235,17 @@ function AccountItem({
   embedded,
   ...props
 }: AccountItemProps) {
-  const { isNarrowWidth } = useResponsive();
-  const narrowStyle = isNarrowWidth
-    ? {
-        ...styles.mobileMenuItem,
-        borderRadius: 0,
-        borderTop: `1px solid ${theme.pillBorder}`,
-      }
-    : {};
-
+  const tileSize = usePickerTileSize();
   return (
-    <button
-      type="button"
-      // List each account up to a max
-      // Downshift calls `setTimeout(..., 250)` in the `onMouseMove`
-      // event handler they set on this element. When this code runs
-      // in WebKit on touch-enabled devices, taps on this element end
-      // up not triggering the `onClick` event (and therefore delaying
-      // response to user input) until after the `setTimeout` callback
-      // finishes executing. This is caused by content observation code
-      // that implements various strategies to prevent the user from
-      // accidentally clicking content that changed as a result of code
-      // run in the `onMouseMove` event.
-      //
-      // Long story short, we don't want any delay here between the user
-      // tapping and the resulting action being performed. It turns out
-      // there's some "fast path" logic that can be triggered in various
-      // ways to force WebKit to bail on the content observation process.
-      // One of those ways is setting `role="button"` (or a number of
-      // other aria roles) on the element. Now we use a semantic button
-      // element instead which provides the same fast path behavior.
-      //
-      // ref:
-      // * https://github.com/WebKit/WebKit/blob/447d90b0c52b2951a69df78f06bb5e6b10262f4b/LayoutTests/fast/events/touch/ios/content-observation/400ms-hover-intent.html
-      // * https://github.com/WebKit/WebKit/blob/58956cf59ba01267644b5e8fe766efa7aa6f0c5c/Source/WebCore/page/ios/ContentChangeObserver.cpp
-      // * https://github.com/WebKit/WebKit/blob/58956cf59ba01267644b5e8fe766efa7aa6f0c5c/Source/WebKit/WebProcess/WebPage/ios/WebPageIOS.mm#L783
-      className={cx(
-        className,
-        css({
-          backgroundColor: highlighted
-            ? theme.menuAutoCompleteBackgroundHover
-            : 'transparent',
-          color: highlighted
-            ? theme.menuAutoCompleteItemTextHover
-            : theme.menuAutoCompleteItemText,
-          padding: 4,
-          paddingLeft: 20,
-          borderRadius: embedded ? 4 : 0,
-          border: 'none',
-          textAlign: 'left',
-          font: 'inherit',
-          ...narrowStyle,
-        }),
-      )}
+    <PickerItem
+      className={className}
+      tile={<BankTile name={item.name} size={tileSize} />}
+      name={item.name}
+      highlighted={highlighted}
+      embedded={embedded}
       data-testid={`${item.name}-account-item`}
-      data-highlighted={highlighted || undefined}
       {...props}
-    >
-      <TextOneLine>{item.name}</TextOneLine>
-    </button>
+    />
   );
 }
 

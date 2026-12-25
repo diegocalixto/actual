@@ -2,29 +2,15 @@ import React, { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Dialog, DialogTrigger } from 'react-aria-components';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
-import {
-  SvgAdd,
-  SvgDotsHorizontalTriple,
-} from '@actual-app/components/icons/v1';
-import {
-  SvgArrowsExpand3,
-  SvgArrowsShrink3,
-  SvgDownloadThickBottom,
-  SvgLockClosed,
-  SvgPencil1,
-} from '@actual-app/components/icons/v2';
+import { SvgPencil1 } from '@actual-app/components/icons/v2';
 import { InitialFocus } from '@actual-app/components/initial-focus';
 import { Input } from '@actual-app/components/input';
 import { Menu } from '@actual-app/components/menu';
 import { Popover } from '@actual-app/components/popover';
-import { SpaceBetween } from '@actual-app/components/space-between';
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
-import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { tsToRelativeTime } from '@actual-app/core/shared/util';
 import type {
@@ -33,19 +19,24 @@ import type {
   TransactionEntity,
   TransactionFilterEntity,
 } from '@actual-app/core/types/models';
+import { css, cx } from '@emotion/css';
 import { format as formatDate } from 'date-fns';
 
 import { isAccountFailedSync } from '#accounts/syncStatus';
-import { AnimatedRefresh } from '#components/AnimatedRefresh';
-import { Search } from '#components/common/Search';
 import { FilterButton } from '#components/filters/FiltersMenu';
 import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { Band } from '#components/kit/Band';
+import { HeadSearch } from '#components/kit/HeadSearch';
+import { KIT_CLASS } from '#components/kit/KitStyle';
+import { HintedButton, IconButton } from '#components/kit/PlaceHead';
 import { NotesButton } from '#components/NotesButton';
+import { MissingChip } from '#components/review/MissingChip';
 import { SelectedTransactionsButton } from '#components/transactions/SelectedTransactionsButton';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { usePlace } from '#hooks/usePlace';
 import { useSplitsExpanded } from '#hooks/useSplitsExpanded';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
@@ -94,7 +85,9 @@ type AccountHeaderProps = {
   saveNameError: AccountNameFieldProps['saveNameError'];
   onSync: () => void;
   onImport: () => void;
-  onMenuSelect: AccountMenuProps['onMenuSelect'];
+  onMenuSelect: (
+    item: Exclude<AccountMenuItem, 'toggle-splits' | 'import'>,
+  ) => void;
   onReconcile: ComponentProps<typeof ReconcileMenu>['onReconcile'];
   onBatchEdit: ComponentProps<typeof SelectedTransactionsButton>['onEdit'];
   onRunRules: ComponentProps<typeof SelectedTransactionsButton>['onRunRules'];
@@ -182,6 +175,7 @@ export function AccountHeader({
   onMergeTransactions,
 }: AccountHeaderProps) {
   const { t } = useTranslation();
+  const place = usePlace() ?? 'accounts';
 
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -218,6 +212,16 @@ export function AccountHeader({
       setExpandSplitsPref(!(splitsExpanded.state.mode === 'expand'));
     }
   }
+
+  const onSelect: AccountMenuProps['onMenuSelect'] = item => {
+    if (item === 'toggle-splits') {
+      onToggleSplits();
+    } else if (item === 'import') {
+      onImport();
+    } else {
+      onMenuSelect(item);
+    }
+  };
 
   const graphRef = useRef<HTMLDivElement>(null);
 
@@ -269,119 +273,62 @@ export function AccountHeader({
     [onSync],
   );
 
+  const isReading = account
+    ? accountsSyncing.includes(account.id)
+    : accountsSyncing.length > 0;
+  const splitsItem = {
+    name: 'toggle-splits',
+    text:
+      splitsExpanded.state.mode === 'collapse'
+        ? t('Collapse split transactions')
+        : t('Expand split transactions'),
+  } as const;
+
   return (
     <>
-      <View style={{ ...styles.pageContent, paddingBottom: 10, flexShrink: 0 }}>
-        <View
-          style={{
-            flexDirection: 'column',
-            marginTop: 2,
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
-        >
-          <View
-            style={{
-              flexGrow: 1,
-              alignItems: 'flex-start',
-              gap: 10,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 3,
-              }}
-            >
-              {!!account?.bank && (
-                <AccountSyncSidebar
+      <View
+        className={cx(
+          KIT_CLASS,
+          css({ flexShrink: 0, padding: '4px 24px 14px' }),
+        )}
+      >
+        <Band
+          place={place}
+          lead={
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {account && isAccountFailedSync(account) && <FailedMark />}
+                <AccountNameField
                   account={account}
-                  accountsSyncing={accountsSyncing}
+                  accountName={accountName}
+                  isNameEditable={isNameEditable}
+                  saveNameError={saveNameError}
+                  onSaveName={onSaveName}
                 />
-              )}
-              <AccountNameField
-                account={account}
-                accountName={accountName}
-                isNameEditable={isNameEditable}
-                saveNameError={saveNameError}
-                onSaveName={onSaveName}
-              />
-            </View>
-
-            <Balances
-              balanceQuery={balanceQuery}
-              showExtraBalances={showExtraBalances}
-              onToggleExtraBalances={onToggleExtraBalances}
-              account={account}
-              isFiltered={isFiltered}
-              filteredAmount={filteredAmount}
-            />
-          </View>
-
-          <BalanceHistoryGraph
-            ref={graphRef}
-            accountId={accountId}
-            style={{
-              height: 'calc(5vh + 5vw)',
-              margin: 0,
-              display: showNetWorthChart ? 'flex' : 'none',
-            }}
-          />
-        </View>
-        <SpaceBetween gap={10} style={{ marginTop: 12 }}>
-          {canSync && (
-            <Button
-              variant="bare"
-              onPress={onSync}
-              isDisabled={isServerOffline}
-            >
-              <AnimatedRefresh
-                width={13}
-                height={13}
-                animating={
-                  account
-                    ? accountsSyncing.includes(account.id)
-                    : accountsSyncing.length > 0
-                }
-              />{' '}
-              {isServerOffline ? t('Bank Sync Offline') : t('Bank Sync')}
-            </Button>
-          )}
-
-          {account && !account.closed && (
-            <Button variant="bare" onPress={onImport}>
-              <SvgDownloadThickBottom
-                width={13}
-                height={13}
-                style={{ marginRight: 4 }}
-              />{' '}
-              <Trans>Import</Trans>
-            </Button>
-          )}
-
-          {!showEmptyMessage && (
-            <Button variant="bare" onPress={onAddTransaction}>
-              <SvgAdd width={10} height={10} style={{ marginRight: 3 }} />
-              <Trans>Add New</Trans>
-            </Button>
-          )}
-          <View style={{ flexShrink: 0 }}>
-            {/* @ts-expect-error fix me */}
-            <FilterButton onApply={onApplyFilter} />
-          </View>
-          <View style={{ flex: 1 }} />
-
-          <Search
-            placeholder={t('Search')}
-            value={search}
-            onChange={onSearch}
-            ref={searchInput}
-          />
+              </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '8px 18px',
+                }}
+              >
+                <Balances
+                  balanceQuery={balanceQuery}
+                  showExtraBalances={showExtraBalances}
+                  onToggleExtraBalances={onToggleExtraBalances}
+                  account={account}
+                  isFiltered={isFiltered}
+                  filteredAmount={filteredAmount}
+                />
+                {!accountId && <MissingChip />}
+              </View>
+            </>
+          }
+        >
           {workingHard ? (
-            <View>
-              <AnimatedLoading style={{ width: 16, height: 16 }} />
-            </View>
+            <AnimatedLoading style={{ width: 20, height: 20, margin: 12 }} />
           ) : (
             <SelectedTransactionsButton
               getTransaction={id => transactions.find(t => t.id === id)}
@@ -401,160 +348,130 @@ export function AccountHeader({
               onMergeTransactions={onMergeTransactions}
             />
           )}
-          <View style={{ flex: '0 0 auto' }}>
-            {account && (
-              <Tooltip
-                style={{
-                  ...styles.tooltip,
-                  marginBottom: 10,
-                }}
-                content={
-                  account?.last_reconciled
-                    ? t(
-                        'Reconciled {{ relativeTimeAgo }} ({{ absoluteDate }})',
-                        {
-                          relativeTimeAgo: tsToRelativeTime(
-                            account.last_reconciled,
-                            locale,
-                          ),
-                          absoluteDate: formatDate(
-                            new Date(
-                              parseInt(account.last_reconciled ?? '0', 10),
-                            ),
-                            dateFormat,
-                            { locale },
-                          ),
-                        },
-                      )
-                    : t('Not yet reconciled')
-                }
-                placement="top"
-                triggerProps={{
-                  isDisabled: reconcileOpen,
-                }}
-              >
-                <Button
-                  ref={reconcileRef}
-                  variant="bare"
-                  aria-label={t('Reconcile')}
-                  style={{ padding: 6 }}
-                  onPress={() => {
-                    setReconcileOpen(true);
-                  }}
-                >
-                  <View>
-                    <SvgLockClosed width={14} height={14} />
-                  </View>
-                </Button>
-                <Popover
-                  placement="bottom"
-                  triggerRef={reconcileRef}
-                  style={{ width: 275 }}
-                  isOpen={reconcileOpen}
-                  onOpenChange={() => setReconcileOpen(false)}
-                >
-                  <ReconcileMenu
-                    account={account}
-                    onClose={() => setReconcileOpen(false)}
-                    onReconcile={onReconcile}
-                  />
-                </Popover>
-              </Tooltip>
-            )}
+          <View style={{ width: 250, marginRight: 6 }}>
+            <HeadSearch
+              label={t('Search')}
+              value={search}
+              inputRef={searchInput}
+              onSearch={onSearch}
+            />
           </View>
-          <Button
-            variant="bare"
-            aria-label={
-              splitsExpanded.state.mode === 'collapse'
-                ? t('Collapse split transactions')
-                : t('Expand split transactions')
-            }
-            style={{ padding: 6 }}
-            onPress={onToggleSplits}
-          >
-            <View
-              title={
-                splitsExpanded.state.mode === 'collapse'
-                  ? t('Collapse split transactions')
-                  : t('Expand split transactions')
-              }
-            >
-              {splitsExpanded.state.mode === 'collapse' ? (
-                <SvgArrowsShrink3 style={{ width: 14, height: 14 }} />
-              ) : (
-                <SvgArrowsExpand3 style={{ width: 14, height: 14 }} />
-              )}
-            </View>
-          </Button>
-          {account ? (
-            <View style={{ flex: '0 0 auto' }}>
-              <DialogTrigger>
-                <Button variant="bare" aria-label={t('Account menu')}>
-                  <SvgDotsHorizontalTriple
-                    width={15}
-                    height={15}
-                    style={{ transform: 'rotateZ(90deg)' }}
-                  />
-                </Button>
-
-                <Popover style={{ minWidth: 275 }}>
-                  <Dialog>
-                    <AccountMenu
-                      account={account}
-                      canSync={canSync}
-                      showNetWorthChart={showNetWorthChart}
-                      isSorted={isSorted}
-                      showReconciled={showReconciled}
-                      onMenuSelect={onMenuSelect}
-                    />
-                  </Dialog>
-                </Popover>
-              </DialogTrigger>
-            </View>
-          ) : (
-            <View style={{ flex: '0 0 auto' }}>
-              <DialogTrigger>
-                <Button variant="bare" aria-label={t('Account menu')}>
-                  <SvgDotsHorizontalTriple
-                    width={15}
-                    height={15}
-                    style={{ transform: 'rotateZ(90deg)' }}
-                  />
-                </Button>
-
-                <Popover>
-                  <Dialog>
-                    <Menu
-                      slot="close"
-                      onMenuSelect={onMenuSelect}
-                      items={[
-                        ...(isSorted
-                          ? [
-                              {
-                                name: 'remove-sorting',
-                                text: t('Remove all sorting'),
-                              } as const,
-                            ]
-                          : []),
-                        { name: 'export', text: t('Export') },
-                        {
-                          name: 'toggle-net-worth-chart',
-                          text: showNetWorthChart
-                            ? t('Hide balance chart')
-                            : t('Show balance chart'),
-                        },
-                        {
-                          name: 'manage-columns',
-                          text: t('Manage table columns'),
-                        },
-                      ]}
-                    />
-                  </Dialog>
-                </Popover>
-              </DialogTrigger>
-            </View>
+          {canSync && (
+            <HintedButton
+              icon="refresh"
+              label={isServerOffline ? t('Bank Sync Offline') : t('Bank Sync')}
+              isBusy={isReading}
+              isDisabled={isServerOffline}
+              onPress={onSync}
+            />
           )}
-        </SpaceBetween>
+          {!showEmptyMessage && (
+            <HintedButton
+              icon="plus"
+              label={t('Add New')}
+              onPress={onAddTransaction}
+            />
+          )}
+          <FilterButton compact hover onApply={onApplyFilter} />
+          {account && (
+            <>
+              <View ref={reconcileRef}>
+                <HintedButton
+                  icon="lock"
+                  label={t('Reconcile')}
+                  hint={
+                    account.last_reconciled
+                      ? t(
+                          'Reconciled {{ relativeTimeAgo }} ({{ absoluteDate }})',
+                          {
+                            relativeTimeAgo: tsToRelativeTime(
+                              account.last_reconciled,
+                              locale,
+                            ),
+                            absoluteDate: formatDate(
+                              new Date(parseInt(account.last_reconciled, 10)),
+                              dateFormat,
+                              { locale },
+                            ),
+                          },
+                        )
+                      : t('Not yet reconciled')
+                  }
+                  onPress={() => setReconcileOpen(true)}
+                />
+              </View>
+              <Popover
+                placement="bottom"
+                triggerRef={reconcileRef}
+                style={{ width: 275 }}
+                isOpen={reconcileOpen}
+                onOpenChange={() => setReconcileOpen(false)}
+              >
+                <ReconcileMenu
+                  account={account}
+                  onClose={() => setReconcileOpen(false)}
+                  onReconcile={onReconcile}
+                />
+              </Popover>
+            </>
+          )}
+          <DialogTrigger>
+            <IconButton icon="more" label={t('Account menu')} />
+            <Popover style={{ minWidth: 275 }}>
+              <Dialog>
+                {account ? (
+                  <AccountMenu
+                    account={account}
+                    canSync={canSync}
+                    showNetWorthChart={showNetWorthChart}
+                    isSorted={isSorted}
+                    showReconciled={showReconciled}
+                    splitsItem={splitsItem}
+                    onMenuSelect={onSelect}
+                  />
+                ) : (
+                  <Menu
+                    slot="close"
+                    onMenuSelect={onSelect}
+                    items={[
+                      ...(isSorted
+                        ? [
+                            {
+                              name: 'remove-sorting',
+                              text: t('Remove all sorting'),
+                            } as const,
+                          ]
+                        : []),
+                      splitsItem,
+                      { name: 'export', text: t('Export') },
+                      {
+                        name: 'toggle-net-worth-chart',
+                        text: showNetWorthChart
+                          ? t('Hide balance chart')
+                          : t('Show balance chart'),
+                      },
+                      {
+                        name: 'manage-columns',
+                        text: t('Manage table columns'),
+                      },
+                    ]}
+                  />
+                )}
+              </Dialog>
+            </Popover>
+          </DialogTrigger>
+        </Band>
+
+        <BalanceHistoryGraph
+          ref={graphRef}
+          accountId={accountId}
+          style={{
+            height: 'calc(5vh + 5vw)',
+            margin: '14px 0 0',
+            display: showNetWorthChart ? 'flex' : 'none',
+          }}
+        />
+
         {filterConditions?.length > 0 && (
           <FiltersStack
             conditions={filterConditions}
@@ -581,27 +498,19 @@ export function AccountHeader({
   );
 }
 
-type AccountSyncSidebarProps = {
-  account: AccountEntity;
-  accountsSyncing: string[];
-};
-
-function AccountSyncSidebar({
-  account,
-  accountsSyncing,
-}: AccountSyncSidebarProps) {
+/** Beside the name of an account the bank did not answer for. */
+function FailedMark() {
+  const { t } = useTranslation();
   return (
     <View
+      role="img"
+      aria-label={t('O banco não respondeu')}
       style={{
-        backgroundColor: accountsSyncing.includes(account.id)
-          ? theme.sidebarItemBackgroundPending
-          : isAccountFailedSync(account)
-            ? theme.sidebarItemBackgroundFailed
-            : theme.sidebarItemBackgroundPositive,
-        marginRight: '4px',
-        width: 8,
-        height: 8,
-        borderRadius: 8,
+        width: 11,
+        height: 11,
+        marginRight: 9,
+        borderRadius: 999,
+        backgroundColor: '#ffd166',
       }}
     />
   );
@@ -641,8 +550,8 @@ function AccountNameField({
               onUpdate={handleSave}
               onEscape={() => setEditingName(false)}
               style={{
-                fontSize: 25,
-                fontWeight: 500,
+                fontSize: 18,
+                fontWeight: 650,
                 marginTop: -3,
                 marginBottom: -4,
                 marginLeft: -6,
@@ -653,7 +562,7 @@ function AccountNameField({
             />
           </InitialFocus>
           {saveNameError && (
-            <View style={{ color: theme.warningText }}>{saveNameError}</View>
+            <View style={{ color: '#ffd166' }}>{saveNameError}</View>
           )}
         </>
       ) : (
@@ -673,11 +582,13 @@ function AccountNameField({
           }}
         >
           <View
+            role="heading"
+            aria-level={1}
             style={{
-              fontSize: 25,
-              fontWeight: 500,
+              fontSize: 18,
+              fontWeight: 650,
+              letterSpacing: -0.2,
               marginRight: 5,
-              marginBottom: -1,
             }}
             data-testid="account-name"
           >
@@ -690,7 +601,7 @@ function AccountNameField({
             {isNameEditable && account && (
               <NotesButton
                 id={`account-${account.id}`}
-                defaultColor={theme.pageTextSubdued}
+                defaultColor="currentColor"
               />
             )}
             {isNameEditable && (
@@ -701,11 +612,7 @@ function AccountNameField({
                 onPress={() => setEditingName(true)}
               >
                 <SvgPencil1
-                  style={{
-                    width: 11,
-                    height: 11,
-                    color: theme.pageTextSubdued,
-                  }}
+                  style={{ width: 12, height: 12, color: 'currentColor' }}
                 />
               </Button>
             )}
@@ -716,24 +623,27 @@ function AccountNameField({
   );
 }
 
+type AccountMenuItem =
+  | 'link'
+  | 'unlink'
+  | 'close'
+  | 'reopen'
+  | 'import'
+  | 'export'
+  | 'remove-sorting'
+  | 'toggle-splits'
+  | 'toggle-reconciled'
+  | 'toggle-net-worth-chart'
+  | 'manage-columns';
+
 type AccountMenuProps = {
   account: AccountEntity;
   canSync: boolean;
   showNetWorthChart: boolean;
   showReconciled: boolean;
   isSorted: boolean;
-  onMenuSelect: (
-    item:
-      | 'link'
-      | 'unlink'
-      | 'close'
-      | 'reopen'
-      | 'export'
-      | 'remove-sorting'
-      | 'toggle-reconciled'
-      | 'toggle-net-worth-chart'
-      | 'manage-columns',
-  ) => void;
+  splitsItem: { name: 'toggle-splits'; text: string };
+  onMenuSelect: (item: AccountMenuItem) => void;
 };
 
 function AccountMenu({
@@ -742,6 +652,7 @@ function AccountMenu({
   showNetWorthChart,
   showReconciled,
   isSorted,
+  splitsItem,
   onMenuSelect,
 }: AccountMenuProps) {
   const { t } = useTranslation();
@@ -778,6 +689,10 @@ function AccountMenu({
             ? t('Hide reconciled transactions')
             : t('Show reconciled transactions'),
         },
+        splitsItem,
+        ...(account.closed
+          ? []
+          : [{ name: 'import', text: t('Import') } as const]),
         { name: 'export', text: t('Export') },
         ...(account && !account.closed
           ? canSync

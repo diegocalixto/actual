@@ -2,7 +2,6 @@ import type { DragItem } from 'react-aria';
 import { DropIndicator, GridList, useDragAndDrop } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
-import { theme } from '@actual-app/components/theme';
 import type {
   CategoryEntity,
   CategoryGroupEntity,
@@ -20,8 +19,6 @@ type ExpenseCategoryListProps = {
   month: string;
   onEditCategory: (id: string) => void;
   onBudgetAction: (month: string, action: string, args: unknown) => void;
-  show3Columns: boolean;
-  showBudgetedColumn: boolean;
 };
 
 export function ExpenseCategoryList({
@@ -30,8 +27,6 @@ export function ExpenseCategoryList({
   month,
   onEditCategory,
   onBudgetAction,
-  show3Columns,
-  showBudgetedColumn,
   shouldHideCategory,
 }: ExpenseCategoryListProps) {
   const { t } = useTranslation();
@@ -52,7 +47,7 @@ export function ExpenseCategoryList({
           className={css({
             '&[data-drop-target]': {
               height: 4,
-              backgroundColor: theme.tableBorderSeparator,
+              backgroundColor: 'var(--dfl-violet)',
               opacity: 1,
               borderRadius: 4,
             },
@@ -119,14 +114,7 @@ export function ExpenseCategoryList({
       })}
       items={categories}
       dragAndDropHooks={dragAndDropHooks}
-      dependencies={[
-        month,
-        onEditCategory,
-        onBudgetAction,
-        shouldHideCategory,
-        show3Columns,
-        showBudgetedColumn,
-      ]}
+      dependencies={[month, onEditCategory, onBudgetAction, shouldHideCategory]}
     >
       {category => (
         <ExpenseCategoryListItem
@@ -136,8 +124,6 @@ export function ExpenseCategoryList({
           onEditCategory={onEditCategory}
           onBudgetAction={onBudgetAction}
           isHidden={shouldHideCategory(category)}
-          show3Columns={show3Columns}
-          showBudgetedColumn={showBudgetedColumn}
         />
       )}
     </GridList>

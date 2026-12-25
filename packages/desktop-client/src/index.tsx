@@ -19,6 +19,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import * as budgetfilesSlice from './budgetfiles/budgetfilesSlice';
 import { App } from './components/App';
 import { ServerProvider } from './components/ServerContext';
+import { bindRegionalFormatToStore } from './components/v2lab/useRegionalFormat';
 import * as modalsSlice from './modals/modalsSlice';
 import * as notificationsSlice from './notifications/notificationsSlice';
 import * as prefsSlice from './prefs/prefsSlice';
@@ -28,10 +29,20 @@ import * as transactionsSlice from './transactions/transactionsSlice';
 import { redo, undo } from './undo';
 import * as usersSlice from './users/usersSlice';
 
-const queryClient = new QueryClient();
+// What the app asks for is in the file on this device. By default a phone
+// without a signal would make it all wait: a new entry missing from the list,
+// a search that finds nothing, a plan not saved until the signal came back.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+});
 window.__TANSTACK_QUERY_CLIENT__ = queryClient;
 
 const store = configureAppStore({ queryClient });
+// The V2 pages format money from the open file's preferences, read from here.
+bindRegionalFormatToStore(store);
 
 const boundActions = bindActionCreators(
   {

@@ -1,15 +1,13 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SpaceBetween } from '@actual-app/components/space-between';
-import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useUnlinkAccountMutation } from '#accounts';
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
+import { FormFold } from '#components/kit/FormLine';
+import { KitButton } from '#components/kit/KitButton';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
@@ -146,33 +144,10 @@ export type EditSyncAccountProps = {
 export function EditSyncAccount({ account }: EditSyncAccountProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
-
-  const {
-    transactionDirection,
-    setTransactionDirection,
-    importPending,
-    setImportPending,
-    importNotes,
-    setImportNotes,
-    reimportDeleted,
-    setReimportDeleted,
-    importTransactions,
-    setImportTransactions,
-    updateDates,
-    setUpdateDates,
-    mappings,
-    setMapping,
-    fields,
-    saveSettings,
-  } = useBankSyncAccountSettings(account.id);
-
-  const onSave = async (close: () => void) => {
-    saveSettings();
-    close();
-  };
-
+  const settings = useBankSyncAccountSettings(account.id);
   const unlinkAccount = useUnlinkAccountMutation();
-  const onUnlink = async (close: () => void) => {
+
+  const onUnlink = (close: () => void) => {
     dispatch(
       pushModal({
         modal: {
@@ -181,12 +156,7 @@ export function EditSyncAccount({ account }: EditSyncAccountProps) {
             accountName: account.name,
             isViewBankSyncSettings: true,
             onUnlink: () => {
-              unlinkAccount.mutate(
-                { id: account.id },
-                {
-                  onSuccess: close,
-                },
-              );
+              unlinkAccount.mutate({ id: account.id }, { onSuccess: close });
             },
           },
         },
@@ -194,87 +164,51 @@ export function EditSyncAccount({ account }: EditSyncAccountProps) {
     );
   };
 
-  const potentiallyTruncatedAccountName =
-    account.name.length > 30 ? account.name.slice(0, 30) + '...' : account.name;
-
-  const mapping =
-    mappings.get(transactionDirection) ?? new Map<string, string>();
-
   return (
     <Modal
       name="synced-account-edit"
-      containerProps={{ style: { width: 800 } }}
+      containerProps={{ style: { width: 600 } }}
     >
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('{{accountName}} bank sync settings', {
-              accountName: potentiallyTruncatedAccountName,
-            })}
+            title={account.name}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-
-          <Text style={{ fontSize: 15 }}>
-            <Trans>Field mapping</Trans>
-          </Text>
-
-          <FieldMapping
-            transactionDirection={transactionDirection}
-            setTransactionDirection={setTransactionDirection}
-            fields={fields}
-            mapping={mapping}
-            setMapping={setMapping}
-          />
-
-          <Text style={{ fontSize: 15, margin: '1em 0 .5em 0' }}>
-            <Trans>Options</Trans>
-          </Text>
-
-          <BankSyncCheckboxOptions
-            importPending={importPending}
-            setImportPending={setImportPending}
-            importNotes={importNotes}
-            setImportNotes={setImportNotes}
-            reimportDeleted={reimportDeleted}
-            setReimportDeleted={setReimportDeleted}
-            importTransactions={importTransactions}
-            setImportTransactions={setImportTransactions}
-            updateDates={updateDates}
-            setUpdateDates={setUpdateDates}
-            helpMode="desktop"
-          />
-
+          <View style={{ overflow: 'auto', gap: 12, padding: '12px 10px 4px' }}>
+            <BankSyncCheckboxOptions settings={settings} />
+            <FormFold title={t('De onde vem cada campo')}>
+              <FieldMapping settings={settings} />
+            </FormFold>
+          </View>
           <View
             style={{
-              display: 'flex',
+              flexShrink: 0,
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              marginTop: 20,
+              gap: 10,
+              marginTop: 18,
             }}
           >
-            <Button
-              style={{ color: theme.errorText }}
-              onPress={() => {
-                void onUnlink(() => state.close());
-              }}
+            <KitButton
+              look="danger"
+              onPress={() => onUnlink(() => state.close())}
             >
               <Trans>Unlink account</Trans>
-            </Button>
-
-            <SpaceBetween gap={10}>
-              <Button onPress={() => state.close()}>
-                <Trans>Cancel</Trans>
-              </Button>
-              <Button
-                variant="primary"
-                onPress={() => {
-                  void onSave(() => state.close());
-                }}
-              >
-                <Trans>Save</Trans>
-              </Button>
-            </SpaceBetween>
+            </KitButton>
+            <View style={{ flex: 1 }} />
+            <KitButton onPress={() => state.close()}>
+              <Trans>Cancel</Trans>
+            </KitButton>
+            <KitButton
+              look="solid"
+              onPress={() => {
+                settings.saveSettings();
+                state.close();
+              }}
+            >
+              <Trans>Save</Trans>
+            </KitButton>
           </View>
         </>
       )}

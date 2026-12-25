@@ -7,45 +7,68 @@ import { Navigate, Route, Routes, useHref, useLocation } from 'react-router';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 
 import { getLatestAppVersion, sync } from '#app/appSlice';
+import { updateWhenAway } from '#app/updateWhenAway';
 import { ProtectedRoute } from '#auth/ProtectedRoute';
 import { Permissions } from '#auth/types';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useMetaThemeColor } from '#hooks/useMetaThemeColor';
 import { useNavigate } from '#hooks/useNavigate';
+import { usePlace } from '#hooks/usePlace';
 import { ScrollProvider } from '#hooks/useScrollListener';
 import { addNotification } from '#notifications/notificationsSlice';
-import { useDispatch, useSelector } from '#redux';
+import { useDispatch, useSelector, useStore } from '#redux';
 
 import { UserAccessPage } from './admin/UserAccess/UserAccessPage';
 import { UserDirectoryPage } from './admin/UserDirectory/UserDirectoryPage';
+import { AppShell } from './appshell/AppShell';
+import { BankSync } from './banksync';
 import { BankSyncStatus } from './BankSyncStatus';
+import { V2RealBudget } from './budget/v2real/V2RealBudget';
 import { CommandBar } from './CommandBar';
 import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
+import { KitStyle } from './kit/KitStyle';
+import { PLACE_COLORS } from './kit/places';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
-import { MobileNavTabs } from './mobile/MobileNavTabs';
+import { MobileTagTransactionsPage } from './mobile/tags/MobileTagTransactionsPage';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
+import { MorePage } from './more/MorePage';
 import { Notifications } from './Notifications';
 import { MobilePageHeaderProvider, MobilePageHeaderSlot } from './Page';
+import { RecurringPage } from './recurring/RecurringPage';
 import { Reports } from './reports';
+import { ReportsPage } from './reports/ReportsPage';
 import { NarrowAlternate, WideComponent } from './responsive';
+import { ReviewPage } from './review/ReviewPage';
 import { useMultiuserEnabled } from './ServerContext';
 import { Settings } from './settings';
-import { FloatableSidebar } from './sidebar';
-import { ManageTagsPage } from './tags/ManageTagsPage';
-import { Titlebar } from './Titlebar';
+import { SpendingPage } from './spending/SpendingPage';
+import { TodayPage } from './today/TodayPage';
 import { Tour } from './tour/Tour';
 import { TourAutoOffer } from './tour/TourAutoOffer';
 import { TourProvider } from './tour/TourProvider';
+import { CardsPage } from './wallet/CardsPage';
+import { WalletPage } from './wallet/WalletPage';
+
+/**
+ * `/budget` on the desktop is the approved Budget reading real cells; the
+ * narrow layout keeps the existing mobile Budget untouched.
+ */
+function BudgetRoute() {
+  const { isNarrowWidth } = useResponsive();
+
+  return isNarrowWidth ? <NarrowAlternate name="Budget" /> : <V2RealBudget />;
+}
 
 function NarrowNotSupported({
-  redirectTo = '/budget',
+  redirectTo = '/home',
   children,
 }: {
   redirectTo?: string;
@@ -63,7 +86,7 @@ function NarrowNotSupported({
 
 function WideNotSupported({
   children,
-  redirectTo = '/budget',
+  redirectTo = '/home',
 }: {
   redirectTo?: string;
   children: ReactElement;
@@ -72,10 +95,29 @@ function WideNotSupported({
   const navigate = useNavigate();
   useEffect(() => {
     if (!isNarrowWidth) {
-      void navigate(redirectTo);
+      // Replace: kept in the history, the unsupported page would send "back"
+      // straight forward again.
+      void navigate(redirectTo, { replace: true });
     }
   }, [isNarrowWidth, navigate, redirectTo]);
   return isNarrowWidth ? children : null;
+}
+
+/**
+ * The autopilot runs after every import. When one ended without it — the
+ * machine that imports went to sleep halfway — the next device to open the
+ * file picks up what was left.
+ */
+async function finishAutopilot() {
+  try {
+    const { isPending } = await send('autopilot-status');
+    if (isPending) {
+      await send('autopilot-run', { trigger: 'app' });
+    }
+  } catch (error) {
+    // It gets another chance on the next import; the app is not less usable.
+    console.error('Autopilot did not finish:', error);
+  }
 }
 
 function RouterBehaviors() {
@@ -90,10 +132,17 @@ function RouterBehaviors() {
 
 export function FinancesApp() {
   const { isNarrowWidth } = useResponsive();
-  useMetaThemeColor(theme.mobileViewTheme);
+  // The status bar of a phone goes on from the page's own bar.
+  const place = usePlace();
+  useMetaThemeColor(
+    isNarrowWidth && place
+      ? PLACE_COLORS[place].top
+      : theme.mobilePageBackground,
+  );
 
   const location = useLocation();
   const dispatch = useDispatch();
+  const store = useStore();
   const { t } = useTranslation();
 
   const versionInfo = useSelector(state => state.app.versionInfo);
@@ -111,15 +160,25 @@ export function FinancesApp() {
     // sync start event. This can be improved later.
     setTimeout(async () => {
       await dispatch(sync());
+      await finishAutopilot();
     }, 100);
 
     async function run() {
       await global.Actual.waitForUpdateReadyForDownload(); // This will only resolve when an update is ready
+      const isTaken = await updateWhenAway(
+        global.Actual.applyAppUpdate,
+        () => store.getState().modals.modalStack.length > 0,
+      );
+      if (isTaken) {
+        return;
+      }
       dispatch(
         addNotification({
           notification: {
             type: 'message',
-            title: t('A new version of Actual is available!'),
+            // This prompt is about this fork's own deployed build, so it does
+            // not name upstream's app (whose releases are not announced).
+            title: t('A new version of the app is ready'),
             message: t(
               'Click the button below to reload and apply the update.',
             ),
@@ -197,287 +256,265 @@ export function FinancesApp() {
     <TourProvider>
       <View style={{ height: '100%' }}>
         <RouterBehaviors />
+        <KitStyle />
         <GlobalKeys />
         <CommandBar />
         <ContextMenu />
         <TourAutoOffer />
         <Tour />
-        <View
-          style={{
-            flexDirection: 'row',
-            backgroundColor: theme.pageBackground,
-            flex: 1,
-          }}
-        >
-          <FloatableSidebar />
-
-          <View
-            style={{
-              color: theme.pageText,
-              backgroundColor: theme.pageBackground,
-              flex: 1,
-              overflow: 'hidden',
-              width: '100%',
-            }}
+        <AppShell>
+          <ScrollProvider
+            isDisabled={!isNarrowWidth}
+            scrollableRef={scrollableRef}
           >
-            <ScrollProvider
-              isDisabled={!isNarrowWidth}
-              scrollableRef={scrollableRef}
-            >
-              <MobilePageHeaderProvider>
-                <View
-                  ref={scrollableRef}
-                  style={{
-                    flex: 1,
-                    overflow: 'auto',
-                    position: 'relative',
-                  }}
-                >
-                  <Titlebar
-                    style={{
-                      WebkitAppRegion: 'drag',
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      zIndex: 1000,
-                    }}
-                  />
-                  <Notifications />
-                  <BankSyncStatus />
-                  {isNarrowWidth && <MobilePageHeaderSlot />}
-
-                  <Routes>
-                    <Route
-                      path="/"
-                      element={<Navigate to="/budget" replace />}
-                    />
-
-                    <Route path="/reports/*" element={<Reports />} />
-
-                    <Route
-                      path="/budget"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Budget" />
-                        </ErrorBoundary>
-                      }
-                    />
-
-                    <Route
-                      path="/schedules"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Schedules" />
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route
-                      path="/schedules/:id"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <WideNotSupported>
-                            <NarrowAlternate name="ScheduleEdit" />
-                          </WideNotSupported>
-                        </ErrorBoundary>
-                      }
-                    />
-
-                    <Route
-                      path="/payees"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Payees" />
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route
-                      path="/payees/:id"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <WideNotSupported>
-                            <NarrowAlternate name="PayeeEdit" />
-                          </WideNotSupported>
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route
-                      path="/rules"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Rules" />
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route
-                      path="/rules/:id"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="RuleEdit" />
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route
-                      path="/bank-sync"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="BankSync" />
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route
-                      path="/bank-sync/account/:accountId/edit"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <WideNotSupported redirectTo="/bank-sync">
-                            <MobileBankSyncAccountEditPage />
-                          </WideNotSupported>
-                        </ErrorBoundary>
-                      }
-                    />
-                    <Route path="/tags" element={<ManageTagsPage />} />
-                    <Route path="/settings" element={<Settings />} />
-
-                    <Route
-                      path="/gocardless/link"
-                      element={
-                        <NarrowNotSupported>
-                          <WideComponent name="GoCardlessLink" />
-                        </NarrowNotSupported>
-                      }
-                    />
-
-                    <Route
-                      path="/enablebanking/auth_callback"
-                      element={<EnableBankingCallback />}
-                    />
-
-                    <Route
-                      path="/accounts"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Accounts" />
-                        </ErrorBoundary>
-                      }
-                    />
-
-                    <Route
-                      path="/accounts/:id"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Account" />
-                        </ErrorBoundary>
-                      }
-                    />
-
-                    <Route
-                      path="/transactions/:transactionId"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <WideNotSupported>
-                            <TransactionEdit />
-                          </WideNotSupported>
-                        </ErrorBoundary>
-                      }
-                    />
-
-                    <Route
-                      path="/categories/:id"
-                      element={
-                        <ErrorBoundary
-                          FallbackComponent={FeatureErrorFallback}
-                          resetKeys={[location.pathname]}
-                        >
-                          <NarrowAlternate name="Category" />
-                        </ErrorBoundary>
-                      }
-                    />
-                    {multiuserEnabled && (
-                      <Route
-                        path="/user-directory"
-                        element={
-                          <ProtectedRoute
-                            permission={Permissions.ADMINISTRATOR}
-                            element={<UserDirectoryPage />}
-                          />
-                        }
-                      />
-                    )}
-                    {multiuserEnabled && (
-                      <Route
-                        path="/user-access"
-                        element={
-                          <ProtectedRoute
-                            permission={Permissions.ADMINISTRATOR}
-                            validateOwner
-                            element={<UserAccessPage />}
-                          />
-                        }
-                      />
-                    )}
-                    {/* redirect all other traffic to the budget page */}
-                    <Route
-                      path="/*"
-                      element={<Navigate to="/budget" replace />}
-                    />
-                  </Routes>
-                </View>
+            <MobilePageHeaderProvider>
+              <View
+                ref={scrollableRef}
+                style={{
+                  flex: 1,
+                  overflow: 'auto',
+                  position: 'relative',
+                }}
+              >
+                <Notifications />
+                <BankSyncStatus />
+                {isNarrowWidth && <MobilePageHeaderSlot />}
 
                 <Routes>
-                  <Route path="/budget" element={<MobileNavTabs />} />
-                  <Route path="/accounts" element={<MobileNavTabs />} />
-                  <Route path="/settings" element={<MobileNavTabs />} />
-                  <Route path="/reports" element={<MobileNavTabs />} />
+                  <Route path="/" element={<Navigate to="/home" replace />} />
+
+                  {/* The screens of the current navigation: one responsive
+                      implementation each, phone and desktop alike. */}
+                  {(
+                    [
+                      ['/home', <TodayPage />],
+                      ['/spending', <SpendingPage />],
+                      ['/cards', <CardsPage />],
+                      ['/accounts', <WalletPage />],
+                      ['/subscriptions', <RecurringPage />],
+                      ['/reports', <ReportsPage />],
+                      ['/review', <ReviewPage />],
+                      ['/more', <MorePage />],
+                      ['/bank-sync', <BankSync />],
+                      ['/settings', <Settings />],
+                    ] as const
+                  ).map(([path, page]) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          {page}
+                        </ErrorBoundary>
+                      }
+                    />
+                  ))}
+
+                  <Route path="/reports/*" element={<Reports />} />
+
                   <Route
-                    path="/reports/:dashboardId"
-                    element={<MobileNavTabs />}
+                    path="/budget"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <BudgetRoute />
+                      </ErrorBoundary>
+                    }
                   />
-                  <Route path="/bank-sync" element={<MobileNavTabs />} />
-                  <Route path="/rules" element={<MobileNavTabs />} />
-                  <Route path="/payees" element={<MobileNavTabs />} />
-                  <Route path="/schedules" element={<MobileNavTabs />} />
-                  <Route path="*" element={null} />
+
+                  <Route
+                    path="/schedules"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="Schedules" />
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/schedules/:id"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <WideNotSupported>
+                          <NarrowAlternate name="ScheduleEdit" />
+                        </WideNotSupported>
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/payees"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="Payees" />
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/payees/:id"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <WideNotSupported>
+                          <NarrowAlternate name="PayeeEdit" />
+                        </WideNotSupported>
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/rules"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="Rules" />
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/rules/:id"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="RuleEdit" />
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/bank-sync/account/:accountId/edit"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <WideNotSupported redirectTo="/bank-sync">
+                          <MobileBankSyncAccountEditPage />
+                        </WideNotSupported>
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/tags"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="Tags" />
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/tags/:id/transactions"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <WideNotSupported redirectTo="/tags">
+                          <MobileTagTransactionsPage />
+                        </WideNotSupported>
+                      </ErrorBoundary>
+                    }
+                  />
+                  <Route
+                    path="/gocardless/link"
+                    element={
+                      <NarrowNotSupported>
+                        <WideComponent name="GoCardlessLink" />
+                      </NarrowNotSupported>
+                    }
+                  />
+
+                  <Route
+                    path="/enablebanking/auth_callback"
+                    element={<EnableBankingCallback />}
+                  />
+
+                  <Route
+                    path="/accounts/:id"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="Account" />
+                      </ErrorBoundary>
+                    }
+                  />
+
+                  <Route
+                    path="/transactions/:transactionId"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <WideNotSupported>
+                          <TransactionEdit />
+                        </WideNotSupported>
+                      </ErrorBoundary>
+                    }
+                  />
+
+                  <Route
+                    path="/categories/:id"
+                    element={
+                      <ErrorBoundary
+                        FallbackComponent={FeatureErrorFallback}
+                        resetKeys={[location.pathname]}
+                      >
+                        <NarrowAlternate name="Category" />
+                      </ErrorBoundary>
+                    }
+                  />
+                  {multiuserEnabled && (
+                    <Route
+                      path="/user-directory"
+                      element={
+                        <ProtectedRoute
+                          permission={Permissions.ADMINISTRATOR}
+                          element={<UserDirectoryPage />}
+                        />
+                      }
+                    />
+                  )}
+                  {multiuserEnabled && (
+                    <Route
+                      path="/user-access"
+                      element={
+                        <ProtectedRoute
+                          permission={Permissions.ADMINISTRATOR}
+                          validateOwner
+                          element={<UserAccessPage />}
+                        />
+                      }
+                    />
+                  )}
+                  {/* redirect all other traffic to the first page */}
+                  <Route path="/*" element={<Navigate to="/home" replace />} />
                 </Routes>
-              </MobilePageHeaderProvider>
-            </ScrollProvider>
-          </View>
-        </View>
+              </View>
+            </MobilePageHeaderProvider>
+          </ScrollProvider>
+        </AppShell>
       </View>
     </TourProvider>
   );

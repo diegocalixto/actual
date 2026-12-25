@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 
-export type TourId = 'budget-tour';
+export type TourId = 'app-tour';
 
 export const TOUR_OFFER_NOTIFICATION_ID = 'tour-offer';
 
@@ -23,7 +23,7 @@ export function TourProvider({ children }: TourProviderProps) {
   const { isNarrowWidth } = useResponsive();
   const [activeTourId, setActiveTourId] = useState<TourId | null>(null);
 
-  const startTour = (tourId: TourId = 'budget-tour') => {
+  const startTour = (tourId: TourId = 'app-tour') => {
     if (isNarrowWidth) {
       return;
     }

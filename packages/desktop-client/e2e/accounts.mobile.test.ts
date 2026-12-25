@@ -30,10 +30,13 @@ test.describe('Mobile Accounts', () => {
     const accountsPage = await navigation.goToAccountsPage();
     await accountsPage.waitFor();
 
-    const account = await accountsPage.getNthAccount(1);
-
-    await expect(account.name).toHaveText('Ally Savings');
-    await expect(account.balance).toHaveText('7,653.00');
+    // Biggest first, each with its balance in the file's own format.
+    await expect(accountsPage.accountListItems.first()).toHaveText(
+      /^HSBC\s*7\.810,00$/,
+    );
+    await expect(accountsPage.getAccount('Ally Savings')).toHaveText(
+      /7\.653,00$/,
+    );
     await expect(page).toMatchThemeScreenshots();
   });
 
@@ -41,7 +44,7 @@ test.describe('Mobile Accounts', () => {
     const accountsPage = await navigation.goToAccountsPage();
     await accountsPage.waitFor();
 
-    const accountPage = await accountsPage.openNthAccount(0);
+    const accountPage = await accountsPage.openAccount('Bank of America');
     await accountPage.waitFor();
 
     await expect(accountPage.heading).toHaveText('Bank of America');
@@ -67,7 +70,7 @@ test.describe('Mobile Accounts', () => {
     const accountsPage = await navigation.goToAccountsPage();
     await accountsPage.waitFor();
 
-    const accountPage = await accountsPage.openNthAccount(0);
+    const accountPage = await accountsPage.openAccount('Bank of America');
     await accountPage.waitFor();
 
     await accountPage.startReconciliation('200.00');
@@ -78,6 +81,9 @@ test.describe('Mobile Accounts', () => {
     await expect(accountPage.reconcilingBannerAllReconciled).toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 
+    // Not before the adjustment leads the list: it is what makes the two
+    // agree, and every other line of the day is worth nothing.
+    await expect(accountPage.transactions.first()).toContainText('+10,00');
     await accountPage.unclearFirstTransaction();
     await expect(accountPage.reconcilingBannerDifference).toBeVisible();
 

@@ -15,13 +15,16 @@ export function GlobalKeys() {
       if (e.metaKey) {
         switch (e.key) {
           case '1':
-            void navigate('/budget');
+            void navigate('/home');
             break;
           case '2':
-            void navigate('/reports');
+            void navigate('/spending');
             break;
           case '3':
             void navigate('/accounts');
+            break;
+          case '4':
+            void navigate('/subscriptions');
             break;
           case ',':
             if (Platform.OS === 'mac') {

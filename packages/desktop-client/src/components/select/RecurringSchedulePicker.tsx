@@ -1,31 +1,27 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { CSSProperties, Dispatch } from 'react';
+import type { CSSProperties, Dispatch, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgAdd, SvgSubtract } from '@actual-app/components/icons/v0';
-import { InitialFocus } from '@actual-app/components/initial-focus';
 import { Input } from '@actual-app/components/input';
 import { Menu } from '@actual-app/components/menu';
 import { Popover } from '@actual-app/components/popover';
 import { Select } from '@actual-app/components/select';
-import { SpaceBetween } from '@actual-app/components/space-between';
 import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { sendCatch } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { RecurConfig, RecurPattern } from '@actual-app/core/types/models';
-import type {
-  TransObjectLiteral,
-  WithRequired,
-} from '@actual-app/core/types/util';
+import type { WithRequired } from '@actual-app/core/types/util';
 
 import { Modal } from '#components/common/Modal';
-import { Checkbox } from '#components/forms';
+import { formButtonStyle, formSkinClass } from '#components/kit/FormLine';
+import { KitButton } from '#components/kit/KitButton';
+import { IconButton } from '#components/kit/PlaceHead';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useLocale } from '#hooks/useLocale';
+import { formatDay } from '#insights/format';
 import { getRecurringDescription } from '#util/schedule';
 
 import { DateSelect } from './DateSelect';
@@ -231,59 +227,53 @@ function reducer(state: ReducerState, action: ReducerAction): ReducerState {
   }
 }
 
-function SchedulePreview({
-  previewDates,
-}: {
-  previewDates: string[] | string;
-}) {
-  const locale = useLocale();
-  const dateFormat = (useDateFormat() || 'MM/dd/yyyy')
-    .replace('MM', 'M')
-    .replace('dd', 'd');
-
-  if (!previewDates) {
-    return null;
-  }
-
-  let content = null;
-  if (typeof previewDates === 'string') {
-    content = <Text>{previewDates}</Text>;
-  } else {
-    content = (
-      <View style={{ width: '100%' }}>
-        <Text style={{ fontWeight: 600 }}>
-          <Trans>Upcoming dates</Trans>
-        </Text>
-        <SpaceBetween gap={20} style={{ marginTop: 10 }}>
-          {previewDates.map((d, idx) => (
-            <View key={idx} style={{ flex: 1 }}>
-              <Text>{monthUtils.format(d, dateFormat, locale)}</Text>
-              <Text>{monthUtils.format(d, 'EEEE', locale)}</Text>
-            </View>
-          ))}
-        </SpaceBetween>
-      </View>
-    );
-  }
-
-  return (
-    <SpaceBetween
-      direction="vertical"
-      gap={5}
-      style={{
-        marginTop: 15,
-        color: theme.tableText,
-        alignItems: 'flex-start',
-      }}
-    >
-      {content}
-    </SpaceBetween>
-  );
-}
-
 function validInterval(interval: string | number) {
   const intInterval = Number(interval);
   return Number.isInteger(intInterval) && intInterval > 0 ? intInterval : 1;
+}
+
+/** The phone's own date field keeps to the edges a form there has. */
+const FLUSH = { marginLeft: 0, marginRight: 0 } as const;
+
+const CONTROL_STYLE = { ...formButtonStyle, flex: 1, minWidth: 0 } as const;
+
+/** One part of the repetition: a word or two, and what it is set to. */
+function Part({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View
+      role="group"
+      aria-label={label}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}
+    >
+      <View
+        style={{
+          width: 76,
+          flexShrink: 0,
+          minHeight: 46,
+          justifyContent: 'center',
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 14.5,
+            lineHeight: 1.25,
+            color: 'var(--dfl-text-2)',
+          }}
+        >
+          {label}
+        </Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 8 }}>{children}</View>
+    </View>
+  );
+}
+
+function PartRow({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {children}
+    </View>
+  );
 }
 
 function MonthlyPatterns({
@@ -297,21 +287,14 @@ function MonthlyPatterns({
   const { DAY_OF_WEEK_OPTIONS } = useDayOfWeekOptions();
 
   return (
-    <SpaceBetween direction="vertical" gap={10} style={{ marginTop: 10 }}>
+    <>
       {config.patterns.map((recurrence, idx) => (
-        <View
-          key={idx}
-          style={{
-            display: 'flex',
-            flexDirection: 'row',
-            width: '100%',
-          }}
-        >
+        <PartRow key={idx}>
           <Select
             options={[
-              [-1, t('Last')],
-              Menu.line,
               ...DAY_OF_MONTH_OPTIONS.map(opt => [opt, String(opt)] as const),
+              Menu.line,
+              [-1, t('Last')],
             ]}
             value={recurrence.value}
             onChange={value =>
@@ -322,7 +305,7 @@ function MonthlyPatterns({
                 value: parsePatternValue(value),
               })
             }
-            style={{ flex: 1, marginRight: 10 }}
+            style={CONTROL_STYLE}
           />
           <Select
             options={[
@@ -339,32 +322,37 @@ function MonthlyPatterns({
                 value,
               });
             }}
-            style={{ flex: 1, marginRight: 10 }}
+            style={{ ...CONTROL_STYLE, flex: 1.6 }}
           />
-          <Button
-            variant="bare"
-            aria-label={t('Remove recurrence')}
-            style={{ padding: 7 }}
-            onPress={() =>
-              dispatch({
-                type: 'remove-recurrence',
-                recurrence,
-              })
-            }
-          >
-            <SvgSubtract style={{ width: 8, height: 8 }} />
-          </Button>
-          <Button
-            variant="bare"
-            aria-label={t('Add recurrence')}
-            style={{ padding: 7, marginLeft: 5 }}
-            onPress={() => dispatch({ type: 'add-recurrence' })}
-          >
-            <SvgAdd style={{ width: 10, height: 10 }} />
-          </Button>
-        </View>
+          <IconButton
+            icon="close"
+            label={t('Remove recurrence')}
+            onPress={() => dispatch({ type: 'remove-recurrence', recurrence })}
+          />
+        </PartRow>
       ))}
-    </SpaceBetween>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          minHeight: config.patterns.length === 0 ? 46 : 32,
+        }}
+      >
+        {config.patterns.length === 0 && (
+          // With none chosen it is the day it starts on.
+          <Text style={{ fontSize: 15.5, fontWeight: 600 }}>
+            {monthUtils.format(config.start, 'd')}
+          </Text>
+        )}
+        <KitButton
+          size="small"
+          onPress={() => dispatch({ type: 'add-recurrence' })}
+        >
+          {config.patterns.length === 0 ? t('Escolher dias') : t('Mais um dia')}
+        </KitButton>
+      </View>
+    </>
   );
 }
 
@@ -387,10 +375,6 @@ function RecurringScheduleTooltip({
   const [state, dispatch] = useReducer(reducer, {
     config: parseConfig(currentConfig),
   });
-
-  const skipWeekend = state.config.hasOwnProperty('skipWeekend')
-    ? state.config.skipWeekend
-    : false;
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
 
   useEffect(() => {
@@ -423,178 +407,147 @@ function RecurringScheduleTooltip({
   }
 
   return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-        <label htmlFor="start">
-          <Trans>From</Trans>
-        </label>
-        <InitialFocus>
-          <DateSelect
-            id="start"
-            inputProps={{ placeholder: t('Start Date') }}
-            value={config.start}
-            onSelect={value => updateField('start', value)}
-            containerProps={{ style: { width: 100 } }}
-            dateFormat={dateFormat}
+    <View
+      className={formSkinClass}
+      style={{ gap: 12, padding: 4, color: 'var(--dfl-text)' }}
+    >
+      <Part label={t('A cada')}>
+        <PartRow>
+          <Input
+            id="interval"
+            aria-label={t('Repeat every')}
+            style={{ width: 76 }}
+            type="number"
+            min={1}
+            onChangeValue={value => updateField('interval', value)}
+            defaultValue={config.interval || 1}
           />
-        </InitialFocus>
-        <Select
-          id="repeat_end_dropdown"
-          options={[
-            ['never', t('indefinitely')],
-            ['after_n_occurrences', t('for')],
-            ['on_date', t('until')],
-          ]}
-          value={config.endMode}
-          onChange={value => updateField('endMode', value)}
-        />
-        {config.endMode === 'after_n_occurrences' && (
-          <>
-            <Input
-              id="end_occurrences"
-              style={{ width: 40 }}
-              type="number"
-              min={1}
-              onChangeValue={value => updateField('endOccurrences', value)}
-              defaultValue={config.endOccurrences || 1}
-            />
-            {config.endOccurrences === '1' ? (
-              <Trans>occurrence</Trans>
-            ) : (
-              <Trans>occurrences</Trans>
-            )}
-          </>
-        )}
-        {config.endMode === 'on_date' && (
-          <DateSelect
-            id="end_date"
-            inputProps={{ placeholder: t('End Date') }}
-            value={config.endDate}
-            onSelect={value => updateField('endDate', value)}
-            containerProps={{ style: { width: 100 } }}
-            dateFormat={dateFormat}
+          <Select
+            options={FREQUENCY_OPTIONS.map(opt => [opt.id, opt.name])}
+            value={config.frequency}
+            onChange={value => updateField('frequency', value)}
+            style={CONTROL_STYLE}
           />
-        )}
-      </div>
-      <SpaceBetween style={{ marginTop: 10 }} gap={5}>
-        <Text style={{ whiteSpace: 'nowrap' }}>
-          <Trans>Repeat every</Trans>
-        </Text>
-        <Input
-          id="interval"
-          style={{
-            minWidth: '7ch',
-            width: `${String(config.interval || 1).length + 4}ch`,
-            maxWidth: '12ch',
-          }}
-          type="number"
-          min={1}
-          onChangeValue={value => updateField('interval', value)}
-          defaultValue={config.interval || 1}
-        />
-        <Select
-          options={FREQUENCY_OPTIONS.map(opt => [opt.id, opt.name])}
-          value={config.frequency}
-          onChange={value => updateField('frequency', value)}
-        />
-        {config.frequency === 'monthly' &&
-        (config.patterns == null || config.patterns.length === 0) ? (
-          <Button
-            style={{
-              backgroundColor: theme.tableBackground,
-            }}
-            onPress={() => dispatch({ type: 'add-recurrence' })}
-          >
-            <Trans>Add specific days</Trans>
-          </Button>
-        ) : null}
-      </SpaceBetween>
-      {config.frequency === 'monthly' &&
-        config.patterns &&
-        config.patterns.length > 0 && (
+        </PartRow>
+      </Part>
+      {config.frequency === 'monthly' && (
+        <Part label={t('No dia')}>
           <MonthlyPatterns config={config} dispatch={dispatch} />
-        )}
-      <SpaceBetween
-        direction="vertical"
-        style={{ marginTop: 5, alignItems: 'flex-start' }}
-      >
-        <View
-          style={{
-            marginTop: 5,
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            userSelect: 'none',
-          }}
-        >
-          <Checkbox
-            id="form_skipwe"
-            checked={skipWeekend}
-            onChange={e => {
-              dispatch({
-                type: 'set-skip-weekend',
-                skipWeekend: e.target.checked,
-              });
-            }}
+        </Part>
+      )}
+      <Part label={t('Começa')}>
+        <DateSelect
+          id="start"
+          inputProps={{ placeholder: t('Start Date'), style: FLUSH }}
+          value={config.start}
+          onSelect={value => updateField('start', value)}
+          openOnFocus={false}
+          dateFormat={dateFormat}
+        />
+      </Part>
+      <Part label={t('Termina')}>
+        <PartRow>
+          <Select
+            id="repeat_end_dropdown"
+            options={[
+              ['never', t('nunca')],
+              ['after_n_occurrences', t('depois de')],
+              ['on_date', t('no dia')],
+            ]}
+            value={config.endMode}
+            onChange={value => updateField('endMode', value)}
+            style={CONTROL_STYLE}
           />
-          <Trans>
-            <label
-              htmlFor="form_skipwe"
-              style={{
-                userSelect: 'none',
-                marginRight: 5,
-              }}
-            >
-              Move schedule{' '}
-            </label>
-            <Select
-              id="solve_dropdown"
-              options={[
-                ['before', t('before')],
-                ['after', t('after')],
-              ]}
-              value={state.config.weekendSolveMode}
-              onChange={value => dispatch({ type: 'set-weekend-solve', value })}
-              disabled={!skipWeekend}
-            />
-            <label
-              htmlFor="solve_dropdown"
-              style={{ userSelect: 'none', marginLeft: 5 }}
-            >
-              {' '}
-              {{ beforeOrAfter: '' } as TransObjectLiteral} weekend
-            </label>
-          </Trans>
-        </View>
-      </SpaceBetween>
-      <SchedulePreview previewDates={previewDates} />
-      <div
-        style={{ display: 'flex', marginTop: 15, justifyContent: 'flex-end' }}
+          {config.endMode === 'after_n_occurrences' && (
+            <>
+              <Input
+                id="end_occurrences"
+                aria-label={t('occurrences')}
+                style={{ width: 76 }}
+                type="number"
+                min={1}
+                onChangeValue={value => updateField('endOccurrences', value)}
+                defaultValue={config.endOccurrences || 1}
+              />
+              <Text>
+                <Trans>vezes</Trans>
+              </Text>
+            </>
+          )}
+          {config.endMode === 'on_date' && (
+            <View style={{ flex: 1 }}>
+              <DateSelect
+                id="end_date"
+                inputProps={{ placeholder: t('End Date'), style: FLUSH }}
+                value={config.endDate}
+                onSelect={value => updateField('endDate', value)}
+                openOnFocus={false}
+                dateFormat={dateFormat}
+              />
+            </View>
+          )}
+        </PartRow>
+      </Part>
+      <Part label={t('No fim de semana')}>
+        <Select
+          id="solve_dropdown"
+          options={[
+            ['keep', t('fica no dia')],
+            ['before', t('passa pra sexta')],
+            ['after', t('passa pra segunda')],
+          ]}
+          value={config.skipWeekend ? config.weekendSolveMode : 'keep'}
+          onChange={value => {
+            dispatch({
+              type: 'set-skip-weekend',
+              skipWeekend: value !== 'keep',
+            });
+            if (value === 'before' || value === 'after') {
+              dispatch({ type: 'set-weekend-solve', value });
+            }
+          }}
+          style={formButtonStyle}
+        />
+      </Part>
+      <Text
+        style={{
+          padding: '4px 0',
+          textAlign: 'center',
+          fontSize: 15,
+          fontWeight: 600,
+          color: 'var(--dfl-text-2)',
+        }}
       >
-        <Button onPress={onClose}>
+        {typeof previewDates === 'string'
+          ? previewDates
+          : previewDates.map(formatDay).join(' · ')}
+      </Text>
+      <View
+        style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}
+      >
+        <KitButton onPress={onClose}>
           <Trans>Cancel</Trans>
-        </Button>
-        <Button
-          variant="primary"
-          onPress={() => onSave(unparseConfig(config))}
-          style={{ marginLeft: 10 }}
-        >
+        </KitButton>
+        <KitButton look="solid" onPress={() => onSave(unparseConfig(config))}>
           <Trans>Apply</Trans>
-        </Button>
-      </div>
-    </>
+        </KitButton>
+      </View>
+    </View>
   );
 }
 
 type RecurringSchedulePickerProps = {
   value: RecurConfig;
   buttonStyle?: CSSProperties;
+  /** What opens it, where a button of its own would not fit in. */
+  renderTrigger?: (trigger: { text: string; open: () => void }) => ReactNode;
   onChange: (config: RecurConfig) => void;
 };
 
 export function RecurringSchedulePicker({
   value,
   buttonStyle,
+  renderTrigger,
   onChange,
 }: RecurringSchedulePickerProps) {
   const { t } = useTranslation();
@@ -622,15 +575,21 @@ export function RecurringSchedulePicker({
     />
   );
 
+  const text = value ? recurringDescription : t('No recurring date');
+
   return (
     <View>
-      <Button
-        ref={triggerRef}
-        style={{ textAlign: 'left', ...buttonStyle }}
-        onPress={() => setIsOpen(true)}
-      >
-        {value ? recurringDescription : t('No recurring date')}
-      </Button>
+      {renderTrigger ? (
+        renderTrigger({ text, open: () => setIsOpen(true) })
+      ) : (
+        <Button
+          ref={triggerRef}
+          style={{ textAlign: 'left', ...buttonStyle }}
+          onPress={() => setIsOpen(true)}
+        >
+          {text}
+        </Button>
+      )}
 
       {isNarrowWidth ? (
         <Modal
@@ -644,10 +603,10 @@ export function RecurringSchedulePicker({
         <Popover
           triggerRef={triggerRef}
           style={{
-            padding: 10,
-            minWidth: 380,
-            width: 'auto',
+            padding: 14,
+            width: 420,
             maxWidth: '100%',
+            borderRadius: 18,
           }}
           placement="bottom start"
           isOpen={isOpen}

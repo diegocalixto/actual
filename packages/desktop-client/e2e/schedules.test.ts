@@ -40,14 +40,15 @@ test.describe('Schedules', () => {
     await scheduleEditModal.add();
 
     const schedule = schedulesPage.getNthSchedule(2);
-    await expect(schedule.payee).toHaveText('Home Depot');
+    await expect(schedule.name).toHaveText('Home Depot');
     await expect(schedule.account).toHaveText('HSBC');
-    await expect(schedule.amount).toHaveText('~25.00');
-    await expect(schedule.status).toHaveText('Due');
+    await expect(schedule.amount).toHaveText('25,00');
+    await expect(schedule.date).toHaveText('hoje');
+    await expect(schedule.paidMark).toHaveCount(0);
     await expect(page).toMatchThemeScreenshots();
 
     await schedulesPage.postNthSchedule(2);
-    await expect(schedulesPage.getNthSchedule(2).status).toHaveText('Paid');
+    await expect(schedule.paidMark).toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 
     // Go to transactions page
@@ -62,25 +63,17 @@ test.describe('Schedules', () => {
     await icon.hover();
     await expect(page).toMatchThemeScreenshots();
 
-    // go to rules page
+    // The rule a schedule keeps for itself is not a rule of the person's: it
+    // is changed where the schedule is, and the page of rules leaves it out.
     const rulesPage = await navigation.goToRulesPage();
-    await rulesPage.searchFor('Home Depot');
-    const rule = rulesPage.getNthRule(0);
-    await expect(rule.actions).toHaveText([
-      'link schedule Home Depot (2017-01-01)',
-    ]);
-    await expect(rule.conditions).toHaveText([
-      'payee is Home Depot',
-      'and account is HSBC',
-      'and date is approx Every month on the 1st',
-      'and amount is approx -25.00',
-    ]);
+    await expect(page.getByText('No rules', { exact: true })).toBeVisible();
+    await expect(rulesPage.rules).toHaveCount(0);
 
     // Go back to schedules page
     await navigation.goToSchedulesPage();
     await schedulesPage.completeNthSchedule(2);
     await expect(schedulesPage.getNthScheduleRow(4)).toHaveText(
-      'Show completed schedules',
+      'Ver concluídos',
     );
     await expect(page).toMatchThemeScreenshots();
   });
@@ -197,27 +190,23 @@ test.describe('Schedules', () => {
     await scheduleEditModal.add();
 
     const schedule = schedulesPage.getNthSchedule(2);
-    await expect(schedule.payee).toHaveText('Apple');
-    await expect(schedule.account).toHaveText('HSBC');
-    await expect(schedule.amount).toHaveText('~5.00');
-    await expect(schedule.status).toHaveText('Due');
-    await expect(page).toMatchThemeScreenshots();
-
     const schedule2 = schedulesPage.getNthSchedule(3);
-    await expect(schedule2.payee).toHaveText('Apple');
-    await expect(schedule2.account).toHaveText('HSBC');
-    await expect(schedule2.amount).toHaveText('~5.00');
-    await expect(schedule2.status).toHaveText('Due');
+    for (const { name, account, amount, paidMark } of [schedule, schedule2]) {
+      await expect(name).toHaveText('Apple');
+      await expect(account).toHaveText('HSBC');
+      await expect(amount).toHaveText('5,00');
+      await expect(paidMark).toHaveCount(0);
+    }
     await expect(page).toMatchThemeScreenshots();
 
     await schedulesPage.postNthSchedule(2);
-    await expect(schedulesPage.getNthSchedule(2).status).toHaveText('Paid');
-    await expect(schedulesPage.getNthSchedule(3).status).toHaveText('Due');
+    await expect(schedule.paidMark).toBeVisible();
+    await expect(schedule2.paidMark).toHaveCount(0);
     await expect(page).toMatchThemeScreenshots();
 
     await schedulesPage.postNthSchedule(3);
-    await expect(schedulesPage.getNthSchedule(2).status).toHaveText('Paid');
-    await expect(schedulesPage.getNthSchedule(3).status).toHaveText('Paid');
+    await expect(schedule.paidMark).toBeVisible();
+    await expect(schedule2.paidMark).toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 
     // Go to transactions page

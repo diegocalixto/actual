@@ -1,19 +1,9 @@
 import {
   DEFAULT_SPENDING_AVERAGE_RANGE,
-  getSpendingAverageSummaryLabel,
   resolveSpendingAverageRange,
   spendingAverageRangeFromKey,
   spendingAverageRangeToKey,
 } from './spendingAverageRange';
-
-const t = (key: string, options?: Record<string, string | number>) =>
-  options
-    ? Object.entries(options).reduce(
-        (message, [optionKey, value]) =>
-          message.replace(`{{${optionKey}}}`, String(value)),
-        key,
-      )
-    : key;
 
 describe('spending average range metadata', () => {
   it('defaults missing metadata to the existing last 3 months behavior', () => {
@@ -145,27 +135,5 @@ describe('resolveSpendingAverageRange', () => {
       endMonth: null,
       months: [],
     });
-  });
-});
-
-describe('getSpendingAverageSummaryLabel', () => {
-  it('describes current-month average MTD by selected range', () => {
-    expect(
-      getSpendingAverageSummaryLabel({
-        averageRange: { mode: 'all-time' },
-        isCurrentMonth: true,
-        t,
-      }),
-    ).toBe('Spent Average MTD (All time):');
-  });
-
-  it('describes completed-month averages by selected range', () => {
-    expect(
-      getSpendingAverageSummaryLabel({
-        averageRange: { mode: 'last-n-months', months: 12 },
-        isCurrentMonth: false,
-        t,
-      }),
-    ).toBe('Spent Average (Last 12 months):');
   });
 });

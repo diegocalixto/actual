@@ -25,7 +25,7 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
         addNotification({
           notification: {
             type: 'warning',
-            message: 'Unable to authenticate with server',
+            message: t('Unable to authenticate with server'),
             sticky: true,
             id: 'auth-issue',
           },
@@ -351,7 +351,7 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
           };
           break;
         case 'network':
-          // Show nothing
+          // Shown by a mark, not a notice: see `watchServer`.
           break;
         case 'clock-drift':
           notif = {

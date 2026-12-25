@@ -5,6 +5,8 @@ import { ConfigurationPage } from './page-models/configuration-page';
 import type { CustomReportPage } from './page-models/custom-report-page';
 import { Navigation } from './page-models/navigation';
 import type { ReportsPage } from './page-models/reports-page';
+import { V2Budget } from './page-models/v2-budget';
+import { V2Shell } from './page-models/v2-shell';
 
 test.describe('Reports', () => {
   test.describe.configure({ mode: 'serial' });
@@ -101,13 +103,12 @@ test.describe('Reports', () => {
       const settingsPage = await navigation.goToSettingsPage();
       await settingsPage.useBudgetType('Tracking');
 
-      const budgetPage = await navigation.goToBudgetPage();
-      await budgetPage.goToNextMonth();
-      await budgetPage.setBudgetedAmount('Food', '1200', 0);
-      await budgetPage.goToNextMonth();
-      await budgetPage.setBudgetedAmount('Food', '1200', 0);
-      await budgetPage.goToNextMonth();
-      await budgetPage.setBudgetedAmount('Food', '1200', 0);
+      await navigation.goToBudgetPage();
+      const budget = new V2Budget(new V2Shell(page, 'desktop'));
+      for (let ahead = 0; ahead < 3; ahead++) {
+        await budget.stepMonths(1);
+        await budget.plan('Food', 120000);
+      }
 
       reportsPage = await navigation.goToReportsPage();
       await reportsPage.waitToLoad();
